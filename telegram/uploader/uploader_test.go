@@ -10,12 +10,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
 	"github.com/go-faster/errors"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/syncio"
 	"github.com/gotd/td/telegram/uploader/source"
@@ -62,7 +62,7 @@ func (m *mockClient) write(part int, data []byte) error {
 	// Every part have ID which is offset in partSize from start of file.
 	// But maximal ID is 3999, so part ID for big files can overflow.
 	// We use parts array to count received parts by ID to compute the offset.
-	rangeOffset := int(m.parts[part].Inc() - 1)
+	rangeOffset := int(m.parts[part].Add(1) - 1)
 
 	// If rangeOffset is zero, so offset will be zero, part ID received first time.
 	// Otherwise, we count next range offset.

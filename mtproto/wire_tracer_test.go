@@ -59,7 +59,7 @@ func newWireTestConn(t testing.TB, tracer WireTracer, compressThreshold int) *Co
 	}
 	c.authKey = c.authKey.Value.WithID()
 	if tracer != nil {
-		c.wireID = wireConnID.Inc()
+		c.wireID = wireConnID.Add(1)
 	}
 	return c
 }

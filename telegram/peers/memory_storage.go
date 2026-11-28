@@ -3,8 +3,7 @@ package peers
 import (
 	"context"
 	"sync"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/tg"
 )

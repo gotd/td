@@ -1,9 +1,8 @@
 package mtproto
 
 import (
+	"sync/atomic"
 	"time"
-
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/rpc"

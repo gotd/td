@@ -2,9 +2,9 @@ package pool
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/go-faster/errors"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/rpc"
@@ -34,7 +34,7 @@ type poolConn struct {
 	Conn
 	id      int64 // immutable
 	dc      *DC   // immutable
-	deleted *atomic.Bool
+	deleted atomic.Bool
 	dead    *tdsync.Ready
 }
 

@@ -52,7 +52,7 @@ func (u *Uploader) smallLoop(ctx context.Context, h io.Writer, upload *Upload) e
 			break
 		}
 
-		upload.sentParts.Inc()
+		upload.sentParts.Add(1)
 		if err := u.callback(ctx, upload.confirmSmall(n)); err != nil {
 			return errors.Wrap(err, "progress callback")
 		}

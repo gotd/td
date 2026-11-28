@@ -238,7 +238,7 @@ func (c *Client) acquireSessionState(dc int) *mtproto.SessionState {
 // telegram/updates), like TDLib and Telegram Desktop. The first session of
 // the client is skipped: there is no previous one.
 func (c *Client) onPrimaryNewSession() {
-	if c.primarySessions.Inc() == 1 || c.noUpdatesMode || c.updateHandler == nil {
+	if c.primarySessions.Add(1) == 1 || c.noUpdatesMode || c.updateHandler == nil {
 		return
 	}
 	ctx := c.ctx

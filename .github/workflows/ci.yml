@@ -43,6 +43,12 @@ jobs:
             runner: ubuntu-latest
             flags: "-race"
 
+          # 32-bit: 64-bit atomics must be 8-byte aligned, which only the
+          # sync/atomic types guarantee.
+          - arch: "386"
+            go: "stable"
+            runner: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

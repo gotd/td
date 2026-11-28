@@ -2,8 +2,7 @@ package tgtest
 
 import (
 	"sync"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/transport"

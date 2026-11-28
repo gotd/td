@@ -8,11 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/gotd/contrib/middleware/ratelimit"
-	"go.uber.org/atomic"
 	"go.uber.org/zap"
 
 	"github.com/gotd/log/logzap"
@@ -147,7 +147,7 @@ func run(ctx context.Context) error {
 				// Process all discovered gifs.
 				d := downloader.NewDownloader()
 				for doc := range gifs {
-					total.Inc()
+					total.Add(1)
 					gifPath := filepath.Join(*outputDir, fmt.Sprintf("%d.mp4", doc.ID))
 					log.Info("Got gif",
 						zap.Int64("id", doc.ID),
@@ -170,7 +170,7 @@ func run(ctx context.Context) error {
 					if _, err := d.Download(api, loc).ToPath(ctx, gifPath); err != nil {
 						return errors.Wrap(err, "download")
 					}
-					downloaded.Inc()
+					downloaded.Add(1)
 
 					if *remove {
 						log.Info("Removing gif after download",

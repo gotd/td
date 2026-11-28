@@ -4,8 +4,7 @@ import (
 	"context"
 	"io"
 	"io/fs"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/telegram/uploader/source"
@@ -39,14 +38,14 @@ func (f uploadOptionFunc) apply(ctx context.Context, b uploadBuilder) (tg.InputF
 	return f(ctx, b)
 }
 
-type fileCache atomic.Value
+type fileCache struct{ v atomic.Value }
 
 func (r *fileCache) Store(result tg.InputFileClass) {
-	r.Value.Store(result)
+	r.v.Store(result)
 }
 
 func (r *fileCache) Load() (result tg.InputFileClass, ok bool) {
-	result, ok = r.Value.Load().(tg.InputFileClass)
+	result, ok = r.v.Load().(tg.InputFileClass)
 	return
 }
 

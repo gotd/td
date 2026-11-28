@@ -61,7 +61,7 @@ func (c *Client) primaryPool(dc int, max int64, dialer mtproto.Dialer) (*pool.DC
 //
 // If dialer is nil, primary DC dialer is used.
 func (c *Client) primaryConn(dialer mtproto.Dialer) pool.Conn {
-	id := c.connsCounter.Inc()
+	id := c.connsCounter.Add(1)
 	conn, _ := c.createConnWith(id, manager.ConnModeData, dialer, nil, func(dc int, err error) {
 		// Primary pool connections share persisted primary session state.
 		c.handlePrimaryConnDead(err)
@@ -142,7 +142,7 @@ func (c *Client) dc(
 		if isHome() {
 			return c.primaryConn(dialer)
 		}
-		id := c.connsCounter.Inc()
+		id := c.connsCounter.Add(1)
 
 		c.sessionsMux.Lock()
 		sessions := c.sessions
