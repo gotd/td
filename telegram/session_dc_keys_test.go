@@ -92,13 +92,22 @@ func TestClientRestoresAuthorizedDCKeys(t *testing.T) {
 			if _, err := tg.NewClient(p).UsersGetUsers(ctx, []tg.InputUserClass{&tg.InputUserSelf{}}); err != nil {
 				return errors.Wrap(err, "invoke")
 			}
+			if name == "first" {
+				// The connection reports its session (OnSession) after it is
+				// ready, so the key may be stored and persisted after the
+				// first request returns.
+				key, err := waitStoredDCKey(ctx, storage, otherDC)
+				if err != nil {
+					return errors.Wrap(err, "wait for stored key")
+				}
+				firstKey = key
+				return nil
+			}
 			client.sessionsMux.Lock()
 			key := client.sessions[otherDC].Load().AuthKey.ID
 			client.sessionsMux.Unlock()
-			if name == "first" {
-				firstKey = key
-			} else if key != firstKey {
-				return errors.New("other DC key was not reused")
+			if key != firstKey {
+				return errors.Errorf("other DC key was not reused: got %x, want %x", key, firstKey)
 			}
 			return nil
 		})
@@ -153,6 +162,28 @@ func TestClientRestoresAuthorizedDCKeys(t *testing.T) {
 		err = nil
 	}
 	require.NoError(t, err)
+}
+
+// waitStoredDCKey waits until the key of dc is persisted as authorized and
+// returns its ID.
+func waitStoredDCKey(ctx context.Context, storage session.Storage, dc int) ([8]byte, error) {
+	loader := &session.Loader{Storage: storage}
+	for {
+		data, err := loader.Load(ctx)
+		if err != nil && !errors.Is(err, session.ErrNotFound) {
+			return [8]byte{}, err
+		}
+		if data != nil {
+			if k, ok := data.DCs[dc]; ok && k.Authorized && len(k.AuthKeyID) == 8 {
+				return [8]byte(k.AuthKeyID), nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return [8]byte{}, ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
 }
 
 // A DC key is persisted only while it is marked authorized; a 401 on a cached
