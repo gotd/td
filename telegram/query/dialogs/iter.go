@@ -125,7 +125,7 @@ func (m *Iterator) apply(r tg.MessagesDialogsClass) error {
 		messages = dlgs.Messages
 		entities = peer.EntitiesFromResult(dlgs)
 
-		m.count = len(messages)
+		m.count = len(dialogs)
 		m.lastBatch = true
 	case *tg.MessagesDialogsSlice: // messages.dialogsSlice#71e094f3
 		dialogs = dlgs.Dialogs
