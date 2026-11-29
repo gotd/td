@@ -142,7 +142,8 @@ type Options struct {
 	// seconds with disconnect_delay 60; see mtproto.Options.
 	PingInterval time.Duration
 	// PingTimeout is the timeout of ping response, after which the connection
-	// is considered dead. Defaults to 15 seconds, see mtproto.Options.
+	// is considered dead unless it keeps receiving data. Defaults to 15
+	// seconds, see mtproto.Options.
 	PingTimeout time.Duration
 	// RequestTimeout returns response deadline for a request on the primary
 	// connection, zero to wait as long as the request context allows
