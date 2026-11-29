@@ -4,10 +4,10 @@ package pool
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	"github.com/go-faster/errors"
 	"github.com/gotd/log"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/tdsync"
@@ -33,7 +33,7 @@ type DC struct {
 	free []*poolConn
 	// Total connections.
 	total int64
-	// Connection id monotonic counter.
+	// Connection ID counter, aligned for 64-bit atomics on 32-bit platforms.
 	nextConn atomic.Int64
 	freeReq  *reqMap
 	// DC mutex.
@@ -69,11 +69,10 @@ func NewDC(ctx context.Context, id int, newConn func() Conn, opts DCOptions) *DC
 
 func (c *DC) createConnection(id int64) *poolConn {
 	conn := &poolConn{
-		Conn:    c.newConn(),
-		id:      id,
-		dc:      c,
-		deleted: atomic.NewBool(false),
-		dead:    tdsync.NewReady(),
+		Conn: c.newConn(),
+		id:   id,
+		dc:   c,
+		dead: tdsync.NewReady(),
 	}
 
 	c.grp.Go(func(groupCtx context.Context) (err error) {
@@ -176,7 +175,7 @@ retry:
 		c.total++
 		c.mu.Unlock()
 
-		id := c.nextConn.Inc()
+		id := c.nextConn.Add(1)
 		c.log.Debug(ctx, "Creating new connection",
 			log.Int64("conn_id", id),
 		)

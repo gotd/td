@@ -58,7 +58,14 @@ type is [`telegram.Client`](telegram/client.go), created via
 `telegram.NewClient(appID, appHash, telegram.Options{})` and driven with
 `Client.Run(ctx, f)`: the client connects, performs the initial handshake and
 runs `f` while the connection is alive, tearing everything down when `f`
-returns.
+returns. `Client.Start(ctx)` / `Close()` / `Wait(ctx)` (`lifecycle.go`) is the
+call-and-return form of the same lifecycle: `Start` runs `Run` in a goroutine
+and returns once its callback would be called (or with the first error), the
+callback blocks until `Stop`/`Shutdown(ctx)`/`Close`, and `Done`/`Wait` report
+the error that ended `Run` (for Run-driven clients too). `Close` and `Shutdown`
+wait for update handlers and `OnAuthLost`, so callbacks inside the client use the
+non-blocking `Stop`. Start and Run are mutually exclusive (`ErrAlreadyStarted`),
+and a `Client` is single-use either way.
 
 It owns all of the behavior that the lower layers deliberately leave out:
 
@@ -76,6 +83,17 @@ It owns all of the behavior that the lower layers deliberately leave out:
   `auth_key` and DC info so logins survive restarts.
 - **Middlewares** (`middleware.go`) — `Invoker` decorators for rate limiting,
   `FLOOD_WAIT` retries, tracing, etc.
+- **Metrics** (`metrics.go`) — OpenTelemetry instruments `gotd.client.*` from
+  `Options.MeterProvider` (noop by default, never the global provider):
+  connection states and deaths by DC, reconnects, restarts, migrations, lost
+  authorization, request timeouts, cached DC pools, `Invoke` durations and
+  timings of pushed updates (`gotd.client.updates.*`, see
+  [docs/update-latency.md](docs/update-latency.md)).
+  Attributes are low-cardinality (DC, kind, state, result, RPC error code).
+- **Bootstraps** — [`bot`](telegram/bot) and [`user`](telegram/user) wire a
+  client, the updates manager with persisted state and access hashes, and the
+  peer manager in one call, with sign in only when the stored session is not
+  authorized; the shared machinery is in `telegram/internal/bootstrap`.
 - **Convenience helpers** — [`uploader`](telegram/uploader),
   [`downloader`](telegram/downloader), [`message`](telegram/message) builders,
   [`query`](telegram/query) pagination, [`peers`](telegram/peers),
@@ -114,6 +132,11 @@ full life cycle (`conn.go`):
   (`handle_*.go`, `read.go`, `write.go`), including containers, gzip, RPC
   results, bad-msg notifications, future salts, and session-created events.
 - Supports Perfect Forward Secrecy via temporary keys (`pfs.go`, `bind.go`).
+- Optionally reports plaintext messages (before encryption, after
+  decryption) and connection, key, session, salt and request lifecycle events
+  to `Options.WireTracer` (`wire_tracer.go`), never key material. It is set
+  for all connections of a client via `telegram.Options.WireTracer`; when nil
+  the hooks cost one nil check.
 
 It is deliberately **single-connection**: reconnection across DCs, pooling, and
 update handling live in higher layers.
@@ -216,6 +239,7 @@ To regenerate, run `go generate ./...` (or `make generate`).
 | [`oteltg`](oteltg)       | OpenTelemetry instrumentation                                     |
 | [`wsutil`](wsutil)       | WebSocket utilities                                               |
 | [`pool`](pool)           | Generic connection-pool primitives                                |
+| [`wiretrace`](wiretrace) | Wire trace format (plaintext MTProto messages + lifecycle events) of the traced tdesktop build; `tljson` schema-driven TL decoder, `decode` logical messages, `uiattr` attribution of requests to UI actions; CLI in [`cmd/wiretrace`](cmd/wiretrace) |
 
 ## Testing infrastructure
 

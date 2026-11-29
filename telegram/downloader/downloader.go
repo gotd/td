@@ -2,6 +2,10 @@
 package downloader
 
 import (
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/gotd/log"
+
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/tg"
 )
@@ -17,6 +21,14 @@ type Downloader struct {
 	allowCDN *bool
 	// retryHandler observes transient downloader errors that are retried.
 	retryHandler RetryHandler
+	// scheduler limits in-flight part requests, nil means no limit.
+	scheduler *Scheduler
+
+	// meterProvider and logger are set by WithMeterProvider and WithLogger.
+	meterProvider metric.MeterProvider
+	logger        log.Logger
+	// obs reports metrics and logs, nil if neither is set.
+	obs *observer
 }
 
 const defaultPartSize = 512 * 1024 // 512 kb
@@ -24,6 +36,16 @@ const defaultPartSize = 512 * 1024 // 512 kb
 // NewDownloader creates new Downloader.
 func NewDownloader() *Downloader {
 	return new(Downloader).WithPartSize(defaultPartSize)
+}
+
+// Clone returns a copy of the Downloader, sharing its instruments (metrics
+// and logger), so that With* methods of the copy don't change the original.
+//
+// Use it to configure a shared, instrumented Downloader per download without
+// creating instruments again.
+func (d *Downloader) Clone() *Downloader {
+	c := *d
+	return &c
 }
 
 // WithPartSize sets chunk size.
@@ -62,7 +84,7 @@ func (d *Downloader) Download(rpc Client, location tg.InputFileLocationClass) *B
 		client:       rpc,
 		precise:      true,
 		allowCDN:     false,
-		retryHandler: d.retryHandler,
+		retryHandler: d.obs.wrapRetry(d.retryHandler),
 		location:     location,
 	})
 }
@@ -71,7 +93,7 @@ func (d *Downloader) Download(rpc Client, location tg.InputFileLocationClass) *B
 func (d *Downloader) Web(rpc Client, location tg.InputWebFileLocationClass) *Builder {
 	return newBuilder(d, web{
 		client:       rpc,
-		retryHandler: d.retryHandler,
+		retryHandler: d.obs.wrapRetry(d.retryHandler),
 		location:     location,
 	})
 }

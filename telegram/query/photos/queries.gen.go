@@ -55,7 +55,7 @@ type GetUserPhotosQueryBuilder struct {
 func (q *QueryBuilder) GetUserPhotos(paramUserID tg.InputUserClass) *GetUserPhotosQueryBuilder {
 	b := &GetUserPhotosQueryBuilder{
 		raw:       q.raw,
-		batchSize: 1,
+		batchSize: 100,
 		req:       tg.PhotosGetUserPhotosRequest{},
 	}
 
@@ -64,10 +64,17 @@ func (q *QueryBuilder) GetUserPhotos(paramUserID tg.InputUserClass) *GetUserPhot
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetUserPhotosQueryBuilder) BatchSize(batchSize int) *GetUserPhotosQueryBuilder {
 	b.batchSize = batchSize
+	return b
+}
+
+// MaxID sets MaxID field of GetUserPhotos query.
+func (b *GetUserPhotosQueryBuilder) MaxID(paramMaxID int64) *GetUserPhotosQueryBuilder {
+	b.req.MaxID = paramMaxID
 	return b
 }
 
@@ -83,6 +90,7 @@ func (b *GetUserPhotosQueryBuilder) Query(ctx context.Context, req Request) (tg.
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
 	r.UserID = b.req.UserID
 	r.Offset = req.Offset
 	return b.raw.PhotosGetUserPhotos(ctx, r)

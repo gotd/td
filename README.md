@@ -58,6 +58,19 @@ func main() {
 }
 ```
 
+Or without a callback:
+
+```go
+client := telegram.NewClient(appID, appHash, telegram.Options{})
+if err := client.Start(ctx); err != nil { // ctx bounds the startup only
+	panic(err)
+}
+defer client.Close()
+
+// Use client.API() until Close; client.Wait(ctx) blocks until it stops.
+// From update handlers, stop with client.Stop(): Close would wait for them.
+```
+
 See [examples](examples) for more info.
 
 ## Features
@@ -301,6 +314,7 @@ formal security audit were performed.
 ## Who is using gotd?
 
 - The [iyear/tdl](https://github.com/iyear/tdl), 📥 Telegram Downloader, but more than a downloader
+- [komarugif/komarugram-go](https://github.com/komarugif/komarugram-go), Telegram Desktop in Go, GPU accelerated
 
 [<img src="https://user-images.githubusercontent.com/43930873/142855897-7091ced0-4fe8-4f8d-ad43-e9db2723bacc.png" width="150">](https://telq.org)
 

@@ -20,8 +20,19 @@ jobs:
           - amd64
         runner:
           - ubuntu-latest
-          - macos-latest
         include:
+          # macOS is temporarily disabled: since 2026-11-10 every macos-latest
+          # job hangs in compile until the job timeout. Re-enable once fixed.
+          #
+          # macos-latest is Apple Silicon: test natively, as amd64 runs under
+          # Rosetta and takes hours.
+          # - arch: arm64
+          #   go: "oldstable"
+          #   runner: macos-latest
+          # - arch: arm64
+          #   go: "stable"
+          #   runner: macos-latest
+
           - arch: amd64
             runner: windows-latest
             go: "stable"
@@ -31,6 +42,12 @@ jobs:
             go: "stable"
             runner: ubuntu-latest
             flags: "-race"
+
+          # 32-bit: 64-bit atomics must be 8-byte aligned, which only the
+          # sync/atomic types guarantee.
+          - arch: "386"
+            go: "stable"
+            runner: ubuntu-latest
 
     steps:
       - name: Checkout code
@@ -62,3 +79,21 @@ jobs:
           GOARCH: ${{ matrix.arch }}
           GOFLAGS: ${{ matrix.flags }}
         run: go test --timeout 5m ./...
+
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: examples/go.sum
+
+      # examples is a separate module that uses td through a replace
+      # directive, so the main test job does not build it.
+      - name: Vet examples
+        working-directory: examples
+        run: go vet ./...

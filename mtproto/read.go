@@ -28,17 +28,11 @@ const (
 var errRejected = errors.New("message rejected")
 
 func checkMessageID(now time.Time, rawID int64) error {
-	id := proto.MessageID(rawID)
-
-	// Check that message is from server.
-	switch id.Type() {
-	case proto.MessageFromServer, proto.MessageServerResponse:
-		// Valid.
-	default:
-		return errors.Wrapf(errRejected, "unexpected type %s", id.Type())
+	if err := checkMessageType(rawID); err != nil {
+		return err
 	}
 
-	created := id.Time()
+	created := proto.MessageID(rawID).Time()
 	if created.Before(now) && now.Sub(created) > maxPast {
 		return errors.Wrap(errRejected, "created too far in past")
 	}
@@ -49,28 +43,76 @@ func checkMessageID(now time.Time, rawID int64) error {
 	return nil
 }
 
+// checkMessageType checks that message is from server.
+func checkMessageType(rawID int64) error {
+	switch id := proto.MessageID(rawID); id.Type() {
+	case proto.MessageFromServer, proto.MessageServerResponse:
+		return nil
+	default:
+		return errors.Wrapf(errRejected, "unexpected type %s", id.Type())
+	}
+}
+
+// serverNow returns the current server time, or local time if the connection
+// has no ServerTime.
+func (c *Conn) serverNow() time.Time {
+	if c.serverTime == nil {
+		return c.clock.Now()
+	}
+	return c.serverTime.Now()
+}
+
+// observeServerTime updates the server time offset from the time encoded in
+// a received msg_id.
+func (c *Conn) observeServerTime(rawID int64) {
+	if c.serverTime == nil {
+		return
+	}
+	if c.serverTime.observe(proto.MessageID(rawID).Time()) {
+		c.log.Debug(context.Background(), "Server time offset updated",
+			log.Duration("offset", c.serverTime.Offset()),
+		)
+	}
+}
+
 func (c *Conn) decryptMessage(b *bin.Buffer) (*crypto.EncryptedMessageData, error) {
 	session := c.session()
 	msg, err := c.cipher.DecryptFromBuffer(session.Key, b)
 	if err != nil {
+		c.traceEvent(WireEvent{Type: WireDecryptFailed, Err: err})
 		return nil, errors.Wrap(err, "decrypt")
+	}
+	if c.wire != nil {
+		c.traceMessage(WireIn, session.Key, msg.Salt, msg.SessionID, msg.MessageID, msg.SeqNo, msg.Data())
 	}
 
 	// Validating message. This protects from replay attacks.
 	if msg.SessionID != session.ID {
+		c.traceRejected(msg.MessageID, "bad_session")
 		return nil, errors.Wrapf(errRejected, "invalid session (got %d, expected %d)", msg.SessionID, session.ID)
 	}
-	if err := checkMessageID(c.clock.Now(), msg.MessageID); err != nil {
+	// Like TDLib (AuthData::check_packet), update the server time offset from
+	// the msg_id first and only then check its time window, so that a skewed
+	// local clock doesn't make every message, including the server's
+	// bad_msg_notification about our msg_ids, look too old or too new.
+	if err := checkMessageType(msg.MessageID); err != nil {
+		c.traceRejected(msg.MessageID, "bad_msg_id")
+		return nil, errors.Wrapf(err, "bad message id %d", msg.MessageID)
+	}
+	c.observeServerTime(msg.MessageID)
+	if err := checkMessageID(c.serverNow(), msg.MessageID); err != nil {
+		c.traceRejected(msg.MessageID, "bad_msg_id")
 		return nil, errors.Wrapf(err, "bad message id %d", msg.MessageID)
 	}
 	if !c.messageIDBuf.Consume(msg.MessageID) {
+		c.traceRejected(msg.MessageID, "bad_msg_id")
 		return nil, errors.Wrapf(errRejected, "duplicate or too low message id %d", msg.MessageID)
 	}
 
 	return msg, nil
 }
 
-func (c *Conn) consumeMessage(ctx context.Context, buf *bin.Buffer) error {
+func (c *Conn) consumeMessage(ctx context.Context, received time.Time, buf *bin.Buffer) error {
 	msg, err := c.decryptMessage(buf)
 	if errors.Is(err, errRejected) {
 		c.log.Warn(ctx, "Ignoring rejected message", log.Error(err))
@@ -80,7 +122,7 @@ func (c *Conn) consumeMessage(ctx context.Context, buf *bin.Buffer) error {
 		return errors.Wrap(err, "consume message")
 	}
 
-	if err := c.handleMessage(msg.MessageID, &bin.Buffer{Buf: msg.Data()}); err != nil {
+	if err := c.handleMessage(ctx, received, msg.MessageID, &bin.Buffer{Buf: msg.Data()}); err != nil {
 		// Probably we can return here, but this will shutdown whole
 		// connection which can be unexpected.
 		c.log.Warn(ctx, "Error while handling message", log.Error(err))
@@ -88,26 +130,41 @@ func (c *Conn) consumeMessage(ctx context.Context, buf *bin.Buffer) error {
 		// from missing updates via explicit pts check and getDiff call.
 	}
 
-	needAck := (msg.SeqNo & 0x01) != 0
-	if needAck {
-		// Enqueue message id for acknowledge. This can block if the ack loop
-		// is stuck (e.g. writing acks over a half-open connection), which would
-		// stall message consumption. Trace slow enqueues to surface it.
-		start := c.clock.Now()
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case c.ackSendChan <- msg.MessageID:
-			if waited := c.clock.Now().Sub(start); waited > slowWriteThreshold {
-				c.log.Warn(ctx, "Slow ack enqueue (ack loop may be stalled)",
-					log.Int64("msg_id", msg.MessageID),
-					log.Duration("waited", waited),
-				)
-			}
+	if needAck(int(msg.SeqNo)) {
+		if err := c.enqueueAck(ctx, msg.MessageID); err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+// needAck reports whether a message with the given seqno is content-related
+// and must be acknowledged.
+//
+// https://core.telegram.org/mtproto/description#message-sequence-number-msg-seqno
+func needAck(seqNo int) bool {
+	return seqNo&0x01 != 0
+}
+
+// enqueueAck enqueues message id for acknowledgement by ackLoop.
+func (c *Conn) enqueueAck(ctx context.Context, msgID int64) error {
+	// This can block if the ack loop is stuck (e.g. writing acks over a
+	// half-open connection), which would stall message consumption. Trace
+	// slow enqueues to surface it.
+	start := c.clock.Now()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case c.ackSendChan <- msgID:
+		if waited := c.clock.Now().Sub(start); waited > slowWriteThreshold {
+			c.log.Warn(ctx, "Slow ack enqueue (ack loop may be stalled)",
+				log.Int64("msg_id", msgID),
+				log.Duration("waited", waited),
+			)
+		}
+		return nil
+	}
 }
 
 func (c *Conn) noUpdates(err error) bool {
@@ -135,13 +192,21 @@ func (c *Conn) handleAuthKeyNotFound(ctx context.Context) error {
 		// recreate transport and re-bind, not regenerate permanent key in-place.
 		return errors.Wrap(ErrPFSReconnectRequired, "temporary auth key not found in pfs mode")
 	}
-	c.log.Warn(ctx, "Re-generating keys (server not found key that we provided)")
+	// The server dropped the key: e.g. the session was terminated or the
+	// account deleted or banned. A new key is not authorized, so requests
+	// that need authorization fail with AUTH_KEY_UNREGISTERED, which the
+	// client reports as lost authorization.
+	c.log.Warn(ctx, "Re-generating keys (server not found key that we provided), "+
+		"authorization of this key is lost if it had one")
 	if err := c.createAuthKey(ctx); err != nil {
 		return errors.Wrap(err, "unable to create auth key")
 	}
 	c.log.Info(ctx, "Re-created auth keys")
-	// Request will be retried by ack loop.
-	// Probably we can speed-up this.
+	if c.wire != nil {
+		c.traceKey(WireKeySet, c.session().Key, false)
+	}
+	// Pending requests were notified by resetSession and are sent again
+	// in the new session.
 	return nil
 }
 
@@ -209,6 +274,10 @@ func (c *Conn) readLoop(ctx context.Context) (err error) {
 			}
 		}
 
+		// Taken before decryption and scheduling of the handler goroutine,
+		// so handlers can measure how long the message waited in the client.
+		received := c.clock.Now()
+
 		handlers.Add(1)
 		go func() {
 			defer handlers.Done()
@@ -219,7 +288,7 @@ func (c *Conn) readLoop(ctx context.Context) (err error) {
 			// The "worker" model was replaced by this due to idle utilization
 			// overhead, especially on multi-CPU systems with multiple running
 			// clients.
-			if err := c.consumeMessage(ctx, buf); err != nil {
+			if err := c.consumeMessage(ctx, received, buf); err != nil {
 				logger.Error(ctx, "Failed to process message", log.Error(err))
 				lastErr.Store(errors.Wrap(err, "consume"))
 			}

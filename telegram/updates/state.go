@@ -3,6 +3,7 @@ package updates
 import (
 	"context"
 	"fmt"
+	"github.com/gotd/td/clock"
 	"time"
 
 	"github.com/go-faster/errors"
@@ -64,12 +65,20 @@ type internalState struct {
 	// (CHANNEL_PRIVATE) so they can be dropped from the channels map. Only the
 	// internalState goroutine mutates the map, so this keeps access serialized.
 	removeChannel chan int64
+	// trackQueue receives requests to track channels (Manager.TrackChannel).
+	trackQueue chan trackRequest
+	// done is closed when Run returns: nothing reads the queues anymore.
+	done chan struct{}
+	// runCtx is the context of channel workers.
+	runCtx context.Context
 
 	// Immutable fields.
 	client                API
 	log                   log.Helper
 	handler               telegram.UpdateHandler
+	stopOnApplyError      bool
 	onTooLong             func(channelID int64)
+	onChannelGap          func(gap ChannelGap)
 	onChannelInaccessible func(channelID int64)
 	onCommonTooLong       func()
 	storage               StateStorage
@@ -79,7 +88,11 @@ type internalState struct {
 	diffLim               int
 	wg                    *errgroup.Group
 	tracer                trace.Tracer
+	metrics               *updatesMetrics
 	chDiffSem             chDiffSem
+	clock                 clock.Clock
+	// diffRetry retries a failed common difference (UPD-4).
+	diffRetry *diffRetry
 }
 
 type stateConfig struct {
@@ -91,8 +104,11 @@ type stateConfig struct {
 	RawClient             API
 	Logger                log.Logger
 	Tracer                trace.Tracer
+	Metrics               *updatesMetrics
 	Handler               telegram.UpdateHandler
+	StopOnApplyError      bool
 	OnChannelTooLong      func(channelID int64)
+	OnChannelGap          func(gap ChannelGap)
 	OnChannelInaccessible func(channelID int64)
 	OnTooLong             func()
 	Storage               StateStorage
@@ -102,6 +118,7 @@ type stateConfig struct {
 	DiffLimit             int
 	WorkGroup             *errgroup.Group
 	ChannelDiffSem        chDiffSem
+	Clock                 clock.Clock
 }
 
 func newState(ctx context.Context, cfg stateConfig) *internalState {
@@ -109,6 +126,9 @@ func newState(ctx context.Context, cfg stateConfig) *internalState {
 		externalQueue: make(chan tracedUpdate, 10),
 		internalQueue: make(chan tracedUpdate, 10),
 		affectedQueue: make(chan affectedUpdate, 10),
+		trackQueue:    make(chan trackRequest),
+		done:          make(chan struct{}),
+		runCtx:        ctx,
 
 		date:        cfg.State.Date,
 		idleTimeout: time.NewTimer(idleTimeout),
@@ -119,7 +139,9 @@ func newState(ctx context.Context, cfg stateConfig) *internalState {
 		client:                cfg.RawClient,
 		log:                   log.For(cfg.Logger),
 		handler:               cfg.Handler,
+		stopOnApplyError:      cfg.StopOnApplyError,
 		onTooLong:             cfg.OnChannelTooLong,
+		onChannelGap:          cfg.OnChannelGap,
 		onChannelInaccessible: cfg.OnChannelInaccessible,
 		onCommonTooLong:       cfg.OnTooLong,
 		storage:               cfg.Storage,
@@ -129,32 +151,44 @@ func newState(ctx context.Context, cfg stateConfig) *internalState {
 		diffLim:               cfg.DiffLimit,
 		wg:                    cfg.WorkGroup,
 		tracer:                cfg.Tracer,
+		metrics:               cfg.Metrics,
 		chDiffSem:             cfg.ChannelDiffSem,
+		clock:                 cfg.Clock,
+		diffRetry:             newDiffRetry(cfg.Clock),
 	}
 	s.pts = newSequenceBox(sequenceConfig{
 		InitialState: cfg.State.Pts,
 		Apply:        s.applyPts,
 		Logger:       s.log.Named("pts").Logger(),
 		Tracer:       s.tracer,
+		Metrics:      s.metrics,
+		Kind:         kindCommon,
+		Name:         "pts",
 	})
 	s.qts = newSequenceBox(sequenceConfig{
 		InitialState: cfg.State.Qts,
 		Apply:        s.applyQts,
 		Logger:       s.log.Named("qts").Logger(),
 		Tracer:       s.tracer,
+		Metrics:      s.metrics,
+		Kind:         kindCommon,
+		Name:         "qts",
 	})
 	s.seq = newSequenceBox(sequenceConfig{
 		InitialState: cfg.State.Seq,
 		Apply:        s.applySeq,
 		Logger:       s.log.Named("seq").Logger(),
+		Metrics:      s.metrics,
+		Kind:         kindCommon,
+		Name:         "seq",
 	})
 
 	for id, info := range cfg.Channels {
-		state := s.newChannelState(id, info.AccessHash, info.Pts)
-		s.channels[id] = state
-		s.wg.Go(func() error {
-			return state.Run(ctx)
-		})
+		s.startChannel(id, info.AccessHash, info.Pts)
+		s.metrics.trackChannel(ctx, trackSourceStored, trackStarted)
+	}
+	if len(cfg.Channels) > 0 {
+		s.log.Debug(ctx, "Tracking stored channels", log.Int("count", len(cfg.Channels)))
 	}
 
 	return s
@@ -168,8 +202,20 @@ func (s *internalState) Push(ctx context.Context, u tg.UpdatesClass) error {
 	select {
 	case s.externalQueue <- tu:
 		return nil
+	case <-s.done:
+		return ErrStopped
 	case <-ctx.Done():
 		return ctx.Err()
+	}
+}
+
+// stopped reports whether Run has returned.
+func (s *internalState) stopped() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -184,6 +230,8 @@ func (s *internalState) PushAffected(ctx context.Context, channelID int64, pts, 
 	select {
 	case s.affectedQueue <- au:
 		return nil
+	case <-s.done:
+		return ErrStopped
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -191,6 +239,10 @@ func (s *internalState) PushAffected(ctx context.Context, channelID int64, pts, 
 
 // isFatalError returns true if error is fatal so we should stop updates handler.
 func isFatalError(err error) bool {
+	if isApplyError(err) {
+		// Config.StopOnApplyError.
+		return true
+	}
 	// See https://github.com/gotd/td/issues/1458.
 	if errors.Is(err, exchange.ErrKeyFingerprintNotFound) {
 		return true
@@ -210,16 +262,34 @@ func (s *internalState) Run(ctx context.Context) error {
 	}
 	s.log.Debug(ctx, "Starting updates handler")
 	defer s.log.Debug(ctx, "Updates handler stopped")
-	s.getDifferenceLogger(ctx, "startup")
+	defer close(s.done)
+	defer func() {
+		// Channels of this state are no longer tracked.
+		s.metrics.trackedDelta(context.Background(), -len(s.channels))
+	}()
+	if s.canceled(ctx) {
+		return ctx.Err()
+	}
+	if err := s.getDifferenceLogger(ctx, "startup"); err != nil {
+		return err
+	}
 
 	for {
+		if s.canceled(ctx) {
+			return ctx.Err()
+		}
 		select {
 		case <-ctx.Done():
-			if len(s.pts.pending) > 0 || len(s.qts.pending) > 0 || len(s.seq.pending) > 0 {
-				s.getDifferenceLogger(ctx, "shutdown-flush-pending")
+			// With StopOnApplyError no new callbacks run after cancellation,
+			// which may be caused by an apply error of a channel worker.
+			if !s.stopOnApplyError && (len(s.pts.pending) > 0 || len(s.qts.pending) > 0 || len(s.seq.pending) > 0) {
+				_ = s.getDifferenceLogger(ctx, "shutdown-flush-pending")
 			}
 			return ctx.Err()
 		case u := <-s.externalQueue:
+			if s.canceled(ctx) {
+				return ctx.Err()
+			}
 			ctx := trace.ContextWithSpanContext(ctx, u.span)
 			if err := s.handleUpdates(ctx, u.update); err != nil {
 				s.log.Error(ctx, "Handle updates error", log.Error(err))
@@ -228,7 +298,12 @@ func (s *internalState) Run(ctx context.Context) error {
 				}
 			}
 		case u := <-s.internalQueue:
-			ctx := trace.ContextWithSpanContext(ctx, u.span)
+			if s.canceled(ctx) {
+				return ctx.Err()
+			}
+			// Only channel workers write here, with other updates of
+			// updates.getChannelDifference.
+			ctx := withDifferenceSource(trace.ContextWithSpanContext(ctx, u.span))
 			if err := s.handleUpdates(ctx, u.update); err != nil {
 				s.log.Error(ctx, "Handle updates error", log.Error(err))
 				if isFatalError(err) {
@@ -236,24 +311,45 @@ func (s *internalState) Run(ctx context.Context) error {
 				}
 			}
 		case a := <-s.affectedQueue:
+			if s.canceled(ctx) {
+				return ctx.Err()
+			}
 			ctx := trace.ContextWithSpanContext(ctx, a.span)
 			if err := s.handleAffected(ctx, a.channelID, a.pts, a.ptsCount); err != nil {
 				s.log.Error(ctx, "Handle affected error", log.Error(err))
+				if isApplyError(err) {
+					return err
+				}
 			}
 		case <-s.pts.gapTimeout.C:
 			s.log.Debug(ctx, "Pts gap timeout")
-			s.getDifferenceLogger(ctx, "pts-gap-timeout")
+			if err := s.getDifferenceLogger(ctx, "pts-gap-timeout"); err != nil {
+				return err
+			}
 		case <-s.qts.gapTimeout.C:
 			s.log.Debug(ctx, "Qts gap timeout")
-			s.getDifferenceLogger(ctx, "qts-gap-timeout")
+			if err := s.getDifferenceLogger(ctx, "qts-gap-timeout"); err != nil {
+				return err
+			}
 		case <-s.seq.gapTimeout.C:
 			s.log.Debug(ctx, "Seq gap timeout")
-			s.getDifferenceLogger(ctx, "seq-gap-timeout")
+			if err := s.getDifferenceLogger(ctx, "seq-gap-timeout"); err != nil {
+				return err
+			}
 		case <-s.idleTimeout.C:
 			s.log.Debug(ctx, "Idle timeout")
-			s.getDifferenceLogger(ctx, "idle-timeout")
+			if err := s.getDifferenceLogger(ctx, "idle-timeout"); err != nil {
+				return err
+			}
+		case <-s.diffRetry.C:
+			s.diffRetry.fired()
+			if err := s.getDifferenceLogger(ctx, "retry"); err != nil {
+				return err
+			}
 		case channelID := <-s.removeChannel:
 			s.removeChannelState(channelID)
+		case r := <-s.trackQueue:
+			r.result <- s.trackChannel(ctx, r, trackSourceAPI)
 		}
 	}
 }
@@ -266,6 +362,7 @@ func (s *internalState) removeChannelState(channelID int64) {
 		return
 	}
 	delete(s.channels, channelID)
+	s.metrics.trackedDelta(context.Background(), -1)
 	s.log.Debug(context.Background(), "Removed inaccessible channel from tracking",
 		log.Int64("channel_id", channelID),
 	)
@@ -428,6 +525,9 @@ func (s *internalState) handleQts(ctx context.Context, qts int, u tg.UpdateClass
 			Chats:   ents.Chats,
 		}); err != nil {
 			s.log.Error(ctx, "Handle updates error", log.Error(err))
+			if s.stopOnApplyError {
+				return &applyError{err}
+			}
 		}
 
 		return nil
@@ -475,6 +575,11 @@ func (s *internalState) handleChannel(ctx context.Context, channelID int64, date
 
 		localPts, found, err := s.storage.GetChannelPts(ctx, s.selfID, channelID)
 		if err != nil {
+			if s.stopOnApplyError {
+				// Do not start from the update: the stored checkpoint may be
+				// behind it.
+				return &applyError{errors.Wrap(err, "read channel checkpoint")}
+			}
 			localPts = pts - ptsCount
 			s.log.Error(ctx, "GetChannelPts error", log.Error(err))
 		}
@@ -483,14 +588,19 @@ func (s *internalState) handleChannel(ctx context.Context, channelID int64, date
 			localPts = pts - ptsCount
 			if err := s.storage.SetChannelPts(ctx, s.selfID, channelID, localPts); err != nil {
 				s.log.Error(ctx, "SetChannelPts error", log.Error(err))
+				if s.stopOnApplyError {
+					return &applyError{err}
+				}
 			}
 		}
 
-		state = s.newChannelState(channelID, accessHash, localPts)
-		s.channels[channelID] = state
-		s.wg.Go(func() error {
-			return state.Run(ctx)
-		})
+		s.log.Debug(ctx, "Tracking channel on update",
+			log.Int64("channel_id", channelID),
+			log.Int("pts", localPts),
+			log.Bool("stored_pts", found),
+		)
+		s.metrics.trackChannel(ctx, trackSourceUpdate, trackStarted)
+		state = s.startChannel(channelID, accessHash, localPts)
 	}
 
 	return state.Push(ctx, cu)
@@ -509,16 +619,33 @@ func (s *internalState) newChannelState(channelID, accessHash int64, initialPts 
 		Hasher:                s.hasher,
 		UserHasher:            s.userHasher,
 		Handler:               s.handler,
+		StopOnApplyError:      s.stopOnApplyError,
 		OnChannelTooLong:      s.onTooLong,
+		OnChannelGap:          s.onChannelGap,
 		OnChannelInaccessible: s.onChannelInaccessible,
 		RemoveChannel:         s.removeChannel,
 		Logger:                s.log.Named("channel").With(log.Int64("channel_id", channelID)).Logger(),
 		Tracer:                s.tracer,
+		Metrics:               s.metrics,
 		ChannelDiffSem:        s.chDiffSem,
+		Clock:                 s.clock,
 	})
 }
 
 func (s *internalState) getDifference(ctx context.Context, reason string) error {
+	return s.getDifferenceChain(ctx, reason, false)
+}
+
+// getDifferenceChain fetches and applies the difference, continuing with
+// further requests for slices and too-long differences.
+//
+// refetched is true once the chain made a follow-up request because a
+// difference contained updatePtsChanged: the follow-up is made at most once per
+// chain, so a server repeating updatePtsChanged cannot loop.
+func (s *internalState) getDifferenceChain(ctx context.Context, reason string, refetched bool) error {
+	if s.canceled(ctx) {
+		return ctx.Err()
+	}
 	ctx, span := s.tracer.Start(ctx, "getDifference")
 	defer span.End()
 
@@ -534,66 +661,67 @@ func (s *internalState) getDifference(ctx context.Context, reason string) error 
 		log.Int("seq", s.seq.State()),
 		log.Int("date", s.date),
 	)
+	s.metrics.differenceTrigger(ctx, kindCommon, reason)
+	// Updates of the difference are reported with "difference" source.
+	ctx = withDifferenceSource(ctx)
 
-	setState := func(state tg.UpdatesState, reason string) {
-		if err := s.storage.SetState(ctx, s.selfID, State{}.fromRemote(&state)); err != nil {
-			s.log.Warn(ctx, "SetState error", log.Error(err))
-		}
-
-		s.pts.SetState(state.Pts, reason)
-		s.qts.SetState(state.Qts, reason)
-		s.seq.SetState(state.Seq, reason)
-		s.date = state.Date
-	}
-
+	start := time.Now()
 	diff, err := s.client.UpdatesGetDifference(ctx, &tg.UpdatesGetDifferenceRequest{
 		Pts:  s.pts.State(),
 		Qts:  s.qts.State(),
 		Date: s.date,
 	})
 	if err != nil {
+		s.metrics.difference(ctx, kindCommon, diffError, start)
 		return errors.Wrap(err, "get difference")
 	}
+	result := commonDiffResult(diff)
+	s.metrics.difference(ctx, kindCommon, result, start)
+	if s.canceled(ctx) {
+		// The response raced cancellation: do not apply it.
+		return ctx.Err()
+	}
 
-	s.log.Debug(ctx, "Difference received", log.String("diff", fmt.Sprintf("%T", diff)))
+	s.log.Debug(ctx, "Difference received",
+		log.String("diff", fmt.Sprintf("%T", diff)),
+		log.String("result", result),
+		log.Duration("duration", time.Since(start)),
+	)
 
 	switch diff := diff.(type) {
 	case *tg.UpdatesDifference:
-		// Record recovered senders as known before dispatching, so a user
-		// recovered via getDifference does not re-trigger getDifference for the
-		// next short message from the same sender.
-		s.saveUserHashes(ctx, diff.Users)
-
-		if len(diff.OtherUpdates) > 0 {
-			if err := s.handleUpdates(ctx, &tg.UpdatesCombined{
-				Updates: diff.OtherUpdates,
-				Users:   diff.Users,
-				Chats:   diff.Chats,
-			}); err != nil {
-				return errors.Wrap(err, "handle diff.OtherUpdates")
-			}
+		ptsChanged, err := s.applyDifference(ctx, differenceContents{
+			NewMessages:          diff.NewMessages,
+			NewEncryptedMessages: diff.NewEncryptedMessages,
+			OtherUpdates:         diff.OtherUpdates,
+			Users:                diff.Users,
+			Chats:                diff.Chats,
+			State:                diff.State,
+		}, "updates.Difference")
+		if err != nil {
+			return err
 		}
-
-		if len(diff.NewMessages) > 0 || len(diff.NewEncryptedMessages) > 0 {
-			if err := s.dispatch(ctx, &tg.Updates{
-				Updates: append(
-					msgsToUpdates(diff.NewMessages, false),
-					encryptedMsgsToUpdates(diff.NewEncryptedMessages)...,
-				),
-				Users: diff.Users,
-				Chats: diff.Chats,
-			}); err != nil {
-				s.log.Error(ctx, "Handle updates error", log.Error(err))
-			}
+		if !ptsChanged {
+			return nil
 		}
-
-		setState(diff.State, "updates.Difference")
-		return nil
+		if refetched {
+			s.log.Warn(ctx, "Ignoring repeated updatePtsChanged in difference",
+				log.Int("pts", s.pts.State()),
+			)
+			return nil
+		}
+		s.log.Warn(ctx, "Got updatePtsChanged in difference, refetching",
+			log.Int("pts", s.pts.State()),
+		)
+		return s.getDifferenceChain(ctx, "difference-pts-changed", true)
 
 	// No events.
 	case *tg.UpdatesDifferenceEmpty:
 		if err := s.storage.SetDateSeq(ctx, s.selfID, diff.Date, diff.Seq); err != nil {
 			s.log.Warn(ctx, "SetDateSeq error", log.Error(err))
+			if s.stopOnApplyError {
+				return &applyError{err}
+			}
 		}
 
 		s.date = diff.Date
@@ -602,56 +730,129 @@ func (s *internalState) getDifference(ctx context.Context, reason string) error 
 
 	// Incomplete list of occurred events.
 	case *tg.UpdatesDifferenceSlice:
-		// Record recovered senders as known before dispatching, so a user
-		// recovered via getDifference does not re-trigger getDifference for the
-		// next short message from the same sender.
-		s.saveUserHashes(ctx, diff.Users)
-
-		if len(diff.OtherUpdates) > 0 {
-			if err := s.handleUpdates(ctx, &tg.UpdatesCombined{
-				Updates: diff.OtherUpdates,
-				Users:   diff.Users,
-				Chats:   diff.Chats,
-				Date:    diff.IntermediateState.Date,
-			}); err != nil {
-				s.log.Error(ctx, "Handle updates error", log.Error(err))
-			}
+		ptsChanged, err := s.applyDifference(ctx, differenceContents{
+			NewMessages:          diff.NewMessages,
+			NewEncryptedMessages: diff.NewEncryptedMessages,
+			OtherUpdates:         diff.OtherUpdates,
+			Users:                diff.Users,
+			Chats:                diff.Chats,
+			State:                diff.IntermediateState,
+		}, "updates.differenceSlice")
+		if err != nil {
+			return err
 		}
-
-		if len(diff.NewMessages) > 0 || len(diff.NewEncryptedMessages) > 0 {
-			if err := s.dispatch(ctx, &tg.Updates{
-				Updates: append(
-					msgsToUpdates(diff.NewMessages, false),
-					encryptedMsgsToUpdates(diff.NewEncryptedMessages)...,
-				),
-				Users: diff.Users,
-				Chats: diff.Chats,
-			}); err != nil {
-				s.log.Error(ctx, "Handle updates error", log.Error(err))
-			}
+		if ptsChanged {
+			// The continuation below is the refetch.
+			s.log.Warn(ctx, "Got updatePtsChanged in difference slice",
+				log.Int("pts", s.pts.State()),
+				log.Bool("refetched", refetched),
+			)
 		}
-
-		setState(diff.IntermediateState, "updates.differenceSlice")
-		return s.getDifference(ctx, "difference-slice-continue")
+		return s.getDifferenceChain(ctx, "difference-slice-continue", refetched || ptsChanged)
 
 	// The difference is too long, and the specified internalState must be used to refetch updates.
 	case *tg.UpdatesDifferenceTooLong:
 		if err := s.storage.SetPts(ctx, s.selfID, diff.Pts); err != nil {
 			s.log.Error(ctx, "SetPts error", log.Error(err))
+			if s.stopOnApplyError {
+				return &applyError{err}
+			}
 		}
+		s.log.Warn(ctx, "Difference too long",
+			log.Int("local_pts", s.pts.State()),
+			log.Int("remote_pts", diff.Pts),
+		)
 		s.pts.SetState(diff.Pts, "updates.differenceTooLong")
 		s.onCommonTooLong()
-		return s.getDifference(ctx, "difference-too-long-continue")
+		return s.getDifferenceChain(ctx, "difference-too-long-continue", refetched)
 
 	default:
 		return errors.Errorf("unexpected diff type: %T", diff)
 	}
 }
 
-func (s *internalState) getDifferenceLogger(ctx context.Context, reason string) {
-	if err := s.getDifference(ctx, reason); err != nil {
-		s.log.Error(ctx, "get difference error", log.Error(err), log.String("reason", reason))
+// commonDiffResult returns the "result" metric attribute of diff.
+func commonDiffResult(diff tg.UpdatesDifferenceClass) string {
+	switch diff.(type) {
+	case *tg.UpdatesDifferenceEmpty:
+		return diffEmpty
+	case *tg.UpdatesDifferenceSlice:
+		return diffSlice
+	case *tg.UpdatesDifferenceTooLong:
+		return diffTooLong
+	default:
+		return diffFull
 	}
+}
+
+// getDifferenceLogger calls getDifference, logging any error. It returns the
+// error only if it must stop the manager (Config.StopOnApplyError).
+//
+// A failed difference is retried with backoff (diffRetry), and a state the
+// server rejects with PERSISTENT_TIMESTAMP_INVALID or _EMPTY is reset from
+// updates.getState, like TDLib does.
+func (s *internalState) getDifferenceLogger(ctx context.Context, reason string) error {
+	err := s.getDifference(ctx, reason)
+	if err != nil && isPersistentTimestampReset(err) && ctx.Err() == nil {
+		s.log.Warn(ctx, "Server rejected the local state, resetting from updates.getState",
+			log.Error(err), log.String("reason", reason))
+		err = s.resetState(ctx)
+	}
+	if err == nil {
+		s.diffRetry.reset()
+		return nil
+	}
+	if isApplyError(err) {
+		s.log.Error(ctx, "get difference error", log.Error(err), log.String("reason", reason))
+		return err
+	}
+	if !retryableDiffError(ctx, err) {
+		s.log.Error(ctx, "get difference error", log.Error(err), log.String("reason", reason))
+		return nil
+	}
+	delay := s.diffRetry.schedule(err)
+	s.log.Error(ctx, "get difference error, retrying",
+		log.Error(err),
+		log.String("reason", reason),
+		log.Duration("retry_in", delay),
+	)
+	return nil
+}
+
+// resetState replaces the common state with the one from updates.getState.
+// The updates between the rejected state and the new one are lost, which is
+// reported with OnTooLong. Stored channel states are kept: each field is
+// stored on its own instead of with SetState.
+func (s *internalState) resetState(ctx context.Context) error {
+	st, err := s.client.UpdatesGetState(ctx)
+	if err != nil {
+		return errors.Wrap(err, "get state")
+	}
+	for _, set := range []func() error{
+		func() error { return s.storage.SetPts(ctx, s.selfID, st.Pts) },
+		func() error { return s.storage.SetQts(ctx, s.selfID, st.Qts) },
+		func() error { return s.storage.SetDateSeq(ctx, s.selfID, st.Date, st.Seq) },
+	} {
+		if err := set(); err != nil {
+			s.log.Error(ctx, "Store reset state error", log.Error(err))
+			if s.stopOnApplyError {
+				return &applyError{err}
+			}
+		}
+	}
+	s.pts.SetState(st.Pts, "updates.getState (reset)")
+	s.qts.SetState(st.Qts, "updates.getState (reset)")
+	s.seq.SetState(st.Seq, "updates.getState (reset)")
+	s.date = st.Date
+	s.onCommonTooLong()
+	return nil
+}
+
+// canceled reports whether ctx is done and the manager must not run any new
+// callbacks (Config.StopOnApplyError): the cancellation may be caused by an
+// apply error of a sibling worker.
+func (s *internalState) canceled(ctx context.Context) bool {
+	return s.stopOnApplyError && ctx.Err() != nil
 }
 
 func (s *internalState) resetIdleTimer() {

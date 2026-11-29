@@ -24,6 +24,9 @@ func (s *internalState) applySeq(ctx context.Context, state int, updates []updat
 
 	if err := s.storage.SetSeq(ctx, s.selfID, state); err != nil {
 		s.log.Error(ctx, "SetSeq error", log.Error(err))
+		if s.stopOnApplyError {
+			return &applyError{err}
+		}
 	}
 
 	if recoverState {
@@ -47,45 +50,22 @@ func (s *internalState) applyCombined(ctx context.Context, comb *tg.UpdatesCombi
 	sortUpdatesByPts(comb.Updates)
 
 	for _, u := range comb.Updates {
-		switch u := u.(type) {
-		case *tg.UpdatePtsChanged:
+		if _, ok := u.(*tg.UpdatePtsChanged); ok {
 			ptsChanged = true
 			continue
-		case *tg.UpdateChannelTooLong:
-			st, ok := s.channels[u.ChannelID]
-			if !ok {
-				s.log.Debug(ctx, "ChannelTooLong for channel that is not in the internalState, update ignored", log.Int64("channel_id", u.ChannelID))
-				continue
-			}
-			if err := st.Push(ctx, channelUpdate{
-				update:   u,
-				entities: ents,
-				span:     trace.SpanContextFromContext(ctx),
-			}); err != nil {
-				s.log.Error(ctx, "Push channel update error", log.Error(err))
-			}
+		}
+
+		routed, err := s.routeChannelUpdate(ctx, u, ents, comb.Date)
+		if err != nil {
+			return false, err
+		}
+		if routed {
 			continue
 		}
 
 		if pts, ptsCount, ok := tg.IsPtsUpdate(u); ok {
 			if err := s.handlePts(ctx, pts, ptsCount, u, ents); err != nil {
 				return false, err
-			}
-
-			continue
-		}
-
-		if channelID, pts, ptsCount, ok, err := tg.IsChannelPtsUpdate(u); ok {
-			if err != nil {
-				s.log.Debug(ctx, "Invalid channel update", log.Error(err), log.Any("update", u))
-				continue
-			}
-			if err := s.handleChannel(ctx, channelID, comb.Date, pts, ptsCount, channelUpdate{
-				update:   u,
-				entities: ents,
-				span:     trace.SpanContextFromContext(ctx),
-			}); err != nil {
-				s.log.Error(ctx, "Handle channel update error", log.Error(err))
 			}
 
 			continue
@@ -109,6 +89,9 @@ func (s *internalState) applyCombined(ctx context.Context, comb *tg.UpdatesCombi
 			Chats:   ents.Chats,
 		}); err != nil {
 			s.log.Error(ctx, "Handle updates error", log.Error(err))
+			if s.stopOnApplyError {
+				return false, &applyError{err}
+			}
 		}
 	}
 
@@ -117,6 +100,9 @@ func (s *internalState) applyCombined(ctx context.Context, comb *tg.UpdatesCombi
 	case setDate && setSeq:
 		if err := s.storage.SetDateSeq(ctx, s.selfID, comb.Date, comb.Seq); err != nil {
 			s.log.Error(ctx, "SetDateSeq error", log.Error(err))
+			if s.stopOnApplyError {
+				return false, &applyError{err}
+			}
 		}
 
 		s.date = comb.Date
@@ -124,16 +110,75 @@ func (s *internalState) applyCombined(ctx context.Context, comb *tg.UpdatesCombi
 	case setDate:
 		if err := s.storage.SetDate(ctx, s.selfID, comb.Date); err != nil {
 			s.log.Error(ctx, "SetDate error", log.Error(err))
+			if s.stopOnApplyError {
+				return false, &applyError{err}
+			}
 		}
 		s.date = comb.Date
 	case setSeq:
 		if err := s.storage.SetSeq(ctx, s.selfID, comb.Seq); err != nil {
 			s.log.Error(ctx, "SetSeq error", log.Error(err))
+			if s.stopOnApplyError {
+				return false, &applyError{err}
+			}
 		}
 		s.seq.SetState(comb.Seq, "seq update")
 	}
 
 	return ptsChanged, nil
+}
+
+// routeChannelUpdate pushes u to the worker of its channel if u belongs to a
+// channel sequence: a channel pts update or updateChannelTooLong. It reports
+// whether u was such an update (handled or ignored); other updates are left to
+// the caller. date is the date of the containing batch, used to recover a
+// missing channel access hash.
+//
+// The error is non-nil only if it must stop the manager
+// (Config.StopOnApplyError), other errors are logged.
+func (s *internalState) routeChannelUpdate(ctx context.Context, u tg.UpdateClass, ents entities, date int) (bool, error) {
+	if long, ok := u.(*tg.UpdateChannelTooLong); ok {
+		st, ok := s.channels[long.ChannelID]
+		if !ok {
+			var err error
+			st, ok, err = s.trackTooLong(ctx, long, ents)
+			if err != nil {
+				return true, err
+			}
+		}
+		if !ok {
+			s.log.Debug(ctx, "ChannelTooLong for channel that is not in the internalState, update ignored", log.Int64("channel_id", long.ChannelID))
+			return true, nil
+		}
+		if err := st.Push(ctx, channelUpdate{
+			update:   long,
+			entities: ents,
+			span:     trace.SpanContextFromContext(ctx),
+		}); err != nil {
+			s.log.Error(ctx, "Push channel update error", log.Error(err))
+		}
+		return true, nil
+	}
+
+	channelID, pts, ptsCount, ok, err := tg.IsChannelPtsUpdate(u)
+	if !ok {
+		return false, nil
+	}
+	if err != nil {
+		s.log.Debug(ctx, "Invalid channel update", log.Error(err), log.Any("update", u))
+		return true, nil
+	}
+	if err := s.handleChannel(ctx, channelID, date, pts, ptsCount, channelUpdate{
+		update:   u,
+		entities: ents,
+		span:     trace.SpanContextFromContext(ctx),
+	}); err != nil {
+		s.log.Error(ctx, "Handle channel update error", log.Error(err))
+		if isApplyError(err) {
+			return true, err
+		}
+	}
+	return true, nil
 }
 
 func (s *internalState) applyPts(ctx context.Context, state int, updates []update) error {
@@ -162,11 +207,17 @@ func (s *internalState) applyPts(ctx context.Context, state int, updates []updat
 			Chats:   ents.Chats,
 		}); err != nil {
 			s.log.Error(ctx, "Handle updates error", log.Error(err))
+			if s.stopOnApplyError {
+				return &applyError{err}
+			}
 		}
 	}
 
 	if err := s.storage.SetPts(ctx, s.selfID, state); err != nil {
 		s.log.Error(ctx, "SetPts error", log.Error(err))
+		if s.stopOnApplyError {
+			return &applyError{err}
+		}
 	}
 
 	return nil
@@ -192,6 +243,9 @@ func (s *internalState) applyQts(ctx context.Context, state int, updates []updat
 		Chats:   ents.Chats,
 	}); err != nil {
 		s.log.Error(ctx, "Handle updates error", log.Error(err))
+		if s.stopOnApplyError {
+			return &applyError{err}
+		}
 	}
 
 	// Don't set qts if it's 0, because it means that we are apllying gaps updates
@@ -201,6 +255,9 @@ func (s *internalState) applyQts(ctx context.Context, state int, updates []updat
 
 	if err := s.storage.SetQts(ctx, s.selfID, state); err != nil {
 		s.log.Error(ctx, "SetQts error", log.Error(err))
+		if s.stopOnApplyError {
+			return &applyError{err}
+		}
 	}
 
 	return nil

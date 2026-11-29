@@ -32,9 +32,15 @@ type Iterator struct {
 	offsetID   int
 	offsetDate int
 	offsetPeer tg.InputPeerClass
+	// Offsets the current batch was requested with.
+	batchOffsetID   int
+	batchOffsetDate int
+	batchOffsetPeer tg.InputPeerClass
 	// Remote state.
 	count    int
 	totalGot bool
+	// received is the number of dialogs received by this iterator.
+	received int
 
 	// Query builder.
 	query Query
@@ -127,7 +133,10 @@ func (m *Iterator) apply(r tg.MessagesDialogsClass) error {
 		entities = peer.EntitiesFromResult(dlgs)
 
 		m.count = dlgs.Count
-		m.lastBatch = len(dlgs.Dialogs) == 0
+		m.received += len(dlgs.Dialogs)
+		// A short page does not mean the end: the server may return fewer
+		// dialogs than requested. Stop on an empty page or on reaching the count.
+		m.lastBatch = len(dlgs.Dialogs) == 0 || (m.count > 0 && m.received >= m.count)
 	default: // messages.dialogsNotModified#f0e3e596
 		return errors.Errorf("unexpected type %T", r)
 	}
@@ -141,13 +150,26 @@ func (m *Iterator) apply(r tg.MessagesDialogsClass) error {
 	m.bufCur = -1
 	m.buf = m.buf[:0]
 
-	var last tg.NotEmptyMessage
+	// last is the last message of the last dialog that has one, and lastPeer
+	// is the peer of the last dialog that has one. Both are used as offset of
+	// the next batch. Peerless dialogs (e.g. dialogCommunity) are skipped.
+	var (
+		last     tg.NotEmptyMessage
+		lastPeer tg.PeerClass
+	)
 	for _, dlg := range dialogs {
-		var p tg.InputPeerClass = &tg.InputPeerEmpty{}
+		var (
+			p      tg.InputPeerClass = &tg.InputPeerEmpty{}
+			dlgMsg tg.NotEmptyMessage
+		)
 		if dlgPeer, ok := dialogPeer(dlg); ok {
+			lastPeer = dlgPeer
 			var key DialogKey
 			if err := key.FromPeer(dlgPeer); err == nil {
-				last = msgMap[key]
+				if msg, ok := msgMap[key]; ok {
+					dlgMsg = msg
+					last = msg
+				}
 			}
 
 			if extracted, err := entities.ExtractPeer(dlgPeer); err == nil {
@@ -158,7 +180,7 @@ func (m *Iterator) apply(r tg.MessagesDialogsClass) error {
 		m.buf = append(m.buf, Elem{
 			Dialog:   dlg,
 			Peer:     p,
-			Last:     last,
+			Last:     dlgMsg,
 			Entities: entities,
 		})
 	}
@@ -169,21 +191,56 @@ func (m *Iterator) apply(r tg.MessagesDialogsClass) error {
 			m.offsetDate = last.GetDate()
 		}
 
-		dlgPeer, ok := dialogPeer(dialogs[len(m.buf)-1])
-		if !ok {
-			return errors.Errorf("get offset peer: dialog %T has no peer", dialogs[len(m.buf)-1])
+		if lastPeer == nil {
+			// Only peerless dialogs on this page: there is no offset peer
+			// for the next request, so this is the last batch.
+			m.lastBatch = true
+			return nil
 		}
-		p, err := entities.ExtractPeer(dlgPeer)
-		if err != nil {
-			return errors.Wrap(err, "get offset peer")
+		// The server uses offset_peer only to order results: min or unknown
+		// peers are fine there.
+		m.offsetPeer = entities.OffsetPeer(lastPeer)
+
+		if m.offsetID == m.batchOffsetID &&
+			m.offsetDate == m.batchOffsetDate &&
+			samePeer(m.offsetPeer, m.batchOffsetPeer) {
+			// Offset did not advance: the server returned the same page
+			// again, drop it and stop to avoid looping forever.
+			m.lastBatch = true
+			m.buf = m.buf[:0]
 		}
-		m.offsetPeer = p
 	}
 
 	return nil
 }
 
+// samePeer reports whether a and b refer to the same peer.
+func samePeer(a, b tg.InputPeerClass) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a.TypeID() != b.TypeID() {
+		return false
+	}
+	var ka, kb DialogKey
+	if ka.FromInputPeer(a) != nil || kb.FromInputPeer(b) != nil {
+		// Peers without a key (e.g. inputPeerEmpty, inputPeerSelf) are equal
+		// if they have the same type.
+		return true
+	}
+	return ka == kb
+}
+
 func (m *Iterator) requestNext(ctx context.Context) error {
+	if m.lastBatch {
+		// Last batch is already consumed, no need to request more.
+		m.buf = m.buf[:0]
+		m.bufCur = -1
+		return nil
+	}
+	m.batchOffsetID = m.offsetID
+	m.batchOffsetDate = m.offsetDate
+	m.batchOffsetPeer = m.offsetPeer
 	r, err := m.query.Query(ctx, Request{
 		OffsetID:   m.offsetID,
 		OffsetDate: m.offsetDate,

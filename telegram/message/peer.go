@@ -2,22 +2,22 @@ package message
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/go-faster/errors"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/telegram/message/peer"
 	"github.com/gotd/td/tg"
 )
 
-type resolvedCache atomic.Value
+type resolvedCache struct{ v atomic.Value }
 
 func (r *resolvedCache) Store(result tg.InputPeerClass) {
-	r.Value.Store(result)
+	r.v.Store(result)
 }
 
 func (r *resolvedCache) Load() (result tg.InputPeerClass, ok bool) {
-	result, ok = r.Value.Load().(tg.InputPeerClass)
+	result, ok = r.v.Load().(tg.InputPeerClass)
 	return
 }
 

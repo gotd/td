@@ -1,12 +1,15 @@
 package mtproto
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/go-faster/errors"
+	"github.com/gotd/log"
 
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/mt"
+	"github.com/gotd/td/proto"
 )
 
 type badMessageError struct {
@@ -40,7 +43,9 @@ func (c badMessageError) Error() string {
 	return description
 }
 
-func (c *Conn) handleBadMsg(b *bin.Buffer) error {
+// handleBadMsg handles bad_msg_notification and bad_server_salt received in
+// the message msgID.
+func (c *Conn) handleBadMsg(msgID int64, b *bin.Buffer) error {
 	id, err := b.PeekID()
 	if err != nil {
 		return err
@@ -52,6 +57,20 @@ func (c *Conn) handleBadMsg(b *bin.Buffer) error {
 			return err
 		}
 
+		if bad.ErrorCode == codeMessageIDTooHigh && c.serverTime != nil {
+			// Our clock is ahead of the server's: take the server time from
+			// the notification's own msg_id (not bad_msg_id, which is ours),
+			// like TDLib (reset_server_time_difference) and Telegram Desktop.
+			// For "too low" the offset was already raised from that msg_id
+			// when it was received.
+			c.serverTime.reset(proto.MessageID(msgID).Time())
+		}
+		if bad.ErrorCode == codeMessageIDTooHigh {
+			c.log.Warn(context.Background(), "msg_id too high, starting a new session",
+				log.Int64("bad_msg_id", bad.BadMsgID),
+			)
+			c.failSession()
+		}
 		c.rpc.NotifyError(bad.BadMsgID, &badMessageError{Code: bad.ErrorCode})
 		return nil
 	case mt.BadServerSaltTypeID:
@@ -60,9 +79,15 @@ func (c *Conn) handleBadMsg(b *bin.Buffer) error {
 			return err
 		}
 
+		// Take the new salt now, whatever the rejected message was, like
+		// Telegram Desktop (session_private.cpp, bad_server_salt): a
+		// request is retried by invoke, but a ping has no RPC callback, and
+		// its salt would be lost with it. A pending ping is sent again on
+		// the salt change (sendPing).
+		c.storeSalt(bad.NewServerSalt)
 		c.rpc.NotifyError(bad.BadMsgID, &badMessageError{Code: bad.ErrorCode, NewSalt: bad.NewServerSalt})
 		return nil
 	default:
-		return errors.Errorf("unknown type id 0x%d", id)
+		return errors.Errorf("unknown type id %#x", id)
 	}
 }

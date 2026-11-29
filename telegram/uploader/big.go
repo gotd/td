@@ -88,7 +88,7 @@ func (u *Uploader) bigLoop(ctx context.Context, threads int, upload *Upload) err
 			}
 			select {
 			case toSend <- nextPart:
-				upload.sentParts.Inc()
+				upload.sentParts.Add(1)
 				if last {
 					close(toSend)
 					return nil

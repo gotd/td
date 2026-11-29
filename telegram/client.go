@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
 	"go.opentelemetry.io/otel/trace"
-	"go.uber.org/atomic"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/gotd/log"
@@ -18,9 +18,11 @@ import (
 	"github.com/gotd/td/mtproto"
 	"github.com/gotd/td/oteltg"
 	"github.com/gotd/td/pool"
+	"github.com/gotd/td/proto"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/tdsync"
 	"github.com/gotd/td/telegram/dcs"
+	"github.com/gotd/td/telegram/downloader"
 	"github.com/gotd/td/telegram/internal/manager"
 	"github.com/gotd/td/telegram/internal/version"
 	"github.com/gotd/td/tg"
@@ -69,10 +71,22 @@ type Client struct {
 	defaultMode    manager.ConnMode       // immutable
 	// onConnectionState is called on primary connection state change.
 	onConnectionState func(ConnectionState) // immutable
+	// connDC is the DC of conn, set by createPrimaryConn. Guarded by connMux.
+	connDC int
+	// onConnectionStateEvent is onConnectionState with the DC ID.
+	onConnectionStateEvent func(ConnectionStateEvent) // immutable
+	// onConnDead is onDead with the DC ID and connection kind.
+	onConnDead func(ConnDeadEvent) // immutable
 
 	// Migration state.
 	migrationTimeout time.Duration // immutable
-	migration        chan struct{}
+	filePoolSize     int64         // immutable
+	// requestTimeout returns response deadline of request, may be nil.
+	requestTimeout func(input bin.Encoder) time.Duration // immutable
+	// restartSem serializes restarts on request timeout, a 1-slot semaphore
+	// that waiters can leave when their context is done.
+	restartSem chan struct{}
+	migration  chan struct{}
 
 	// tg provides RPC calls via Client. Uses invoker below.
 	tg *tg.Client // immutable
@@ -89,6 +103,11 @@ type Client struct {
 
 	// MTProto options.
 	opts mtproto.Options // immutable
+	// serverTime is the server time offset shared by all connections.
+	serverTime *mtproto.ServerTime // immutable
+	// serverTimeSet reports whether Options.ServerTimeOffset was set, so the
+	// persisted offset doesn't override it.
+	serverTimeSet bool // immutable
 
 	// DCList state.
 	// Domain list (for websocket)
@@ -109,16 +128,56 @@ type Client struct {
 	// Restart signal channel.
 	restart chan struct{} // immutable
 
+	// auth tracks authorization for OnAuthLost.
+	auth       authState
+	onAuthLost func(ctx context.Context, err error) error // immutable
+	// authLost receives error to stop Run on lost authorization.
+	authLost chan error
+
+	// onFrozen is called when a frozen error is confirmed by app config.
+	onFrozen func(ctx context.Context, state FreezeState) // immutable
+	// freezeChecked is when the freeze state was last checked after a
+	// frozen error, guarded by freezeMux.
+	freezeChecked time.Time
+	freezeMux     sync.Mutex
+
 	// Connections to non-primary DC.
-	subConns    map[int]CloseInvoker
-	subConnsMux sync.Mutex
+	// subConns are pools for *_MIGRATE redirects (invokeSub).
+	subConns *dcPoolCache
+	// filePools are pools returned by FileDC.
+	filePools *dcPoolCache
+	// fileInvokers are FileDC invokers wrapped with middlewares.
+	fileInvokers    map[int]tg.Invoker
+	fileInvokersMux sync.Mutex
 	// Shared CDN pools and handle references.
 	cdnPools cdnPoolManager
 	// sessions stores regular non-primary DC sessions.
 	sessions map[int]*pool.SyncSession
 	// cdnSessions stores session state for CDN pools separately from regular DCs.
 	cdnSessions map[int]*pool.SyncSession
-	sessionsMux sync.Mutex
+	// droppedKeys holds the ids of auth keys dropped per DC after
+	// ErrPFSDropKeysRequired, so that a connection still running on a dropped
+	// key can't store it back (see storeDCSess). Guarded by sessionsMux.
+	droppedKeys map[int][8]byte
+	// dcAuthorized holds, per non-home DC, the id of the auth key the
+	// authorization was transferred to, so that pools using it skip the
+	// transfer and the key is persisted. Guarded by sessionsMux.
+	dcAuthorized map[int][8]byte
+	// dcAuthPending holds DCs whose authorization was transferred before the
+	// session (key) of the new connection was reported; the mark is set when
+	// it is. Guarded by sessionsMux.
+	dcAuthPending map[int]bool
+	// sessionStates are server session slots per DC, reused across
+	// reconnects. Guarded by sessionsMux.
+	sessionStates map[int][]*mtproto.SessionState
+	sessionsMux   sync.Mutex
+	// primarySessions counts new server sessions of the primary connection.
+	primarySessions atomic.Int64
+	// saveMux serializes load-modify-save of the stored session.
+	saveMux sync.Mutex
+	// selfID and selfBot are the authorized user, if known (selfID != 0).
+	selfID  atomic.Int64
+	selfBot atomic.Bool
 	// CDN public keys loaded from help.getCdnConfig and cached per CDN DC.
 	cdnKeys     []PublicKey
 	cdnKeysByDC map[int][]PublicKey
@@ -134,6 +193,9 @@ type Client struct {
 	log   log.Helper  // immutable
 	clock clock.Clock // immutable
 
+	// life is the state of Start, Close, Done and Wait.
+	life lifecycle
+
 	// Client context. Will be canceled by Run on exit.
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -143,6 +205,12 @@ type Client struct {
 	appHash string // immutable
 	// allowCDN is the explicit downloader policy copied from Options.AllowCDN.
 	allowCDN bool // immutable
+	// downloadSchedulers are per-DC download schedulers, nil if
+	// Options.DownloadScheduler is not set.
+	downloadSchedulers *downloadSchedulers // immutable
+	// downloader is the instrumented base of Client.Downloader, nil if the
+	// client is not created by NewClient.
+	downloader *downloader.Downloader // immutable
 	// Session storage.
 	storage clientStorage // immutable, nillable
 
@@ -157,6 +225,8 @@ type Client struct {
 
 	// Tracing.
 	tracer trace.Tracer
+	// metrics are OpenTelemetry instruments, see meters.
+	metrics *clientMetrics // immutable
 
 	// onTransfer is called in transfer.
 	onTransfer AuthTransferHandler
@@ -177,12 +247,13 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		mode = manager.ConnModeData
 	}
 	client := &Client{
-		rand:          opt.Random,
-		log:           log.For(opt.Logger),
-		appID:         appID,
-		appHash:       appHash,
-		allowCDN:      opt.AllowCDN,
-		updateHandler: opt.UpdateHandler,
+		rand:               opt.Random,
+		log:                log.For(opt.Logger),
+		appID:              appID,
+		appHash:            appHash,
+		allowCDN:           opt.AllowCDN,
+		downloadSchedulers: newDownloadSchedulers(opt.DownloadScheduler, opt.MeterProvider),
+		updateHandler:      opt.UpdateHandler,
 		session: pool.NewSyncSession(pool.Session{
 			DC: opt.DC,
 		}),
@@ -191,25 +262,38 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		cfg: manager.NewAtomicConfig(tg.Config{
 			DCOptions: opt.DCList.Options,
 		}),
-		create:            defaultConstructor(),
-		resolver:          opt.Resolver,
-		defaultMode:       mode,
-		newConnBackoff:    opt.ReconnectionBackoff,
-		onDead:            opt.OnDead,
-		onConnectionState: opt.OnConnectionState,
-		clock:             opt.Clock,
-		device:            opt.Device,
-		layer:             opt.Layer,
-		migrationTimeout:  opt.MigrationTimeout,
-		noUpdatesMode:     opt.NoUpdates,
-		mw:                opt.Middlewares,
-		onTransfer:        opt.OnTransfer,
-		onSelfError:       opt.OnSelfError,
-		onSelfSuccess:     opt.OnSelfSuccess,
+		create:                 defaultConstructor(),
+		resolver:               opt.Resolver,
+		defaultMode:            mode,
+		newConnBackoff:         opt.ReconnectionBackoff,
+		onDead:                 opt.OnDead,
+		onConnectionState:      opt.OnConnectionState,
+		onConnectionStateEvent: opt.OnConnectionStateEvent,
+		onConnDead:             opt.OnConnDead,
+		clock:                  opt.Clock,
+		device:                 opt.Device,
+		layer:                  opt.Layer,
+		migrationTimeout:       opt.MigrationTimeout,
+		filePoolSize:           opt.FilePoolSize,
+		requestTimeout:         opt.RequestTimeout,
+		noUpdatesMode:          opt.NoUpdates,
+		mw:                     opt.Middlewares,
+		onTransfer:             opt.OnTransfer,
+		onSelfError:            opt.OnSelfError,
+		onSelfSuccess:          opt.OnSelfSuccess,
+		onAuthLost:             opt.OnAuthLost,
+		onFrozen:               opt.OnFrozen,
 	}
 	if opt.TracerProvider != nil {
 		client.tracer = opt.TracerProvider.Tracer(oteltg.Name)
 	}
+	m, err := newClientMetrics(opt.MeterProvider)
+	if err != nil {
+		client.log.Warn(context.Background(), "Create metrics, metrics are disabled", log.Error(err))
+		m = noopClientMetrics()
+	}
+	client.metrics = m
+	client.downloader = newClientDownloader(client.allowCDN, opt.MeterProvider, opt.Logger)
 	client.init()
 
 	// Including version into client logger to help with debugging.
@@ -223,6 +307,11 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		}
 	}
 
+	client.serverTime = mtproto.NewServerTime(opt.Clock, opt.ServerTimeOffset)
+	client.serverTimeSet = opt.ServerTimeOffset != 0
+	if opt.MessageID == nil {
+		opt.MessageID = proto.NewMessageIDGen(client.serverTime.Now)
+	}
 	client.opts = mtproto.Options{
 		PublicKeys:        opt.PublicKeys,
 		Random:            opt.Random,
@@ -235,14 +324,18 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		MessageID:         opt.MessageID,
 		ExchangeTimeout:   opt.ExchangeTimeout,
 		DialTimeout:       opt.DialTimeout,
+		PingInterval:      opt.PingInterval,
+		PingTimeout:       opt.PingTimeout,
 		// Forward PFS toggles into low-level mtproto connection.
 		EnablePFS:  opt.EnablePFS,
 		TempKeyTTL: opt.TempKeyTTL,
 		Clock:      opt.Clock,
+		ServerTime: client.serverTime,
 
 		Types: getTypesMapping(),
 
-		Tracer: client.tracer,
+		Tracer:     client.tracer,
+		WireTracer: opt.WireTracer,
 	}
 	client.conn = client.createPrimaryConn(nil)
 
@@ -270,10 +363,21 @@ func (c *Client) init() {
 	c.ready = tdsync.NewResetReady()
 	c.connChanged = make(chan struct{})
 	c.restart = make(chan struct{})
+	c.authLost = make(chan error, 1)
+	c.restartSem = make(chan struct{}, 1)
 	c.migration = make(chan struct{}, 1)
 	c.sessions = map[int]*pool.SyncSession{}
 	c.cdnSessions = map[int]*pool.SyncSession{}
-	c.subConns = map[int]CloseInvoker{}
+	c.droppedKeys = map[int][8]byte{}
+	c.dcAuthorized = map[int][8]byte{}
+	c.dcAuthPending = map[int]bool{}
+	c.sessionStates = map[int][]*mtproto.SessionState{}
+	c.subConns = newDCPoolCache(1, poolKindMigrate)
+	if c.filePoolSize <= 0 {
+		c.filePoolSize = defaultFilePoolSize
+	}
+	c.filePools = newDCPoolCache(c.filePoolSize, poolKindFile)
+	c.fileInvokers = map[int]tg.Invoker{}
 	c.cdnPools = newCDNPoolManager()
 	// CDN key cache is cold-started and filled lazily on first CDN pool create.
 	c.cdnKeys = nil
@@ -281,6 +385,16 @@ func (c *Client) init() {
 	c.cdnKeysSet = false
 	c.cdnKeysGen = 0
 	c.cdnKeysLoad = singleflight.Group{}
-	c.invoker = chainMiddlewares(InvokeFunc(c.invokeDirect), c.mw...)
+	c.invoker = measuredInvoker{
+		client: c,
+		next:   chainMiddlewares(InvokeFunc(c.invokeDirect), c.mw...),
+	}
 	c.tg = tg.NewClient(c.invoker)
+}
+
+// ServerTimeOffset returns the server time minus local time observed by the
+// client, to be passed as Options.ServerTimeOffset on the next start. It is
+// zero until the first connection to the server.
+func (c *Client) ServerTimeOffset() time.Duration {
+	return c.serverTime.Offset()
 }

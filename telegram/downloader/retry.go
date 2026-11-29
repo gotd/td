@@ -13,8 +13,10 @@ import (
 
 const maxRetryAttempts = 20
 
-func retryLimitErr(op string, attempts int, err error) error {
-	return errors.Wrapf(err, "%s: retry limit reached (%d)", op, attempts)
+func retryLimitErr(ctx context.Context, op string, attempts int, err error) error {
+	err = errors.Wrapf(err, "%s: retry limit reached (%d)", op, attempts)
+	observerFrom(ctx).exhausted(ctx, op, err)
+	return err
 }
 
 func isCDNFingerprintErr(err error) bool {
@@ -61,6 +63,11 @@ func retryRequest[T any](
 		}
 
 		result, err := fn()
+		if _, ok := tgerr.AsFloodWait(err); ok {
+			// Let Scheduler of the request shrink its window before sleeping,
+			// as the request is retried here while still holding its slot.
+			reportBackoff(ctx, err)
+		}
 		if flood, waitErr := tgerr.FloodWait(ctx, err); waitErr != nil {
 			if flood {
 				// FloodWait helper already slept required amount.
@@ -78,8 +85,11 @@ func retryRequest[T any](
 				// attempts to avoid infinite tight loops.
 				timeoutRetries++
 				if timeoutRetries >= maxRetryAttempts {
-					return zero, retryLimitErr(op, timeoutRetries, waitErr)
+					// Not retried: the error is reported by release of the
+					// request, so it is not reported here.
+					return zero, retryLimitErr(ctx, op, timeoutRetries, waitErr)
 				}
+				reportBackoff(ctx, waitErr)
 				retryAttempt++
 				if onRetry != nil {
 					onRetry(retryAttempt, waitErr)

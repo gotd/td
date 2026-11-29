@@ -909,6 +909,71 @@ func (s MessageActionClassArray) AsMessageActionChangeCommunity() (to MessageAct
 	return to
 }
 
+// AsMessageActionChatJoinedViaCommunity returns copy with only MessageActionChatJoinedViaCommunity constructors.
+func (s MessageActionClassArray) AsMessageActionChatJoinedViaCommunity() (to MessageActionChatJoinedViaCommunityArray) {
+	for _, elem := range s {
+		value, ok := elem.(*MessageActionChatJoinedViaCommunity)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsMessageActionGramTransfer returns copy with only MessageActionGramTransfer constructors.
+func (s MessageActionClassArray) AsMessageActionGramTransfer() (to MessageActionGramTransferArray) {
+	for _, elem := range s {
+		value, ok := elem.(*MessageActionGramTransfer)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsMessageActionWalletTonConnectRequest returns copy with only MessageActionWalletTonConnectRequest constructors.
+func (s MessageActionClassArray) AsMessageActionWalletTonConnectRequest() (to MessageActionWalletTonConnectRequestArray) {
+	for _, elem := range s {
+		value, ok := elem.(*MessageActionWalletTonConnectRequest)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsMessageActionStarGiftOnchainOffer returns copy with only MessageActionStarGiftOnchainOffer constructors.
+func (s MessageActionClassArray) AsMessageActionStarGiftOnchainOffer() (to MessageActionStarGiftOnchainOfferArray) {
+	for _, elem := range s {
+		value, ok := elem.(*MessageActionStarGiftOnchainOffer)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsMessageActionBotInvite returns copy with only MessageActionBotInvite constructors.
+func (s MessageActionClassArray) AsMessageActionBotInvite() (to MessageActionBotInviteArray) {
+	for _, elem := range s {
+		value, ok := elem.(*MessageActionBotInvite)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
 // MessageActionChatCreateArray is adapter for slice of MessageActionChatCreate.
 type MessageActionChatCreateArray []MessageActionChatCreate
 
@@ -5899,6 +5964,416 @@ func (s *MessageActionChangeCommunityArray) PopFirst() (v MessageActionChangeCom
 
 // Pop returns last element of slice (if exists) and deletes it.
 func (s *MessageActionChangeCommunityArray) Pop() (v MessageActionChangeCommunity, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// MessageActionChatJoinedViaCommunityArray is adapter for slice of MessageActionChatJoinedViaCommunity.
+type MessageActionChatJoinedViaCommunityArray []MessageActionChatJoinedViaCommunity
+
+// Sort sorts slice of MessageActionChatJoinedViaCommunity.
+func (s MessageActionChatJoinedViaCommunityArray) Sort(less func(a, b MessageActionChatJoinedViaCommunity) bool) MessageActionChatJoinedViaCommunityArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of MessageActionChatJoinedViaCommunity.
+func (s MessageActionChatJoinedViaCommunityArray) SortStable(less func(a, b MessageActionChatJoinedViaCommunity) bool) MessageActionChatJoinedViaCommunityArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of MessageActionChatJoinedViaCommunity.
+func (s MessageActionChatJoinedViaCommunityArray) Retain(keep func(x MessageActionChatJoinedViaCommunity) bool) MessageActionChatJoinedViaCommunityArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s MessageActionChatJoinedViaCommunityArray) First() (v MessageActionChatJoinedViaCommunity, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s MessageActionChatJoinedViaCommunityArray) Last() (v MessageActionChatJoinedViaCommunity, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *MessageActionChatJoinedViaCommunityArray) PopFirst() (v MessageActionChatJoinedViaCommunity, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero MessageActionChatJoinedViaCommunity
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *MessageActionChatJoinedViaCommunityArray) Pop() (v MessageActionChatJoinedViaCommunity, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// MessageActionGramTransferArray is adapter for slice of MessageActionGramTransfer.
+type MessageActionGramTransferArray []MessageActionGramTransfer
+
+// Sort sorts slice of MessageActionGramTransfer.
+func (s MessageActionGramTransferArray) Sort(less func(a, b MessageActionGramTransfer) bool) MessageActionGramTransferArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of MessageActionGramTransfer.
+func (s MessageActionGramTransferArray) SortStable(less func(a, b MessageActionGramTransfer) bool) MessageActionGramTransferArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of MessageActionGramTransfer.
+func (s MessageActionGramTransferArray) Retain(keep func(x MessageActionGramTransfer) bool) MessageActionGramTransferArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s MessageActionGramTransferArray) First() (v MessageActionGramTransfer, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s MessageActionGramTransferArray) Last() (v MessageActionGramTransfer, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *MessageActionGramTransferArray) PopFirst() (v MessageActionGramTransfer, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero MessageActionGramTransfer
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *MessageActionGramTransferArray) Pop() (v MessageActionGramTransfer, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// MessageActionWalletTonConnectRequestArray is adapter for slice of MessageActionWalletTonConnectRequest.
+type MessageActionWalletTonConnectRequestArray []MessageActionWalletTonConnectRequest
+
+// Sort sorts slice of MessageActionWalletTonConnectRequest.
+func (s MessageActionWalletTonConnectRequestArray) Sort(less func(a, b MessageActionWalletTonConnectRequest) bool) MessageActionWalletTonConnectRequestArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of MessageActionWalletTonConnectRequest.
+func (s MessageActionWalletTonConnectRequestArray) SortStable(less func(a, b MessageActionWalletTonConnectRequest) bool) MessageActionWalletTonConnectRequestArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of MessageActionWalletTonConnectRequest.
+func (s MessageActionWalletTonConnectRequestArray) Retain(keep func(x MessageActionWalletTonConnectRequest) bool) MessageActionWalletTonConnectRequestArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s MessageActionWalletTonConnectRequestArray) First() (v MessageActionWalletTonConnectRequest, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s MessageActionWalletTonConnectRequestArray) Last() (v MessageActionWalletTonConnectRequest, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *MessageActionWalletTonConnectRequestArray) PopFirst() (v MessageActionWalletTonConnectRequest, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero MessageActionWalletTonConnectRequest
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *MessageActionWalletTonConnectRequestArray) Pop() (v MessageActionWalletTonConnectRequest, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// MessageActionStarGiftOnchainOfferArray is adapter for slice of MessageActionStarGiftOnchainOffer.
+type MessageActionStarGiftOnchainOfferArray []MessageActionStarGiftOnchainOffer
+
+// Sort sorts slice of MessageActionStarGiftOnchainOffer.
+func (s MessageActionStarGiftOnchainOfferArray) Sort(less func(a, b MessageActionStarGiftOnchainOffer) bool) MessageActionStarGiftOnchainOfferArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of MessageActionStarGiftOnchainOffer.
+func (s MessageActionStarGiftOnchainOfferArray) SortStable(less func(a, b MessageActionStarGiftOnchainOffer) bool) MessageActionStarGiftOnchainOfferArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of MessageActionStarGiftOnchainOffer.
+func (s MessageActionStarGiftOnchainOfferArray) Retain(keep func(x MessageActionStarGiftOnchainOffer) bool) MessageActionStarGiftOnchainOfferArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s MessageActionStarGiftOnchainOfferArray) First() (v MessageActionStarGiftOnchainOffer, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s MessageActionStarGiftOnchainOfferArray) Last() (v MessageActionStarGiftOnchainOffer, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *MessageActionStarGiftOnchainOfferArray) PopFirst() (v MessageActionStarGiftOnchainOffer, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero MessageActionStarGiftOnchainOffer
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *MessageActionStarGiftOnchainOfferArray) Pop() (v MessageActionStarGiftOnchainOffer, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// MessageActionBotInviteArray is adapter for slice of MessageActionBotInvite.
+type MessageActionBotInviteArray []MessageActionBotInvite
+
+// Sort sorts slice of MessageActionBotInvite.
+func (s MessageActionBotInviteArray) Sort(less func(a, b MessageActionBotInvite) bool) MessageActionBotInviteArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of MessageActionBotInvite.
+func (s MessageActionBotInviteArray) SortStable(less func(a, b MessageActionBotInvite) bool) MessageActionBotInviteArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of MessageActionBotInvite.
+func (s MessageActionBotInviteArray) Retain(keep func(x MessageActionBotInvite) bool) MessageActionBotInviteArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s MessageActionBotInviteArray) First() (v MessageActionBotInvite, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s MessageActionBotInviteArray) Last() (v MessageActionBotInvite, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *MessageActionBotInviteArray) PopFirst() (v MessageActionBotInvite, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero MessageActionBotInvite
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *MessageActionBotInviteArray) Pop() (v MessageActionBotInvite, ok bool) {
 	if s == nil || len(*s) < 1 {
 		return
 	}

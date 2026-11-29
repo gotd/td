@@ -15,6 +15,10 @@ import (
 
 var _ telegram.UpdateHandler = (*Manager)(nil)
 
+// ErrStopped is returned by Handle, HandleAffected and TrackChannel after
+// Run stopped, until Reset.
+var ErrStopped = errors.New("updates manager stopped")
+
 // Manager deals with gaps.
 //
 // Important:
@@ -28,22 +32,36 @@ var _ telegram.UpdateHandler = (*Manager)(nil)
 type Manager struct {
 	state *internalState
 	mux   sync.Mutex
+	// started is true when internalState goroutine is started.
+	started bool
+	// pendingTracks are TrackChannel requests made before start.
+	pendingTracks []trackRequest
+	// early are updates received before Run, with BeforeRunBuffer.
+	early []tg.UpdatesClass
+	// earlyDropped counts updates dropped before Run, for logging.
+	earlyDropped int
+	// replaying is true while Run replays early updates: updates received
+	// meanwhile are buffered too, so they can't overtake buffered ones.
+	replaying bool
 
 	// immutable:
 
 	cfg       Config
 	lg        log.Helper
 	tracer    trace.Tracer
+	metrics   *updatesMetrics
 	chDiffSem chDiffSem
 }
 
 // New creates new manager.
 func New(cfg Config) *Manager {
 	cfg.setDefaults()
+	lg := log.For(cfg.Logger)
 	return &Manager{
 		cfg:       cfg,
-		lg:        log.For(cfg.Logger),
+		lg:        lg,
 		tracer:    cfg.TracerProvider.Tracer(""),
+		metrics:   newUpdatesMetrics(cfg.MeterProvider, lg),
 		chDiffSem: newChDiffSem(cfg.MaxChannelDifferenceConcurrency),
 	}
 }
@@ -51,9 +69,9 @@ func New(cfg Config) *Manager {
 // Handle handles updates.
 //
 // Important:
-// If Run method not called, all updates will be passed
-// to the provided handler as-is without any order verification
-// or short updates transformation.
+// If Run method not called, updates are handled according to
+// Config.BeforeRun: by default, they are passed to the provided handler as-is
+// without any order verification or short updates transformation.
 func (m *Manager) Handle(ctx context.Context, u tg.UpdatesClass) error {
 	ctx, span := m.tracer.Start(ctx, "updates.Manager.Handle")
 	defer span.End()
@@ -63,14 +81,39 @@ func (m *Manager) Handle(ctx context.Context, u tg.UpdatesClass) error {
 
 	m.mux.Lock()
 	state := m.state
+	if (state == nil && m.cfg.BeforeRun != BeforeRunPass) || m.replaying {
+		// Under the lock, so Run takes every buffered update.
+		action := earlyBuffered
+		if m.cfg.BeforeRun == BeforeRunBuffer && len(m.early) < m.cfg.BeforeRunBufferSize {
+			m.early = append(m.early, u)
+		} else {
+			m.earlyDropped++
+			action = earlyDropped
+		}
+		replaying := m.replaying
+		m.mux.Unlock()
+		m.metrics.beforeRunAction(ctx, action, 1)
+		m.lg.Debug(ctx, "Update received before Run",
+			log.String("action", action),
+			log.Bool("replaying", replaying),
+		)
+		return nil
+	}
 	m.mux.Unlock()
 
 	if state == nil {
 		m.lg.Debug(ctx, "Handle (no internalState)")
+		m.metrics.beforeRunAction(ctx, earlyPassed, 1)
 		return m.cfg.Handler.Handle(ctx, u)
 	}
 
-	return state.Push(ctx, u)
+	if err := state.Push(ctx, u); err != nil {
+		if errors.Is(err, ErrStopped) {
+			m.metrics.stopped(ctx, opHandle)
+		}
+		return err
+	}
+	return nil
 }
 
 // HandleAffected applies the pts increment carried by a messages.affectedMessages
@@ -100,7 +143,13 @@ func (m *Manager) HandleAffected(ctx context.Context, channelID int64, pts, ptsC
 		return nil
 	}
 
-	return state.PushAffected(ctx, channelID, pts, ptsCount)
+	if err := state.PushAffected(ctx, channelID, pts, ptsCount); err != nil {
+		if errors.Is(err, ErrStopped) {
+			m.metrics.stopped(ctx, opHandleAffected)
+		}
+		return err
+	}
+	return nil
 }
 
 type AuthOptions struct {
@@ -121,9 +170,15 @@ func (m *Manager) Run(ctx context.Context, api API, userID int64, opt AuthOption
 	)
 	lg.Debug(ctx, "Run")
 	defer lg.Debug(ctx, "Done")
+	m.warnHashers(ctx, lg)
 
 	wg, ctx := errgroup.WithContext(ctx)
 
+	var (
+		early       []tg.UpdatesClass
+		dropped     int
+		earlyRemote bool
+	)
 	if err := func() error {
 		m.mux.Lock()
 		defer m.mux.Unlock()
@@ -132,10 +187,16 @@ func (m *Manager) Run(ctx context.Context, api API, userID int64, opt AuthOption
 			return errors.Errorf("already authorized (userID: %d)", m.state.selfID)
 		}
 
-		state, err := m.loadState(ctx, api, userID, opt.Forget)
+		state, remote, err := m.loadState(ctx, api, userID, opt.Forget)
 		if err != nil {
 			return errors.Wrap(err, "load internalState")
 		}
+		// Handle waits for m.mux during setup, so every buffered update was
+		// received before the state was loaded.
+		early, dropped = m.early, m.earlyDropped
+		m.early, m.earlyDropped = nil, 0
+		earlyRemote = remote
+		m.replaying = len(early) > 0
 		channels, err := m.loadChannels(ctx, userID)
 		if err != nil {
 			return errors.Wrap(err, "load channels")
@@ -151,9 +212,12 @@ func (m *Manager) Run(ctx context.Context, api API, userID int64, opt AuthOption
 			Channels:              channels,
 			RawClient:             api,
 			Tracer:                m.tracer,
+			Metrics:               m.metrics,
 			Logger:                m.cfg.Logger,
 			Handler:               m.cfg.Handler,
+			StopOnApplyError:      m.cfg.StopOnApplyError,
 			OnChannelTooLong:      m.cfg.OnChannelTooLong,
+			OnChannelGap:          m.cfg.OnChannelGap,
 			OnChannelInaccessible: m.cfg.OnChannelInaccessible,
 			OnTooLong:             m.cfg.OnTooLong,
 			Storage:               m.cfg.Storage,
@@ -163,6 +227,7 @@ func (m *Manager) Run(ctx context.Context, api API, userID int64, opt AuthOption
 			DiffLimit:             diffLim,
 			WorkGroup:             wg,
 			ChannelDiffSem:        m.chDiffSem,
+			Clock:                 m.cfg.Clock,
 		})
 
 		return nil
@@ -172,11 +237,49 @@ func (m *Manager) Run(ctx context.Context, api API, userID int64, opt AuthOption
 	if opt.OnStart != nil {
 		opt.OnStart(ctx)
 	}
+
+	m.mux.Lock()
+	state := m.state
+	pending := m.pendingTracks
+	m.pendingTracks = nil
+	m.started = true
+	m.mux.Unlock()
+	if dropped > 0 {
+		lg.Info(ctx, "Dropped updates received before Run", log.Int("count", dropped))
+	}
+	if len(early) > 0 {
+		lg.Info(ctx, "Replaying updates received before Run",
+			log.Int("count", len(early)),
+			log.Bool("remote_state", earlyRemote),
+		)
+	}
+	// internalState goroutine is not started yet, so it is safe to track
+	// channels directly.
+	for _, r := range pending {
+		if err := state.trackChannel(ctx, r, trackSourceAPI); err != nil {
+			lg.Error(ctx, "Track channel error",
+				log.Int64("channel_id", r.channelID),
+				log.Error(err),
+			)
+		}
+	}
+
 	wg.Go(func() error {
-		return m.state.Run(ctx)
+		return state.Run(ctx)
 	})
+	if len(early) > 0 {
+		wg.Go(func() error {
+			m.replayEarly(ctx, state, early, earlyRemote)
+			return nil
+		})
+	}
 	lg.Debug(ctx, "Wait")
-	return wg.Wait()
+	err := wg.Wait()
+
+	m.mux.Lock()
+	m.started = false
+	m.mux.Unlock()
+	return err
 }
 
 // loadChannels loads the locally stored state of the user's channels.
@@ -213,26 +316,28 @@ func (m *Manager) loadChannels(ctx context.Context, userID int64) (map[int64]str
 	return channels, nil
 }
 
-func (m *Manager) loadState(ctx context.Context, api API, userID int64, forget bool) (State, error) {
+// loadState loads the user state and reports whether it was fetched from the
+// server.
+func (m *Manager) loadState(ctx context.Context, api API, userID int64, forget bool) (_ State, remote bool, _ error) {
 onNotFound:
 	var state State
 	if forget {
 		remote, err := api.UpdatesGetState(ctx)
 		if err != nil {
-			return State{}, errors.Wrap(err, "get remote internalState")
+			return State{}, false, errors.Wrap(err, "get remote internalState")
 		}
 
 		state = state.fromRemote(remote)
 		if err := m.cfg.Storage.SetState(ctx, userID, state); err != nil {
-			return State{}, err
+			return State{}, false, err
 		}
 
-		return state, nil
+		return state, true, nil
 	}
 
 	state, found, err := m.cfg.Storage.GetState(ctx, userID)
 	if err != nil {
-		return State{}, errors.Wrap(err, "restore local internalState")
+		return State{}, false, errors.Wrap(err, "restore local internalState")
 	}
 
 	if !found {
@@ -241,7 +346,50 @@ onNotFound:
 		goto onNotFound
 	}
 
-	return state, nil
+	return state, false, nil
+}
+
+// replayEarly handles updates buffered before Run (BeforeRunBuffer), then
+// updates buffered while replaying, until the buffer is empty.
+//
+// If the state was fetched from the server, the updates buffered before Run
+// are already covered by it: gap recovery would drop them as outdated and
+// getDifference would not return them, so they are passed to Handler as-is.
+func (m *Manager) replayEarly(ctx context.Context, state *internalState, early []tg.UpdatesClass, remote bool) {
+	defer func() {
+		m.mux.Lock()
+		m.replaying = false
+		m.mux.Unlock()
+	}()
+	for {
+		for _, u := range early {
+			if remote {
+				m.metrics.beforeRunAction(ctx, earlyPassedRaw, 1)
+				if err := m.cfg.Handler.Handle(ctx, u); err != nil {
+					m.lg.Error(ctx, "Handle update received before Run", log.Error(err))
+				}
+				continue
+			}
+			// Push fails only when Run stops, and Run reports why.
+			if err := state.Push(ctx, u); err != nil {
+				m.lg.Debug(ctx, "Replay stopped", log.Error(err))
+				return
+			}
+			m.metrics.beforeRunAction(ctx, earlyReplayed, 1)
+		}
+		// Updates received while replaying came after the state was loaded.
+		remote = false
+
+		m.mux.Lock()
+		early = m.early
+		m.early = nil
+		if len(early) == 0 {
+			m.replaying = false
+			m.mux.Unlock()
+			return
+		}
+		m.mux.Unlock()
+	}
 }
 
 // Reset notifies manager about user logout.
@@ -249,4 +397,29 @@ func (m *Manager) Reset() {
 	m.mux.Lock()
 	defer m.mux.Unlock()
 	m.state = nil
+	m.started = false
+	// Pending tracks and early updates belong to the previous user.
+	m.pendingTracks = nil
+	m.early = nil
+	m.earlyDropped = 0
+	m.replaying = false
+}
+
+// warnHashers warns when the update state is persistent but an access hasher
+// is in memory: channel states are dropped on restart without their hashes,
+// and users are forgotten.
+func (m *Manager) warnHashers(ctx context.Context, lg log.Helper) {
+	if _, mem := m.cfg.Storage.(*memStorage); mem {
+		return
+	}
+	_, memChannels := m.cfg.AccessHasher.(*memAccessHasher)
+	_, memUsers := m.cfg.UserAccessHasher.(*memUserAccessHasher)
+	if memChannels || memUsers {
+		lg.Warn(ctx, "Update state is persistent but access hashes are kept in memory: "+
+			"set Config.AccessHasher (and UserAccessHasher) to a persistent hasher or *peers.Manager, "+
+			"otherwise tracked channels are dropped on restart",
+			log.Bool("memory_channel_hashes", memChannels),
+			log.Bool("memory_user_hashes", memUsers),
+		)
+	}
 }

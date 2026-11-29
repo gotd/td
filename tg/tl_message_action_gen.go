@@ -4243,7 +4243,7 @@ type MessageActionGroupCall struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// Group call
+	// Video chat/livestream that started or ended
 	Call InputGroupCallClass
 	// Duration of the group call in seconds, for terminated calls.
 	//
@@ -4443,14 +4443,14 @@ func (m *MessageActionGroupCall) GetDuration() (value int, ok bool) {
 }
 
 // MessageActionInviteToGroupCall represents TL type `messageActionInviteToGroupCall#502f92f7`.
-// A set of users was invited to a group call¹.
+// A set of users was invited to a video chat/livestream »¹.
 //
 // Links:
-//  1. https://core.telegram.org/api/group-calls
+//  1. https://core.telegram.org/api/group-calls#video-chats-livestreams
 //
 // See https://core.telegram.org/constructor/messageActionInviteToGroupCall for reference.
 type MessageActionInviteToGroupCall struct {
-	// The group call
+	// Video chat/livestream to which the users were invited
 	Call InputGroupCallClass
 	// The invited users
 	Users []int64
@@ -4844,7 +4844,7 @@ func (m *MessageActionSetMessagesTTL) GetAutoSettingFrom() (value int64, ok bool
 //
 // See https://core.telegram.org/constructor/messageActionGroupCallScheduled for reference.
 type MessageActionGroupCallScheduled struct {
-	// The group call
+	// Scheduled video chat/livestream
 	Call InputGroupCallClass
 	// When is the group call scheduled to start
 	ScheduleDate int
@@ -5944,7 +5944,12 @@ type MessageActionTopicCreate struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// TitleMissing field of MessageActionTopicCreate.
+	// If set, the topic has no user-defined title, can only be set for the per-user topics
+	// of bot forums¹; if this field is set, the topic title likely needs to be changed by
+	// the bot.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/forum#bot-forums
 	TitleMissing bool
 	// Topic name.
 	Title string
@@ -9504,11 +9509,24 @@ type MessageActionStarGift struct {
 	//
 	// Use SetGiftMsgID and GetGiftMsgID helpers.
 	GiftMsgID int
-	// ToID field of MessageActionStarGift.
+	// For gifts acquired in an auction »¹ (i.e. when auction_acquired is set), the peer
+	// the gift was assigned to; only present if the target peer is different from the bidder
+	// in which case it will only be present to the messageActionStarGift sent to the bidder
+	// not to the messageActionStarGift sent to the target peer.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/auctions
 	//
 	// Use SetToID and GetToID helpers.
 	ToID PeerClass
-	// GiftNum field of MessageActionStarGift.
+	// For gifts acquired in an auction »¹, the collectible number of the won collectible
+	// gift »²; this field is disjoint from auction_acquired because only auction
+	// collectibles won before this field was introduced in the API will not have this flag
+	// set.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/auctions
+	//  2) https://core.telegram.org/api/gifts#collectible-gifts
 	//
 	// Use SetGiftNum and GetGiftNum helpers.
 	GiftNum int
@@ -10457,7 +10475,7 @@ func (m *MessageActionStarGift) GetGiftNum() (value int, ok bool) {
 	return m.GiftNum, true
 }
 
-// MessageActionStarGiftUnique represents TL type `messageActionStarGiftUnique#e6c31522`.
+// MessageActionStarGiftUnique represents TL type `messageActionStarGiftUnique#7e1c1187`.
 // A gift »¹ was upgraded to a collectible gift »².
 //
 // Links:
@@ -10498,10 +10516,10 @@ type MessageActionStarGiftUnique struct {
 	Refunded bool
 	// The sender has pre-paid for the upgrade of this gift to a collectible gift.
 	PrepaidUpgrade bool
-	// This collectible gift was assigned from the TON blockchain »¹.
+	// This collectible gift was linked from the TON blockchain to a Telegram profile »¹.
 	//
 	// Links:
-	//  1) https://core.telegram.org/api/gifts#withdraw-a-collectible-gift-to-the-ton-blockchain
+	//  1) https://core.telegram.org/api/gifts#hosted-collectible-gifts
 	Assigned bool
 	// This collectible gift was transferred after a purchase offer »¹ was accepted.
 	//
@@ -10513,6 +10531,8 @@ type MessageActionStarGiftUnique struct {
 	// Links:
 	//  1) https://core.telegram.org/api/gifts#crafting-collectible-gifts
 	Craft bool
+	// NameHidden field of MessageActionStarGiftUnique.
+	NameHidden bool
 	// The collectible gift.
 	Gift StarGiftClass
 	// If set, indicates that the current gift can't be exported to the TON blockchain »¹
@@ -10583,10 +10603,14 @@ type MessageActionStarGiftUnique struct {
 	//
 	// Use SetCanCraftAt and GetCanCraftAt helpers.
 	CanCraftAt int
+	// Message field of MessageActionStarGiftUnique.
+	//
+	// Use SetMessage and GetMessage helpers.
+	Message TextWithEntities
 }
 
 // MessageActionStarGiftUniqueTypeID is TL type id of MessageActionStarGiftUnique.
-const MessageActionStarGiftUniqueTypeID = 0xe6c31522
+const MessageActionStarGiftUniqueTypeID = 0x7e1c1187
 
 // construct implements constructor of MessageActionClass.
 func (m MessageActionStarGiftUnique) construct() MessageActionClass { return &m }
@@ -10632,6 +10656,9 @@ func (m *MessageActionStarGiftUnique) Zero() bool {
 	if !(m.Craft == false) {
 		return false
 	}
+	if !(m.NameHidden == false) {
+		return false
+	}
 	if !(m.Gift == nil) {
 		return false
 	}
@@ -10665,6 +10692,9 @@ func (m *MessageActionStarGiftUnique) Zero() bool {
 	if !(m.CanCraftAt == 0) {
 		return false
 	}
+	if !(m.Message.Zero()) {
+		return false
+	}
 
 	return true
 }
@@ -10688,6 +10718,7 @@ func (m *MessageActionStarGiftUnique) FillFrom(from interface {
 	GetAssigned() (value bool)
 	GetFromOffer() (value bool)
 	GetCraft() (value bool)
+	GetNameHidden() (value bool)
 	GetGift() (value StarGiftClass)
 	GetCanExportAt() (value int, ok bool)
 	GetTransferStars() (value int64, ok bool)
@@ -10699,6 +10730,7 @@ func (m *MessageActionStarGiftUnique) FillFrom(from interface {
 	GetCanResellAt() (value int, ok bool)
 	GetDropOriginalDetailsStars() (value int64, ok bool)
 	GetCanCraftAt() (value int, ok bool)
+	GetMessage() (value TextWithEntities, ok bool)
 }) {
 	m.Upgrade = from.GetUpgrade()
 	m.Transferred = from.GetTransferred()
@@ -10708,6 +10740,7 @@ func (m *MessageActionStarGiftUnique) FillFrom(from interface {
 	m.Assigned = from.GetAssigned()
 	m.FromOffer = from.GetFromOffer()
 	m.Craft = from.GetCraft()
+	m.NameHidden = from.GetNameHidden()
 	m.Gift = from.GetGift()
 	if val, ok := from.GetCanExportAt(); ok {
 		m.CanExportAt = val
@@ -10747,6 +10780,10 @@ func (m *MessageActionStarGiftUnique) FillFrom(from interface {
 
 	if val, ok := from.GetCanCraftAt(); ok {
 		m.CanCraftAt = val
+	}
+
+	if val, ok := from.GetMessage(); ok {
+		m.Message = val
 	}
 
 }
@@ -10815,6 +10852,11 @@ func (m *MessageActionStarGiftUnique) TypeInfo() tdp.Type {
 			Null:       !m.Flags.Has(16),
 		},
 		{
+			Name:       "NameHidden",
+			SchemaName: "name_hidden",
+			Null:       !m.Flags.Has(17),
+		},
+		{
 			Name:       "Gift",
 			SchemaName: "gift",
 		},
@@ -10868,6 +10910,11 @@ func (m *MessageActionStarGiftUnique) TypeInfo() tdp.Type {
 			SchemaName: "can_craft_at",
 			Null:       !m.Flags.Has(15),
 		},
+		{
+			Name:       "Message",
+			SchemaName: "message",
+			Null:       !m.Flags.Has(18),
+		},
 	}
 	return typ
 }
@@ -10897,6 +10944,9 @@ func (m *MessageActionStarGiftUnique) SetFlags() {
 	}
 	if !(m.Craft == false) {
 		m.Flags.Set(16)
+	}
+	if !(m.NameHidden == false) {
+		m.Flags.Set(17)
 	}
 	if !(m.CanExportAt == 0) {
 		m.Flags.Set(3)
@@ -10928,12 +10978,15 @@ func (m *MessageActionStarGiftUnique) SetFlags() {
 	if !(m.CanCraftAt == 0) {
 		m.Flags.Set(15)
 	}
+	if !(m.Message.Zero()) {
+		m.Flags.Set(18)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (m *MessageActionStarGiftUnique) Encode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode messageActionStarGiftUnique#e6c31522 as nil")
+		return fmt.Errorf("can't encode messageActionStarGiftUnique#7e1c1187 as nil")
 	}
 	b.PutID(MessageActionStarGiftUniqueTypeID)
 	return m.EncodeBare(b)
@@ -10942,17 +10995,17 @@ func (m *MessageActionStarGiftUnique) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (m *MessageActionStarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode messageActionStarGiftUnique#e6c31522 as nil")
+		return fmt.Errorf("can't encode messageActionStarGiftUnique#7e1c1187 as nil")
 	}
 	m.SetFlags()
 	if err := m.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field flags: %w", err)
+		return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field flags: %w", err)
 	}
 	if m.Gift == nil {
-		return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field gift is nil")
+		return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field gift is nil")
 	}
 	if err := m.Gift.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field gift: %w", err)
+		return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field gift: %w", err)
 	}
 	if m.Flags.Has(3) {
 		b.PutInt(m.CanExportAt)
@@ -10962,18 +11015,18 @@ func (m *MessageActionStarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags.Has(6) {
 		if m.FromID == nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field from_id is nil")
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field from_id is nil")
 		}
 		if err := m.FromID.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field from_id: %w", err)
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field from_id: %w", err)
 		}
 	}
 	if m.Flags.Has(7) {
 		if m.Peer == nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field peer is nil")
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field peer is nil")
 		}
 		if err := m.Peer.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field peer: %w", err)
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field peer: %w", err)
 		}
 	}
 	if m.Flags.Has(7) {
@@ -10981,10 +11034,10 @@ func (m *MessageActionStarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags.Has(8) {
 		if m.ResaleAmount == nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field resale_amount is nil")
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field resale_amount is nil")
 		}
 		if err := m.ResaleAmount.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messageActionStarGiftUnique#e6c31522: field resale_amount: %w", err)
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field resale_amount: %w", err)
 		}
 	}
 	if m.Flags.Has(9) {
@@ -10999,16 +11052,21 @@ func (m *MessageActionStarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	if m.Flags.Has(15) {
 		b.PutInt(m.CanCraftAt)
 	}
+	if m.Flags.Has(18) {
+		if err := m.Message.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode messageActionStarGiftUnique#7e1c1187: field message: %w", err)
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (m *MessageActionStarGiftUnique) Decode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode messageActionStarGiftUnique#e6c31522 to nil")
+		return fmt.Errorf("can't decode messageActionStarGiftUnique#7e1c1187 to nil")
 	}
 	if err := b.ConsumeID(MessageActionStarGiftUniqueTypeID); err != nil {
-		return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: %w", err)
+		return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: %w", err)
 	}
 	return m.DecodeBare(b)
 }
@@ -11016,11 +11074,11 @@ func (m *MessageActionStarGiftUnique) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (m *MessageActionStarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode messageActionStarGiftUnique#e6c31522 to nil")
+		return fmt.Errorf("can't decode messageActionStarGiftUnique#7e1c1187 to nil")
 	}
 	{
 		if err := m.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field flags: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field flags: %w", err)
 		}
 	}
 	m.Upgrade = m.Flags.Has(0)
@@ -11031,82 +11089,88 @@ func (m *MessageActionStarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	m.Assigned = m.Flags.Has(13)
 	m.FromOffer = m.Flags.Has(14)
 	m.Craft = m.Flags.Has(16)
+	m.NameHidden = m.Flags.Has(17)
 	{
 		value, err := DecodeStarGift(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field gift: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field gift: %w", err)
 		}
 		m.Gift = value
 	}
 	if m.Flags.Has(3) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field can_export_at: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field can_export_at: %w", err)
 		}
 		m.CanExportAt = value
 	}
 	if m.Flags.Has(4) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field transfer_stars: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field transfer_stars: %w", err)
 		}
 		m.TransferStars = value
 	}
 	if m.Flags.Has(6) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field from_id: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field from_id: %w", err)
 		}
 		m.FromID = value
 	}
 	if m.Flags.Has(7) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field peer: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field peer: %w", err)
 		}
 		m.Peer = value
 	}
 	if m.Flags.Has(7) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field saved_id: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field saved_id: %w", err)
 		}
 		m.SavedID = value
 	}
 	if m.Flags.Has(8) {
 		value, err := DecodeStarsAmount(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field resale_amount: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field resale_amount: %w", err)
 		}
 		m.ResaleAmount = value
 	}
 	if m.Flags.Has(9) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field can_transfer_at: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field can_transfer_at: %w", err)
 		}
 		m.CanTransferAt = value
 	}
 	if m.Flags.Has(10) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field can_resell_at: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field can_resell_at: %w", err)
 		}
 		m.CanResellAt = value
 	}
 	if m.Flags.Has(12) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field drop_original_details_stars: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field drop_original_details_stars: %w", err)
 		}
 		m.DropOriginalDetailsStars = value
 	}
 	if m.Flags.Has(15) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messageActionStarGiftUnique#e6c31522: field can_craft_at: %w", err)
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field can_craft_at: %w", err)
 		}
 		m.CanCraftAt = value
+	}
+	if m.Flags.Has(18) {
+		if err := m.Message.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftUnique#7e1c1187: field message: %w", err)
+		}
 	}
 	return nil
 }
@@ -11261,6 +11325,25 @@ func (m *MessageActionStarGiftUnique) GetCraft() (value bool) {
 		return
 	}
 	return m.Flags.Has(16)
+}
+
+// SetNameHidden sets value of NameHidden conditional field.
+func (m *MessageActionStarGiftUnique) SetNameHidden(value bool) {
+	if value {
+		m.Flags.Set(17)
+		m.NameHidden = true
+	} else {
+		m.Flags.Unset(17)
+		m.NameHidden = false
+	}
+}
+
+// GetNameHidden returns value of NameHidden conditional field.
+func (m *MessageActionStarGiftUnique) GetNameHidden() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(17)
 }
 
 // GetGift returns value of Gift field.
@@ -11449,6 +11532,24 @@ func (m *MessageActionStarGiftUnique) GetCanCraftAt() (value int, ok bool) {
 		return value, false
 	}
 	return m.CanCraftAt, true
+}
+
+// SetMessage sets value of Message conditional field.
+func (m *MessageActionStarGiftUnique) SetMessage(value TextWithEntities) {
+	m.Flags.Set(18)
+	m.Message = value
+}
+
+// GetMessage returns value of Message conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionStarGiftUnique) GetMessage() (value TextWithEntities, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(18) {
+		return value, false
+	}
+	return m.Message, true
 }
 
 // MessageActionPaidMessagesRefunded represents TL type `messageActionPaidMessagesRefunded#ac1f1fcd`.
@@ -11822,14 +11923,14 @@ func (m *MessageActionPaidMessagesPrice) GetStars() (value int64) {
 }
 
 // MessageActionConferenceCall represents TL type `messageActionConferenceCall#2ffe2f7a`.
-// Represents a conference call¹ (or an invitation to a conference call, if neither the
-// missed nor active flags are set).
+// Represents a conference call »¹, or an invitation to one if neither the missed nor
+// active flags are set.
 // If call_requests_disabled¹ is not set or false, an incoming
 // messageActionConferenceCall² with the missed and active flags not set should trigger
 // ringing and an incoming call screen, just like for one-on-one calls.
 //
 // Links:
-//  1. https://core.telegram.org/api/end-to-end/group-calls
+//  1. https://core.telegram.org/api/group-calls#conference-calls
 //  2. https://core.telegram.org/api/config#call-requests-disabled
 //  3. https://core.telegram.org/constructor/messageActionConferenceCall
 //
@@ -13225,7 +13326,7 @@ func (m *MessageActionSuggestedPostRefund) GetPayerInitiated() (value bool) {
 }
 
 // MessageActionGiftTon represents TL type `messageActionGiftTon#a8a3c699`.
-// You were gifted some toncoins.
+// You were gifted some Grams.
 // This service message should be displayed below the appropriate sticker from the
 // inputStickerSetTonGifts »¹ stickerset »²:
 //
@@ -13248,7 +13349,7 @@ type MessageActionGiftTon struct {
 	// Name of the cryptocurrency.
 	CryptoCurrency string
 	// Amount in the smallest unit of the cryptocurrency (for TONs, one billionth of a ton,
-	// AKA a nanoton).
+	// AKA a nanogram).
 	CryptoAmount int64
 	// Transaction ID.
 	//
@@ -14866,10 +14967,14 @@ func (m *MessageActionNoForwardsRequest) GetNewValue() (value bool) {
 }
 
 // MessageActionPollAppendAnswer represents TL type `messageActionPollAppendAnswer#9da1cd6c`.
+// A new answer option was added to an open-answer poll »¹
+//
+// Links:
+//  1. https://core.telegram.org/api/poll#open-answer-polls
 //
 // See https://core.telegram.org/constructor/messageActionPollAppendAnswer for reference.
 type MessageActionPollAppendAnswer struct {
-	// Answer field of MessageActionPollAppendAnswer.
+	// The answer that was added
 	Answer PollAnswerClass
 }
 
@@ -15005,10 +15110,14 @@ func (m *MessageActionPollAppendAnswer) GetAnswer() (value PollAnswerClass) {
 }
 
 // MessageActionPollDeleteAnswer represents TL type `messageActionPollDeleteAnswer#399674dc`.
+// An answer option was removed from an open-answer poll »¹
+//
+// Links:
+//  1. https://core.telegram.org/api/poll#open-answer-polls
 //
 // See https://core.telegram.org/constructor/messageActionPollDeleteAnswer for reference.
 type MessageActionPollDeleteAnswer struct {
-	// Answer field of MessageActionPollDeleteAnswer.
+	// The answer that was removed
 	Answer PollAnswerClass
 }
 
@@ -15144,10 +15253,19 @@ func (m *MessageActionPollDeleteAnswer) GetAnswer() (value PollAnswerClass) {
 }
 
 // MessageActionManagedBotCreated represents TL type `messageActionManagedBotCreated#16605e3e`.
+// Service message sent by a user to a manager bot when a new managed bot »¹ is created
+// through it, by invoking messages.sendBotRequestedPeer² with a
+// requestPeerTypeCreateBot³, see here »⁴ for more info.
+//
+// Links:
+//  1. https://core.telegram.org/api/bots/managed-bots
+//  2. https://core.telegram.org/method/messages.sendBotRequestedPeer
+//  3. https://core.telegram.org/constructor/requestPeerTypeCreateBot
+//  4. https://core.telegram.org/api/bots/buttons#requesting-a-managed-bot
 //
 // See https://core.telegram.org/constructor/messageActionManagedBotCreated for reference.
 type MessageActionManagedBotCreated struct {
-	// BotID field of MessageActionManagedBotCreated.
+	// ID of the newly created managed bot
 	BotID int64
 }
 
@@ -15450,6 +15568,1738 @@ func (m *MessageActionChangeCommunity) GetCommunityID() (value int64, ok bool) {
 	return m.CommunityID, true
 }
 
+// MessageActionChatJoinedViaCommunity represents TL type `messageActionChatJoinedViaCommunity#4a8bfe80`.
+//
+// See https://core.telegram.org/constructor/messageActionChatJoinedViaCommunity for reference.
+type MessageActionChatJoinedViaCommunity struct {
+	// CommunityID field of MessageActionChatJoinedViaCommunity.
+	CommunityID int64
+}
+
+// MessageActionChatJoinedViaCommunityTypeID is TL type id of MessageActionChatJoinedViaCommunity.
+const MessageActionChatJoinedViaCommunityTypeID = 0x4a8bfe80
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionChatJoinedViaCommunity) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionChatJoinedViaCommunity.
+var (
+	_ bin.Encoder     = &MessageActionChatJoinedViaCommunity{}
+	_ bin.Decoder     = &MessageActionChatJoinedViaCommunity{}
+	_ bin.BareEncoder = &MessageActionChatJoinedViaCommunity{}
+	_ bin.BareDecoder = &MessageActionChatJoinedViaCommunity{}
+
+	_ MessageActionClass = &MessageActionChatJoinedViaCommunity{}
+)
+
+func (m *MessageActionChatJoinedViaCommunity) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.CommunityID == 0) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionChatJoinedViaCommunity) String() string {
+	if m == nil {
+		return "MessageActionChatJoinedViaCommunity(nil)"
+	}
+	type Alias MessageActionChatJoinedViaCommunity
+	return fmt.Sprintf("MessageActionChatJoinedViaCommunity%+v", Alias(*m))
+}
+
+// FillFrom fills MessageActionChatJoinedViaCommunity from given interface.
+func (m *MessageActionChatJoinedViaCommunity) FillFrom(from interface {
+	GetCommunityID() (value int64)
+}) {
+	m.CommunityID = from.GetCommunityID()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionChatJoinedViaCommunity) TypeID() uint32 {
+	return MessageActionChatJoinedViaCommunityTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionChatJoinedViaCommunity) TypeName() string {
+	return "messageActionChatJoinedViaCommunity"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionChatJoinedViaCommunity) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionChatJoinedViaCommunity",
+		ID:   MessageActionChatJoinedViaCommunityTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "CommunityID",
+			SchemaName: "community_id",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionChatJoinedViaCommunity) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionChatJoinedViaCommunity#4a8bfe80 as nil")
+	}
+	b.PutID(MessageActionChatJoinedViaCommunityTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionChatJoinedViaCommunity) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionChatJoinedViaCommunity#4a8bfe80 as nil")
+	}
+	b.PutLong(m.CommunityID)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionChatJoinedViaCommunity) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionChatJoinedViaCommunity#4a8bfe80 to nil")
+	}
+	if err := b.ConsumeID(MessageActionChatJoinedViaCommunityTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionChatJoinedViaCommunity#4a8bfe80: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionChatJoinedViaCommunity) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionChatJoinedViaCommunity#4a8bfe80 to nil")
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionChatJoinedViaCommunity#4a8bfe80: field community_id: %w", err)
+		}
+		m.CommunityID = value
+	}
+	return nil
+}
+
+// GetCommunityID returns value of CommunityID field.
+func (m *MessageActionChatJoinedViaCommunity) GetCommunityID() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.CommunityID
+}
+
+// MessageActionGramTransfer represents TL type `messageActionGramTransfer#34f87469`.
+//
+// See https://core.telegram.org/constructor/messageActionGramTransfer for reference.
+type MessageActionGramTransfer struct {
+	// Flags field of MessageActionGramTransfer.
+	Flags bin.Fields
+	// CommentEncrypted field of MessageActionGramTransfer.
+	CommentEncrypted bool
+	// Amount field of MessageActionGramTransfer.
+	Amount int64
+	// PeerAddress field of MessageActionGramTransfer.
+	PeerAddress string
+	// TransactionID field of MessageActionGramTransfer.
+	TransactionID string
+	// Comment field of MessageActionGramTransfer.
+	//
+	// Use SetComment and GetComment helpers.
+	Comment string
+	// OnrampProviderName field of MessageActionGramTransfer.
+	//
+	// Use SetOnrampProviderName and GetOnrampProviderName helpers.
+	OnrampProviderName string
+}
+
+// MessageActionGramTransferTypeID is TL type id of MessageActionGramTransfer.
+const MessageActionGramTransferTypeID = 0x34f87469
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionGramTransfer) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionGramTransfer.
+var (
+	_ bin.Encoder     = &MessageActionGramTransfer{}
+	_ bin.Decoder     = &MessageActionGramTransfer{}
+	_ bin.BareEncoder = &MessageActionGramTransfer{}
+	_ bin.BareDecoder = &MessageActionGramTransfer{}
+
+	_ MessageActionClass = &MessageActionGramTransfer{}
+)
+
+func (m *MessageActionGramTransfer) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.Flags.Zero()) {
+		return false
+	}
+	if !(m.CommentEncrypted == false) {
+		return false
+	}
+	if !(m.Amount == 0) {
+		return false
+	}
+	if !(m.PeerAddress == "") {
+		return false
+	}
+	if !(m.TransactionID == "") {
+		return false
+	}
+	if !(m.Comment == "") {
+		return false
+	}
+	if !(m.OnrampProviderName == "") {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionGramTransfer) String() string {
+	if m == nil {
+		return "MessageActionGramTransfer(nil)"
+	}
+	type Alias MessageActionGramTransfer
+	return fmt.Sprintf("MessageActionGramTransfer%+v", Alias(*m))
+}
+
+// FillFrom fills MessageActionGramTransfer from given interface.
+func (m *MessageActionGramTransfer) FillFrom(from interface {
+	GetCommentEncrypted() (value bool)
+	GetAmount() (value int64)
+	GetPeerAddress() (value string)
+	GetTransactionID() (value string)
+	GetComment() (value string, ok bool)
+	GetOnrampProviderName() (value string, ok bool)
+}) {
+	m.CommentEncrypted = from.GetCommentEncrypted()
+	m.Amount = from.GetAmount()
+	m.PeerAddress = from.GetPeerAddress()
+	m.TransactionID = from.GetTransactionID()
+	if val, ok := from.GetComment(); ok {
+		m.Comment = val
+	}
+
+	if val, ok := from.GetOnrampProviderName(); ok {
+		m.OnrampProviderName = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionGramTransfer) TypeID() uint32 {
+	return MessageActionGramTransferTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionGramTransfer) TypeName() string {
+	return "messageActionGramTransfer"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionGramTransfer) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionGramTransfer",
+		ID:   MessageActionGramTransferTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "CommentEncrypted",
+			SchemaName: "comment_encrypted",
+			Null:       !m.Flags.Has(1),
+		},
+		{
+			Name:       "Amount",
+			SchemaName: "amount",
+		},
+		{
+			Name:       "PeerAddress",
+			SchemaName: "peer_address",
+		},
+		{
+			Name:       "TransactionID",
+			SchemaName: "transaction_id",
+		},
+		{
+			Name:       "Comment",
+			SchemaName: "comment",
+			Null:       !m.Flags.Has(0),
+		},
+		{
+			Name:       "OnrampProviderName",
+			SchemaName: "onramp_provider_name",
+			Null:       !m.Flags.Has(2),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (m *MessageActionGramTransfer) SetFlags() {
+	if !(m.CommentEncrypted == false) {
+		m.Flags.Set(1)
+	}
+	if !(m.Comment == "") {
+		m.Flags.Set(0)
+	}
+	if !(m.OnrampProviderName == "") {
+		m.Flags.Set(2)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionGramTransfer) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionGramTransfer#34f87469 as nil")
+	}
+	b.PutID(MessageActionGramTransferTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionGramTransfer) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionGramTransfer#34f87469 as nil")
+	}
+	m.SetFlags()
+	if err := m.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageActionGramTransfer#34f87469: field flags: %w", err)
+	}
+	b.PutLong(m.Amount)
+	b.PutString(m.PeerAddress)
+	b.PutString(m.TransactionID)
+	if m.Flags.Has(0) {
+		b.PutString(m.Comment)
+	}
+	if m.Flags.Has(2) {
+		b.PutString(m.OnrampProviderName)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionGramTransfer) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionGramTransfer#34f87469 to nil")
+	}
+	if err := b.ConsumeID(MessageActionGramTransferTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionGramTransfer) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionGramTransfer#34f87469 to nil")
+	}
+	{
+		if err := m.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field flags: %w", err)
+		}
+	}
+	m.CommentEncrypted = m.Flags.Has(1)
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field amount: %w", err)
+		}
+		m.Amount = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field peer_address: %w", err)
+		}
+		m.PeerAddress = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field transaction_id: %w", err)
+		}
+		m.TransactionID = value
+	}
+	if m.Flags.Has(0) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field comment: %w", err)
+		}
+		m.Comment = value
+	}
+	if m.Flags.Has(2) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionGramTransfer#34f87469: field onramp_provider_name: %w", err)
+		}
+		m.OnrampProviderName = value
+	}
+	return nil
+}
+
+// SetCommentEncrypted sets value of CommentEncrypted conditional field.
+func (m *MessageActionGramTransfer) SetCommentEncrypted(value bool) {
+	if value {
+		m.Flags.Set(1)
+		m.CommentEncrypted = true
+	} else {
+		m.Flags.Unset(1)
+		m.CommentEncrypted = false
+	}
+}
+
+// GetCommentEncrypted returns value of CommentEncrypted conditional field.
+func (m *MessageActionGramTransfer) GetCommentEncrypted() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(1)
+}
+
+// GetAmount returns value of Amount field.
+func (m *MessageActionGramTransfer) GetAmount() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.Amount
+}
+
+// GetPeerAddress returns value of PeerAddress field.
+func (m *MessageActionGramTransfer) GetPeerAddress() (value string) {
+	if m == nil {
+		return
+	}
+	return m.PeerAddress
+}
+
+// GetTransactionID returns value of TransactionID field.
+func (m *MessageActionGramTransfer) GetTransactionID() (value string) {
+	if m == nil {
+		return
+	}
+	return m.TransactionID
+}
+
+// SetComment sets value of Comment conditional field.
+func (m *MessageActionGramTransfer) SetComment(value string) {
+	m.Flags.Set(0)
+	m.Comment = value
+}
+
+// GetComment returns value of Comment conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionGramTransfer) GetComment() (value string, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(0) {
+		return value, false
+	}
+	return m.Comment, true
+}
+
+// SetOnrampProviderName sets value of OnrampProviderName conditional field.
+func (m *MessageActionGramTransfer) SetOnrampProviderName(value string) {
+	m.Flags.Set(2)
+	m.OnrampProviderName = value
+}
+
+// GetOnrampProviderName returns value of OnrampProviderName conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionGramTransfer) GetOnrampProviderName() (value string, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(2) {
+		return value, false
+	}
+	return m.OnrampProviderName, true
+}
+
+// MessageActionWalletTonConnectRequest represents TL type `messageActionWalletTonConnectRequest#69b8c4bf`.
+//
+// See https://core.telegram.org/constructor/messageActionWalletTonConnectRequest for reference.
+type MessageActionWalletTonConnectRequest struct {
+	// Flags field of MessageActionWalletTonConnectRequest.
+	Flags bin.Fields
+	// Accepted field of MessageActionWalletTonConnectRequest.
+	Accepted bool
+	// Declined field of MessageActionWalletTonConnectRequest.
+	Declined bool
+	// SessionID field of MessageActionWalletTonConnectRequest.
+	SessionID int64
+	// Expires field of MessageActionWalletTonConnectRequest.
+	Expires int
+	// Topic field of MessageActionWalletTonConnectRequest.
+	//
+	// Use SetTopic and GetTopic helpers.
+	Topic string
+	// TraceID field of MessageActionWalletTonConnectRequest.
+	//
+	// Use SetTraceID and GetTraceID helpers.
+	TraceID string
+	// DappName field of MessageActionWalletTonConnectRequest.
+	//
+	// Use SetDappName and GetDappName helpers.
+	DappName string
+}
+
+// MessageActionWalletTonConnectRequestTypeID is TL type id of MessageActionWalletTonConnectRequest.
+const MessageActionWalletTonConnectRequestTypeID = 0x69b8c4bf
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionWalletTonConnectRequest) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionWalletTonConnectRequest.
+var (
+	_ bin.Encoder     = &MessageActionWalletTonConnectRequest{}
+	_ bin.Decoder     = &MessageActionWalletTonConnectRequest{}
+	_ bin.BareEncoder = &MessageActionWalletTonConnectRequest{}
+	_ bin.BareDecoder = &MessageActionWalletTonConnectRequest{}
+
+	_ MessageActionClass = &MessageActionWalletTonConnectRequest{}
+)
+
+func (m *MessageActionWalletTonConnectRequest) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.Flags.Zero()) {
+		return false
+	}
+	if !(m.Accepted == false) {
+		return false
+	}
+	if !(m.Declined == false) {
+		return false
+	}
+	if !(m.SessionID == 0) {
+		return false
+	}
+	if !(m.Expires == 0) {
+		return false
+	}
+	if !(m.Topic == "") {
+		return false
+	}
+	if !(m.TraceID == "") {
+		return false
+	}
+	if !(m.DappName == "") {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionWalletTonConnectRequest) String() string {
+	if m == nil {
+		return "MessageActionWalletTonConnectRequest(nil)"
+	}
+	type Alias MessageActionWalletTonConnectRequest
+	return fmt.Sprintf("MessageActionWalletTonConnectRequest%+v", Alias(*m))
+}
+
+// FillFrom fills MessageActionWalletTonConnectRequest from given interface.
+func (m *MessageActionWalletTonConnectRequest) FillFrom(from interface {
+	GetAccepted() (value bool)
+	GetDeclined() (value bool)
+	GetSessionID() (value int64)
+	GetExpires() (value int)
+	GetTopic() (value string, ok bool)
+	GetTraceID() (value string, ok bool)
+	GetDappName() (value string, ok bool)
+}) {
+	m.Accepted = from.GetAccepted()
+	m.Declined = from.GetDeclined()
+	m.SessionID = from.GetSessionID()
+	m.Expires = from.GetExpires()
+	if val, ok := from.GetTopic(); ok {
+		m.Topic = val
+	}
+
+	if val, ok := from.GetTraceID(); ok {
+		m.TraceID = val
+	}
+
+	if val, ok := from.GetDappName(); ok {
+		m.DappName = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionWalletTonConnectRequest) TypeID() uint32 {
+	return MessageActionWalletTonConnectRequestTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionWalletTonConnectRequest) TypeName() string {
+	return "messageActionWalletTonConnectRequest"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionWalletTonConnectRequest) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionWalletTonConnectRequest",
+		ID:   MessageActionWalletTonConnectRequestTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Accepted",
+			SchemaName: "accepted",
+			Null:       !m.Flags.Has(2),
+		},
+		{
+			Name:       "Declined",
+			SchemaName: "declined",
+			Null:       !m.Flags.Has(3),
+		},
+		{
+			Name:       "SessionID",
+			SchemaName: "session_id",
+		},
+		{
+			Name:       "Expires",
+			SchemaName: "expires",
+		},
+		{
+			Name:       "Topic",
+			SchemaName: "topic",
+			Null:       !m.Flags.Has(0),
+		},
+		{
+			Name:       "TraceID",
+			SchemaName: "trace_id",
+			Null:       !m.Flags.Has(1),
+		},
+		{
+			Name:       "DappName",
+			SchemaName: "dapp_name",
+			Null:       !m.Flags.Has(4),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (m *MessageActionWalletTonConnectRequest) SetFlags() {
+	if !(m.Accepted == false) {
+		m.Flags.Set(2)
+	}
+	if !(m.Declined == false) {
+		m.Flags.Set(3)
+	}
+	if !(m.Topic == "") {
+		m.Flags.Set(0)
+	}
+	if !(m.TraceID == "") {
+		m.Flags.Set(1)
+	}
+	if !(m.DappName == "") {
+		m.Flags.Set(4)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionWalletTonConnectRequest) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionWalletTonConnectRequest#69b8c4bf as nil")
+	}
+	b.PutID(MessageActionWalletTonConnectRequestTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionWalletTonConnectRequest) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionWalletTonConnectRequest#69b8c4bf as nil")
+	}
+	m.SetFlags()
+	if err := m.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageActionWalletTonConnectRequest#69b8c4bf: field flags: %w", err)
+	}
+	b.PutLong(m.SessionID)
+	b.PutInt(m.Expires)
+	if m.Flags.Has(0) {
+		b.PutString(m.Topic)
+	}
+	if m.Flags.Has(1) {
+		b.PutString(m.TraceID)
+	}
+	if m.Flags.Has(4) {
+		b.PutString(m.DappName)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionWalletTonConnectRequest) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionWalletTonConnectRequest#69b8c4bf to nil")
+	}
+	if err := b.ConsumeID(MessageActionWalletTonConnectRequestTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionWalletTonConnectRequest) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionWalletTonConnectRequest#69b8c4bf to nil")
+	}
+	{
+		if err := m.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field flags: %w", err)
+		}
+	}
+	m.Accepted = m.Flags.Has(2)
+	m.Declined = m.Flags.Has(3)
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field session_id: %w", err)
+		}
+		m.SessionID = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field expires: %w", err)
+		}
+		m.Expires = value
+	}
+	if m.Flags.Has(0) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field topic: %w", err)
+		}
+		m.Topic = value
+	}
+	if m.Flags.Has(1) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field trace_id: %w", err)
+		}
+		m.TraceID = value
+	}
+	if m.Flags.Has(4) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionWalletTonConnectRequest#69b8c4bf: field dapp_name: %w", err)
+		}
+		m.DappName = value
+	}
+	return nil
+}
+
+// SetAccepted sets value of Accepted conditional field.
+func (m *MessageActionWalletTonConnectRequest) SetAccepted(value bool) {
+	if value {
+		m.Flags.Set(2)
+		m.Accepted = true
+	} else {
+		m.Flags.Unset(2)
+		m.Accepted = false
+	}
+}
+
+// GetAccepted returns value of Accepted conditional field.
+func (m *MessageActionWalletTonConnectRequest) GetAccepted() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(2)
+}
+
+// SetDeclined sets value of Declined conditional field.
+func (m *MessageActionWalletTonConnectRequest) SetDeclined(value bool) {
+	if value {
+		m.Flags.Set(3)
+		m.Declined = true
+	} else {
+		m.Flags.Unset(3)
+		m.Declined = false
+	}
+}
+
+// GetDeclined returns value of Declined conditional field.
+func (m *MessageActionWalletTonConnectRequest) GetDeclined() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(3)
+}
+
+// GetSessionID returns value of SessionID field.
+func (m *MessageActionWalletTonConnectRequest) GetSessionID() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.SessionID
+}
+
+// GetExpires returns value of Expires field.
+func (m *MessageActionWalletTonConnectRequest) GetExpires() (value int) {
+	if m == nil {
+		return
+	}
+	return m.Expires
+}
+
+// SetTopic sets value of Topic conditional field.
+func (m *MessageActionWalletTonConnectRequest) SetTopic(value string) {
+	m.Flags.Set(0)
+	m.Topic = value
+}
+
+// GetTopic returns value of Topic conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionWalletTonConnectRequest) GetTopic() (value string, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(0) {
+		return value, false
+	}
+	return m.Topic, true
+}
+
+// SetTraceID sets value of TraceID conditional field.
+func (m *MessageActionWalletTonConnectRequest) SetTraceID(value string) {
+	m.Flags.Set(1)
+	m.TraceID = value
+}
+
+// GetTraceID returns value of TraceID conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionWalletTonConnectRequest) GetTraceID() (value string, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(1) {
+		return value, false
+	}
+	return m.TraceID, true
+}
+
+// SetDappName sets value of DappName conditional field.
+func (m *MessageActionWalletTonConnectRequest) SetDappName(value string) {
+	m.Flags.Set(4)
+	m.DappName = value
+}
+
+// GetDappName returns value of DappName conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionWalletTonConnectRequest) GetDappName() (value string, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(4) {
+		return value, false
+	}
+	return m.DappName, true
+}
+
+// MessageActionNoPaidMessagesTokenUsed represents TL type `messageActionNoPaidMessagesTokenUsed#c1d2f1c6`.
+//
+// See https://core.telegram.org/constructor/messageActionNoPaidMessagesTokenUsed for reference.
+type MessageActionNoPaidMessagesTokenUsed struct {
+}
+
+// MessageActionNoPaidMessagesTokenUsedTypeID is TL type id of MessageActionNoPaidMessagesTokenUsed.
+const MessageActionNoPaidMessagesTokenUsedTypeID = 0xc1d2f1c6
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionNoPaidMessagesTokenUsed) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionNoPaidMessagesTokenUsed.
+var (
+	_ bin.Encoder     = &MessageActionNoPaidMessagesTokenUsed{}
+	_ bin.Decoder     = &MessageActionNoPaidMessagesTokenUsed{}
+	_ bin.BareEncoder = &MessageActionNoPaidMessagesTokenUsed{}
+	_ bin.BareDecoder = &MessageActionNoPaidMessagesTokenUsed{}
+
+	_ MessageActionClass = &MessageActionNoPaidMessagesTokenUsed{}
+)
+
+func (m *MessageActionNoPaidMessagesTokenUsed) Zero() bool {
+	if m == nil {
+		return true
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionNoPaidMessagesTokenUsed) String() string {
+	if m == nil {
+		return "MessageActionNoPaidMessagesTokenUsed(nil)"
+	}
+	type Alias MessageActionNoPaidMessagesTokenUsed
+	return fmt.Sprintf("MessageActionNoPaidMessagesTokenUsed%+v", Alias(*m))
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionNoPaidMessagesTokenUsed) TypeID() uint32 {
+	return MessageActionNoPaidMessagesTokenUsedTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionNoPaidMessagesTokenUsed) TypeName() string {
+	return "messageActionNoPaidMessagesTokenUsed"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionNoPaidMessagesTokenUsed) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionNoPaidMessagesTokenUsed",
+		ID:   MessageActionNoPaidMessagesTokenUsedTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionNoPaidMessagesTokenUsed) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionNoPaidMessagesTokenUsed#c1d2f1c6 as nil")
+	}
+	b.PutID(MessageActionNoPaidMessagesTokenUsedTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionNoPaidMessagesTokenUsed) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionNoPaidMessagesTokenUsed#c1d2f1c6 as nil")
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionNoPaidMessagesTokenUsed) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionNoPaidMessagesTokenUsed#c1d2f1c6 to nil")
+	}
+	if err := b.ConsumeID(MessageActionNoPaidMessagesTokenUsedTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionNoPaidMessagesTokenUsed#c1d2f1c6: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionNoPaidMessagesTokenUsed) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionNoPaidMessagesTokenUsed#c1d2f1c6 to nil")
+	}
+	return nil
+}
+
+// MessageActionStarGiftOnchainOffer represents TL type `messageActionStarGiftOnchainOffer#444a6568`.
+//
+// See https://core.telegram.org/constructor/messageActionStarGiftOnchainOffer for reference.
+type MessageActionStarGiftOnchainOffer struct {
+	// Flags field of MessageActionStarGiftOnchainOffer.
+	Flags bin.Fields
+	// Accepted field of MessageActionStarGiftOnchainOffer.
+	Accepted bool
+	// Declined field of MessageActionStarGiftOnchainOffer.
+	Declined bool
+	// Cancelled field of MessageActionStarGiftOnchainOffer.
+	Cancelled bool
+	// Expired field of MessageActionStarGiftOnchainOffer.
+	Expired bool
+	// Settled field of MessageActionStarGiftOnchainOffer.
+	Settled bool
+	// Buyer field of MessageActionStarGiftOnchainOffer.
+	Buyer bool
+	// Cancelling field of MessageActionStarGiftOnchainOffer.
+	Cancelling bool
+	// OfferID field of MessageActionStarGiftOnchainOffer.
+	OfferID int64
+	// Gift field of MessageActionStarGiftOnchainOffer.
+	Gift StarGiftClass
+	// Amount field of MessageActionStarGiftOnchainOffer.
+	Amount int64
+	// FeeBps field of MessageActionStarGiftOnchainOffer.
+	FeeBps int
+	// ExpiresAt field of MessageActionStarGiftOnchainOffer.
+	ExpiresAt int
+	// OfferAddress field of MessageActionStarGiftOnchainOffer.
+	OfferAddress string
+	// BuyerRefund field of MessageActionStarGiftOnchainOffer.
+	//
+	// Use SetBuyerRefund and GetBuyerRefund helpers.
+	BuyerRefund int64
+	// Fine field of MessageActionStarGiftOnchainOffer.
+	//
+	// Use SetFine and GetFine helpers.
+	Fine int64
+}
+
+// MessageActionStarGiftOnchainOfferTypeID is TL type id of MessageActionStarGiftOnchainOffer.
+const MessageActionStarGiftOnchainOfferTypeID = 0x444a6568
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionStarGiftOnchainOffer) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionStarGiftOnchainOffer.
+var (
+	_ bin.Encoder     = &MessageActionStarGiftOnchainOffer{}
+	_ bin.Decoder     = &MessageActionStarGiftOnchainOffer{}
+	_ bin.BareEncoder = &MessageActionStarGiftOnchainOffer{}
+	_ bin.BareDecoder = &MessageActionStarGiftOnchainOffer{}
+
+	_ MessageActionClass = &MessageActionStarGiftOnchainOffer{}
+)
+
+func (m *MessageActionStarGiftOnchainOffer) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.Flags.Zero()) {
+		return false
+	}
+	if !(m.Accepted == false) {
+		return false
+	}
+	if !(m.Declined == false) {
+		return false
+	}
+	if !(m.Cancelled == false) {
+		return false
+	}
+	if !(m.Expired == false) {
+		return false
+	}
+	if !(m.Settled == false) {
+		return false
+	}
+	if !(m.Buyer == false) {
+		return false
+	}
+	if !(m.Cancelling == false) {
+		return false
+	}
+	if !(m.OfferID == 0) {
+		return false
+	}
+	if !(m.Gift == nil) {
+		return false
+	}
+	if !(m.Amount == 0) {
+		return false
+	}
+	if !(m.FeeBps == 0) {
+		return false
+	}
+	if !(m.ExpiresAt == 0) {
+		return false
+	}
+	if !(m.OfferAddress == "") {
+		return false
+	}
+	if !(m.BuyerRefund == 0) {
+		return false
+	}
+	if !(m.Fine == 0) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionStarGiftOnchainOffer) String() string {
+	if m == nil {
+		return "MessageActionStarGiftOnchainOffer(nil)"
+	}
+	type Alias MessageActionStarGiftOnchainOffer
+	return fmt.Sprintf("MessageActionStarGiftOnchainOffer%+v", Alias(*m))
+}
+
+// FillFrom fills MessageActionStarGiftOnchainOffer from given interface.
+func (m *MessageActionStarGiftOnchainOffer) FillFrom(from interface {
+	GetAccepted() (value bool)
+	GetDeclined() (value bool)
+	GetCancelled() (value bool)
+	GetExpired() (value bool)
+	GetSettled() (value bool)
+	GetBuyer() (value bool)
+	GetCancelling() (value bool)
+	GetOfferID() (value int64)
+	GetGift() (value StarGiftClass)
+	GetAmount() (value int64)
+	GetFeeBps() (value int)
+	GetExpiresAt() (value int)
+	GetOfferAddress() (value string)
+	GetBuyerRefund() (value int64, ok bool)
+	GetFine() (value int64, ok bool)
+}) {
+	m.Accepted = from.GetAccepted()
+	m.Declined = from.GetDeclined()
+	m.Cancelled = from.GetCancelled()
+	m.Expired = from.GetExpired()
+	m.Settled = from.GetSettled()
+	m.Buyer = from.GetBuyer()
+	m.Cancelling = from.GetCancelling()
+	m.OfferID = from.GetOfferID()
+	m.Gift = from.GetGift()
+	m.Amount = from.GetAmount()
+	m.FeeBps = from.GetFeeBps()
+	m.ExpiresAt = from.GetExpiresAt()
+	m.OfferAddress = from.GetOfferAddress()
+	if val, ok := from.GetBuyerRefund(); ok {
+		m.BuyerRefund = val
+	}
+
+	if val, ok := from.GetFine(); ok {
+		m.Fine = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionStarGiftOnchainOffer) TypeID() uint32 {
+	return MessageActionStarGiftOnchainOfferTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionStarGiftOnchainOffer) TypeName() string {
+	return "messageActionStarGiftOnchainOffer"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionStarGiftOnchainOffer) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionStarGiftOnchainOffer",
+		ID:   MessageActionStarGiftOnchainOfferTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Accepted",
+			SchemaName: "accepted",
+			Null:       !m.Flags.Has(0),
+		},
+		{
+			Name:       "Declined",
+			SchemaName: "declined",
+			Null:       !m.Flags.Has(1),
+		},
+		{
+			Name:       "Cancelled",
+			SchemaName: "cancelled",
+			Null:       !m.Flags.Has(2),
+		},
+		{
+			Name:       "Expired",
+			SchemaName: "expired",
+			Null:       !m.Flags.Has(3),
+		},
+		{
+			Name:       "Settled",
+			SchemaName: "settled",
+			Null:       !m.Flags.Has(6),
+		},
+		{
+			Name:       "Buyer",
+			SchemaName: "buyer",
+			Null:       !m.Flags.Has(7),
+		},
+		{
+			Name:       "Cancelling",
+			SchemaName: "cancelling",
+			Null:       !m.Flags.Has(8),
+		},
+		{
+			Name:       "OfferID",
+			SchemaName: "offer_id",
+		},
+		{
+			Name:       "Gift",
+			SchemaName: "gift",
+		},
+		{
+			Name:       "Amount",
+			SchemaName: "amount",
+		},
+		{
+			Name:       "FeeBps",
+			SchemaName: "fee_bps",
+		},
+		{
+			Name:       "ExpiresAt",
+			SchemaName: "expires_at",
+		},
+		{
+			Name:       "OfferAddress",
+			SchemaName: "offer_address",
+		},
+		{
+			Name:       "BuyerRefund",
+			SchemaName: "buyer_refund",
+			Null:       !m.Flags.Has(4),
+		},
+		{
+			Name:       "Fine",
+			SchemaName: "fine",
+			Null:       !m.Flags.Has(5),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (m *MessageActionStarGiftOnchainOffer) SetFlags() {
+	if !(m.Accepted == false) {
+		m.Flags.Set(0)
+	}
+	if !(m.Declined == false) {
+		m.Flags.Set(1)
+	}
+	if !(m.Cancelled == false) {
+		m.Flags.Set(2)
+	}
+	if !(m.Expired == false) {
+		m.Flags.Set(3)
+	}
+	if !(m.Settled == false) {
+		m.Flags.Set(6)
+	}
+	if !(m.Buyer == false) {
+		m.Flags.Set(7)
+	}
+	if !(m.Cancelling == false) {
+		m.Flags.Set(8)
+	}
+	if !(m.BuyerRefund == 0) {
+		m.Flags.Set(4)
+	}
+	if !(m.Fine == 0) {
+		m.Flags.Set(5)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionStarGiftOnchainOffer) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionStarGiftOnchainOffer#444a6568 as nil")
+	}
+	b.PutID(MessageActionStarGiftOnchainOfferTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionStarGiftOnchainOffer) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionStarGiftOnchainOffer#444a6568 as nil")
+	}
+	m.SetFlags()
+	if err := m.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageActionStarGiftOnchainOffer#444a6568: field flags: %w", err)
+	}
+	b.PutLong(m.OfferID)
+	if m.Gift == nil {
+		return fmt.Errorf("unable to encode messageActionStarGiftOnchainOffer#444a6568: field gift is nil")
+	}
+	if err := m.Gift.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode messageActionStarGiftOnchainOffer#444a6568: field gift: %w", err)
+	}
+	b.PutLong(m.Amount)
+	b.PutInt(m.FeeBps)
+	b.PutInt(m.ExpiresAt)
+	b.PutString(m.OfferAddress)
+	if m.Flags.Has(4) {
+		b.PutLong(m.BuyerRefund)
+	}
+	if m.Flags.Has(5) {
+		b.PutLong(m.Fine)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionStarGiftOnchainOffer) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionStarGiftOnchainOffer#444a6568 to nil")
+	}
+	if err := b.ConsumeID(MessageActionStarGiftOnchainOfferTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionStarGiftOnchainOffer) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionStarGiftOnchainOffer#444a6568 to nil")
+	}
+	{
+		if err := m.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field flags: %w", err)
+		}
+	}
+	m.Accepted = m.Flags.Has(0)
+	m.Declined = m.Flags.Has(1)
+	m.Cancelled = m.Flags.Has(2)
+	m.Expired = m.Flags.Has(3)
+	m.Settled = m.Flags.Has(6)
+	m.Buyer = m.Flags.Has(7)
+	m.Cancelling = m.Flags.Has(8)
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field offer_id: %w", err)
+		}
+		m.OfferID = value
+	}
+	{
+		value, err := DecodeStarGift(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field gift: %w", err)
+		}
+		m.Gift = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field amount: %w", err)
+		}
+		m.Amount = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field fee_bps: %w", err)
+		}
+		m.FeeBps = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field expires_at: %w", err)
+		}
+		m.ExpiresAt = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field offer_address: %w", err)
+		}
+		m.OfferAddress = value
+	}
+	if m.Flags.Has(4) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field buyer_refund: %w", err)
+		}
+		m.BuyerRefund = value
+	}
+	if m.Flags.Has(5) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionStarGiftOnchainOffer#444a6568: field fine: %w", err)
+		}
+		m.Fine = value
+	}
+	return nil
+}
+
+// SetAccepted sets value of Accepted conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetAccepted(value bool) {
+	if value {
+		m.Flags.Set(0)
+		m.Accepted = true
+	} else {
+		m.Flags.Unset(0)
+		m.Accepted = false
+	}
+}
+
+// GetAccepted returns value of Accepted conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetAccepted() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(0)
+}
+
+// SetDeclined sets value of Declined conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetDeclined(value bool) {
+	if value {
+		m.Flags.Set(1)
+		m.Declined = true
+	} else {
+		m.Flags.Unset(1)
+		m.Declined = false
+	}
+}
+
+// GetDeclined returns value of Declined conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetDeclined() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(1)
+}
+
+// SetCancelled sets value of Cancelled conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetCancelled(value bool) {
+	if value {
+		m.Flags.Set(2)
+		m.Cancelled = true
+	} else {
+		m.Flags.Unset(2)
+		m.Cancelled = false
+	}
+}
+
+// GetCancelled returns value of Cancelled conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetCancelled() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(2)
+}
+
+// SetExpired sets value of Expired conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetExpired(value bool) {
+	if value {
+		m.Flags.Set(3)
+		m.Expired = true
+	} else {
+		m.Flags.Unset(3)
+		m.Expired = false
+	}
+}
+
+// GetExpired returns value of Expired conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetExpired() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(3)
+}
+
+// SetSettled sets value of Settled conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetSettled(value bool) {
+	if value {
+		m.Flags.Set(6)
+		m.Settled = true
+	} else {
+		m.Flags.Unset(6)
+		m.Settled = false
+	}
+}
+
+// GetSettled returns value of Settled conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetSettled() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(6)
+}
+
+// SetBuyer sets value of Buyer conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetBuyer(value bool) {
+	if value {
+		m.Flags.Set(7)
+		m.Buyer = true
+	} else {
+		m.Flags.Unset(7)
+		m.Buyer = false
+	}
+}
+
+// GetBuyer returns value of Buyer conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetBuyer() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(7)
+}
+
+// SetCancelling sets value of Cancelling conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetCancelling(value bool) {
+	if value {
+		m.Flags.Set(8)
+		m.Cancelling = true
+	} else {
+		m.Flags.Unset(8)
+		m.Cancelling = false
+	}
+}
+
+// GetCancelling returns value of Cancelling conditional field.
+func (m *MessageActionStarGiftOnchainOffer) GetCancelling() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags.Has(8)
+}
+
+// GetOfferID returns value of OfferID field.
+func (m *MessageActionStarGiftOnchainOffer) GetOfferID() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.OfferID
+}
+
+// GetGift returns value of Gift field.
+func (m *MessageActionStarGiftOnchainOffer) GetGift() (value StarGiftClass) {
+	if m == nil {
+		return
+	}
+	return m.Gift
+}
+
+// GetAmount returns value of Amount field.
+func (m *MessageActionStarGiftOnchainOffer) GetAmount() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.Amount
+}
+
+// GetFeeBps returns value of FeeBps field.
+func (m *MessageActionStarGiftOnchainOffer) GetFeeBps() (value int) {
+	if m == nil {
+		return
+	}
+	return m.FeeBps
+}
+
+// GetExpiresAt returns value of ExpiresAt field.
+func (m *MessageActionStarGiftOnchainOffer) GetExpiresAt() (value int) {
+	if m == nil {
+		return
+	}
+	return m.ExpiresAt
+}
+
+// GetOfferAddress returns value of OfferAddress field.
+func (m *MessageActionStarGiftOnchainOffer) GetOfferAddress() (value string) {
+	if m == nil {
+		return
+	}
+	return m.OfferAddress
+}
+
+// SetBuyerRefund sets value of BuyerRefund conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetBuyerRefund(value int64) {
+	m.Flags.Set(4)
+	m.BuyerRefund = value
+}
+
+// GetBuyerRefund returns value of BuyerRefund conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionStarGiftOnchainOffer) GetBuyerRefund() (value int64, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(4) {
+		return value, false
+	}
+	return m.BuyerRefund, true
+}
+
+// SetFine sets value of Fine conditional field.
+func (m *MessageActionStarGiftOnchainOffer) SetFine(value int64) {
+	m.Flags.Set(5)
+	m.Fine = value
+}
+
+// GetFine returns value of Fine conditional field and
+// boolean which is true if field was set.
+func (m *MessageActionStarGiftOnchainOffer) GetFine() (value int64, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags.Has(5) {
+		return value, false
+	}
+	return m.Fine, true
+}
+
+// MessageActionBotInvite represents TL type `messageActionBotInvite#e509b17b`.
+//
+// See https://core.telegram.org/constructor/messageActionBotInvite for reference.
+type MessageActionBotInvite struct {
+	// InviterID field of MessageActionBotInvite.
+	InviterID int64
+}
+
+// MessageActionBotInviteTypeID is TL type id of MessageActionBotInvite.
+const MessageActionBotInviteTypeID = 0xe509b17b
+
+// construct implements constructor of MessageActionClass.
+func (m MessageActionBotInvite) construct() MessageActionClass { return &m }
+
+// Ensuring interfaces in compile-time for MessageActionBotInvite.
+var (
+	_ bin.Encoder     = &MessageActionBotInvite{}
+	_ bin.Decoder     = &MessageActionBotInvite{}
+	_ bin.BareEncoder = &MessageActionBotInvite{}
+	_ bin.BareDecoder = &MessageActionBotInvite{}
+
+	_ MessageActionClass = &MessageActionBotInvite{}
+)
+
+func (m *MessageActionBotInvite) Zero() bool {
+	if m == nil {
+		return true
+	}
+	if !(m.InviterID == 0) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (m *MessageActionBotInvite) String() string {
+	if m == nil {
+		return "MessageActionBotInvite(nil)"
+	}
+	type Alias MessageActionBotInvite
+	return fmt.Sprintf("MessageActionBotInvite%+v", Alias(*m))
+}
+
+// FillFrom fills MessageActionBotInvite from given interface.
+func (m *MessageActionBotInvite) FillFrom(from interface {
+	GetInviterID() (value int64)
+}) {
+	m.InviterID = from.GetInviterID()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*MessageActionBotInvite) TypeID() uint32 {
+	return MessageActionBotInviteTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*MessageActionBotInvite) TypeName() string {
+	return "messageActionBotInvite"
+}
+
+// TypeInfo returns info about TL type.
+func (m *MessageActionBotInvite) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "messageActionBotInvite",
+		ID:   MessageActionBotInviteTypeID,
+	}
+	if m == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "InviterID",
+			SchemaName: "inviter_id",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (m *MessageActionBotInvite) Encode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionBotInvite#e509b17b as nil")
+	}
+	b.PutID(MessageActionBotInviteTypeID)
+	return m.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (m *MessageActionBotInvite) EncodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't encode messageActionBotInvite#e509b17b as nil")
+	}
+	b.PutLong(m.InviterID)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (m *MessageActionBotInvite) Decode(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionBotInvite#e509b17b to nil")
+	}
+	if err := b.ConsumeID(MessageActionBotInviteTypeID); err != nil {
+		return fmt.Errorf("unable to decode messageActionBotInvite#e509b17b: %w", err)
+	}
+	return m.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (m *MessageActionBotInvite) DecodeBare(b *bin.Buffer) error {
+	if m == nil {
+		return fmt.Errorf("can't decode messageActionBotInvite#e509b17b to nil")
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode messageActionBotInvite#e509b17b: field inviter_id: %w", err)
+		}
+		m.InviterID = value
+	}
+	return nil
+}
+
+// GetInviterID returns value of InviterID field.
+func (m *MessageActionBotInvite) GetInviterID() (value int64) {
+	if m == nil {
+		return
+	}
+	return m.InviterID
+}
+
 // MessageActionClassName is schema name of MessageActionClass.
 const MessageActionClassName = "MessageAction"
 
@@ -15526,6 +17376,12 @@ const MessageActionClassName = "MessageAction"
 //   - [MessageActionPollDeleteAnswer]
 //   - [MessageActionManagedBotCreated]
 //   - [MessageActionChangeCommunity]
+//   - [MessageActionChatJoinedViaCommunity]
+//   - [MessageActionGramTransfer]
+//   - [MessageActionWalletTonConnectRequest]
+//   - [MessageActionNoPaidMessagesTokenUsed]
+//   - [MessageActionStarGiftOnchainOffer]
+//   - [MessageActionBotInvite]
 //
 // Example:
 //
@@ -15581,7 +17437,7 @@ const MessageActionClassName = "MessageAction"
 //	case *tg.MessageActionGiftStars: // messageActionGiftStars#45d5b021
 //	case *tg.MessageActionPrizeStars: // messageActionPrizeStars#b00c47a2
 //	case *tg.MessageActionStarGift: // messageActionStarGift#ea2c31d3
-//	case *tg.MessageActionStarGiftUnique: // messageActionStarGiftUnique#e6c31522
+//	case *tg.MessageActionStarGiftUnique: // messageActionStarGiftUnique#7e1c1187
 //	case *tg.MessageActionPaidMessagesRefunded: // messageActionPaidMessagesRefunded#ac1f1fcd
 //	case *tg.MessageActionPaidMessagesPrice: // messageActionPaidMessagesPrice#84b88578
 //	case *tg.MessageActionConferenceCall: // messageActionConferenceCall#2ffe2f7a
@@ -15602,6 +17458,12 @@ const MessageActionClassName = "MessageAction"
 //	case *tg.MessageActionPollDeleteAnswer: // messageActionPollDeleteAnswer#399674dc
 //	case *tg.MessageActionManagedBotCreated: // messageActionManagedBotCreated#16605e3e
 //	case *tg.MessageActionChangeCommunity: // messageActionChangeCommunity#5d20bae8
+//	case *tg.MessageActionChatJoinedViaCommunity: // messageActionChatJoinedViaCommunity#4a8bfe80
+//	case *tg.MessageActionGramTransfer: // messageActionGramTransfer#34f87469
+//	case *tg.MessageActionWalletTonConnectRequest: // messageActionWalletTonConnectRequest#69b8c4bf
+//	case *tg.MessageActionNoPaidMessagesTokenUsed: // messageActionNoPaidMessagesTokenUsed#c1d2f1c6
+//	case *tg.MessageActionStarGiftOnchainOffer: // messageActionStarGiftOnchainOffer#444a6568
+//	case *tg.MessageActionBotInvite: // messageActionBotInvite#e509b17b
 //	default: panic(v)
 //	}
 type MessageActionClass interface {
@@ -15960,7 +17822,7 @@ func DecodeMessageAction(buf *bin.Buffer) (MessageActionClass, error) {
 		}
 		return &v, nil
 	case MessageActionStarGiftUniqueTypeID:
-		// Decoding messageActionStarGiftUnique#e6c31522.
+		// Decoding messageActionStarGiftUnique#7e1c1187.
 		v := MessageActionStarGiftUnique{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
@@ -16102,6 +17964,48 @@ func DecodeMessageAction(buf *bin.Buffer) (MessageActionClass, error) {
 	case MessageActionChangeCommunityTypeID:
 		// Decoding messageActionChangeCommunity#5d20bae8.
 		v := MessageActionChangeCommunity{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionChatJoinedViaCommunityTypeID:
+		// Decoding messageActionChatJoinedViaCommunity#4a8bfe80.
+		v := MessageActionChatJoinedViaCommunity{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionGramTransferTypeID:
+		// Decoding messageActionGramTransfer#34f87469.
+		v := MessageActionGramTransfer{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionWalletTonConnectRequestTypeID:
+		// Decoding messageActionWalletTonConnectRequest#69b8c4bf.
+		v := MessageActionWalletTonConnectRequest{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionNoPaidMessagesTokenUsedTypeID:
+		// Decoding messageActionNoPaidMessagesTokenUsed#c1d2f1c6.
+		v := MessageActionNoPaidMessagesTokenUsed{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionStarGiftOnchainOfferTypeID:
+		// Decoding messageActionStarGiftOnchainOffer#444a6568.
+		v := MessageActionStarGiftOnchainOffer{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
+		}
+		return &v, nil
+	case MessageActionBotInviteTypeID:
+		// Decoding messageActionBotInvite#e509b17b.
+		v := MessageActionBotInvite{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessageActionClass: %w", err)
 		}
