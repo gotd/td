@@ -79,3 +79,21 @@ jobs:
           GOARCH: ${{ matrix.arch }}
           GOFLAGS: ${{ matrix.flags }}
         run: go test --timeout 5m ./...
+
+  examples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache-dependency-path: examples/go.sum
+
+      # examples is a separate module that uses td through a replace
+      # directive, so the main test job does not build it.
+      - name: Vet examples
+        working-directory: examples
+        run: go vet ./...

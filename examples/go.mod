@@ -4,20 +4,20 @@ go 1.26.0
 
 require (
 	github.com/awnumar/memguard v0.23.0
-	github.com/cockroachdb/pebble v1.1.2
+	github.com/cockroachdb/pebble v1.1.5
 	github.com/ernado/ff v0.2.0
 	github.com/go-faster/errors v0.8.0
-	github.com/gotd/contrib v0.21.0
+	github.com/gotd/contrib v0.26.0
 	github.com/gotd/log/logzap v0.1.1
-	github.com/gotd/td v0.160.0
+	github.com/gotd/td v0.164.0
 	github.com/joho/godotenv v1.5.1
 	github.com/mdp/qrterminal/v3 v3.2.1
 	github.com/pion/rtp v1.10.5
-	go.etcd.io/bbolt v1.3.11
+	go.etcd.io/bbolt v1.5.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/sync v0.22.0
 	golang.org/x/term v0.45.0
-	golang.org/x/time v0.14.0
+	golang.org/x/time v0.15.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 )
 
