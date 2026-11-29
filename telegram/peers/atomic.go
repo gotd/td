@@ -1,7 +1,7 @@
 package peers
 
 import (
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/tg"
 )

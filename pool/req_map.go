@@ -2,8 +2,7 @@ package pool
 
 import (
 	"sync"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 )
 
 type reqKey int64
@@ -23,7 +22,7 @@ func newReqMap() *reqMap {
 }
 
 func (r *reqMap) request() (key reqKey, ch chan *poolConn) {
-	key = reqKey(r.nextRequest.Inc())
+	key = reqKey(r.nextRequest.Add(1))
 	ch = make(chan *poolConn, 1)
 
 	r.mux.Lock()

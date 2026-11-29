@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/cenkalti/backoff/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/log"
 	"github.com/gotd/td/bin"
@@ -49,7 +49,7 @@ func (t *testConn) Ready() <-chan struct{} {
 }
 
 func (t *testConn) Invoke(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
-	id := t.id.Inc() - 1
+	id := t.id.Add(1) - 1
 	return t.engine.Do(ctx, rpc.Request{
 		Input:  input,
 		Output: output,

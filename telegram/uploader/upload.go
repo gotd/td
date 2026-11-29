@@ -4,8 +4,7 @@ package uploader
 import (
 	"io"
 	"sync"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/bin"
 )

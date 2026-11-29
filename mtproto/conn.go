@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/gotd/log"
-	"go.uber.org/atomic"
 
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/clock"
@@ -222,7 +222,7 @@ func New(dialer Dialer, opt Options) *Conn {
 		wire: opt.WireTracer,
 	}
 	if conn.wire != nil {
-		conn.wireID = wireConnID.Inc()
+		conn.wireID = wireConnID.Add(1)
 	}
 	if conn.pfs {
 		// In PFS mode runtime encryption always uses temporary key. Persisted key
