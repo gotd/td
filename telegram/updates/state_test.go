@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/zap/zaptest"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/gotd/log/logzap"
 
@@ -60,7 +59,9 @@ func TestStateOnTooLong(t *testing.T) {
 	}}
 
 	var tooLong int
-	s := newState(ctx, stateConfig{
+	workCtx, workers := testWorkers(t)
+
+	s := newState(workCtx, stateConfig{
 		RawClient: api,
 		Logger:    logzap.New(zaptest.NewLogger(t)),
 		Tracer:    noop.NewTracerProvider().Tracer(""),
@@ -73,7 +74,7 @@ func TestStateOnTooLong(t *testing.T) {
 		Hasher:           newMemAccessHasher(),
 		SelfID:           selfID,
 		DiffLimit:        diffLimitUser,
-		WorkGroup:        &errgroup.Group{},
+		WorkGroup:        workers,
 	})
 
 	require.NoError(t, s.getDifference(ctx, "test"))
@@ -94,7 +95,9 @@ func TestHandleQtsZeroDoesNotResetState(t *testing.T) {
 	require.NoError(t, storage.SetState(ctx, selfID, State{Qts: 100}))
 
 	var dispatched int
-	s := newState(ctx, stateConfig{
+	workCtx, workers := testWorkers(t)
+
+	s := newState(workCtx, stateConfig{
 		State:     State{Qts: 100},
 		RawClient: &diffAPI{diffs: []tg.UpdatesDifferenceClass{&tg.UpdatesDifferenceEmpty{}}},
 		Logger:    logzap.New(zaptest.NewLogger(t)),
@@ -109,7 +112,7 @@ func TestHandleQtsZeroDoesNotResetState(t *testing.T) {
 		Hasher:           newMemAccessHasher(),
 		SelfID:           selfID,
 		DiffLimit:        diffLimitBot,
-		WorkGroup:        &errgroup.Group{},
+		WorkGroup:        workers,
 	})
 
 	require.NoError(t, s.handleQts(ctx, 0, &tg.UpdateBotNewBusinessMessage{

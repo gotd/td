@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/zap/zaptest"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/gotd/log/logzap"
 
@@ -49,7 +48,9 @@ func newAffectedTestState(t *testing.T, h telegram.UpdateHandler, pts int) *inte
 	const selfID = 123
 	storage := newMemStorage()
 	require.NoError(t, storage.SetState(ctx, selfID, State{Pts: pts}))
-	return newState(ctx, stateConfig{
+	workCtx, workers := testWorkers(t)
+
+	return newState(workCtx, stateConfig{
 		State:            State{Pts: pts},
 		RawClient:        &diffAPI{diffs: []tg.UpdatesDifferenceClass{&tg.UpdatesDifferenceEmpty{}}},
 		Logger:           logzap.New(zaptest.NewLogger(t)),
@@ -61,7 +62,7 @@ func newAffectedTestState(t *testing.T, h telegram.UpdateHandler, pts int) *inte
 		Hasher:           newMemAccessHasher(),
 		SelfID:           selfID,
 		DiffLimit:        diffLimitUser,
-		WorkGroup:        &errgroup.Group{},
+		WorkGroup:        workers,
 	})
 }
 
