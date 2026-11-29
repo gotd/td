@@ -23,7 +23,12 @@ type verifier struct {
 	hashes []tg.FileHash
 	// offset points to next hash window to request from server.
 	offset int64
-	mux    sync.Mutex
+	// skip is the offset to start from: hash windows before it are skipped.
+	skip int64
+	// fetched is set once the server returned hashes, so the location is
+	// valid and VOLUME_LOC_NOT_FOUND at offset means the end of the file.
+	fetched bool
+	mux     sync.Mutex
 }
 
 func newVerifier(client schema, hashes ...tg.FileHash) *verifier {
@@ -51,7 +56,26 @@ func newVerifier(client schema, hashes ...tg.FileHash) *verifier {
 	}
 }
 
+// start makes verifier skip hashes before offset, i.e. start download from
+// offset.
+func (v *verifier) start(offset int64) {
+	v.mux.Lock()
+	defer v.mux.Unlock()
+	if offset <= 0 {
+		return
+	}
+	v.skip = offset
+	if v.offset < offset {
+		v.offset = offset
+	}
+}
+
 func (v *verifier) pop() (tg.FileHash, bool) {
+	for len(v.hashes) > 0 && v.hashes[0].Offset+int64(v.hashes[0].Limit) <= v.skip {
+		// Hash window is before start offset.
+		v.hashes = v.hashes[1:]
+	}
+
 	if len(v.hashes) < 1 {
 		return tg.FileHash{}, false
 	}
@@ -111,7 +135,16 @@ func (v *verifier) next(ctx context.Context) (tg.FileHash, bool, error) {
 				reportSchemaRetry(v.client, RetryOperationReaderHashes, retryAttempt, err)
 				continue
 			}
+			if v.fetched && tgerr.Is(err, "VOLUME_LOC_NOT_FOUND") {
+				// Telegram answers past the end of the file with
+				// VOLUME_LOC_NOT_FOUND, e.g. after the last hash window of
+				// a file that ends on a window border.
+				return tg.FileHash{}, false, nil
+			}
 			return tg.FileHash{}, false, errors.Wrap(err, "get hashes")
+		}
+		if len(hashes) > 0 {
+			v.fetched = true
 		}
 
 		hash, ok = v.update(hashes...)

@@ -73,6 +73,14 @@ type Conn struct {
 	// cdnNeedsInit mirrors TDesktop connectionInited state for CDN transport.
 	// true means requests must go via invokeWithLayer(initConnection).
 	cdnNeedsInit atomic.Bool
+	// needsInit is set when the server answered CONNECTION_NOT_INITED or
+	// CONNECTION_LAYER_INVALID on a regular (non-CDN) connection: it dropped
+	// the connection state of the session, e.g. after the account logged in
+	// on another device. Requests then go via
+	// invokeWithLayer(initConnection) until one succeeds, as in Telegram
+	// Desktop (Session::setConnectionNotInited) and TDLib
+	// (AuthData::on_connection_not_inited).
+	needsInit atomic.Bool
 	// pending buffers OnSession events until initConnection config is available.
 	pending []mtproto.Session
 	ongoing int
@@ -225,19 +233,73 @@ func (c *Conn) Invoke(ctx context.Context, input bin.Encoder, output bin.Decoder
 	if err := c.waitSession(ctx); err != nil {
 		return errors.Wrap(err, "waitSession")
 	}
+	return c.invokeRaw(ctx, input, output)
+}
 
+// setupInvoker is the tg.Invoker passed to SetupCallback.
+//
+// Setup runs inside init, before the connection is signaled as ready, so it
+// must not go through Invoke: waitSession would wait for init itself and the
+// connection would deadlock. Like tdlib (auth.importAuthorization is sent with
+// AuthFlag::Off), setup requests bypass the readiness gate.
+type setupInvoker struct {
+	conn *Conn
+}
+
+// Invoke implements tg.Invoker.
+func (s setupInvoker) Invoke(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
+	defer s.conn.trackInvoke()()
+	return s.conn.invokeRaw(ctx, input, output)
+}
+
+// invokeRaw sends the request with the same wrapping as Invoke, but does not
+// wait for connection readiness.
+func (c *Conn) invokeRaw(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
 	if c.mode == ConnModeCDN {
 		// CDN mode has dedicated request wrapping rules (see invokeCDN).
 		err := c.invokeCDN(ctx, input, output)
 		return err
 	}
-	q := c.wrapRequest(noopDecoder{input})
+	if c.needsInit.Load() {
+		return c.invokeReinit(ctx, input, output)
+	}
+	// The connection was inited by init (initConnection(help.getConfig)
+	// wrapped in invokeWithLayer, answered with a result): the server keeps
+	// the layer and the client info, so queries are sent without
+	// invokeWithLayer, like Telegram Desktop (SessionPrivate: needsLayer
+	// only while !connectionInited) and TDLib (AuthData header dropped on
+	// the first result).
+	err := c.proto.Invoke(ctx, c.wrapRequest(noopDecoder{input}), output)
+	if !isNotInited(err) {
+		return err
+	}
+	if c.needsInit.CompareAndSwap(false, true) {
+		c.log.Warn(ctx, "Server lost connection state, re-sending initConnection",
+			log.Int("dc", c.dc),
+			log.Error(err),
+		)
+	}
+	return c.invokeReinit(ctx, input, output)
+}
+
+// invokeReinit sends the request wrapped in initConnection and clears
+// needsInit when the server accepts it.
+func (c *Conn) invokeReinit(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
+	q := c.wrapRequest(c.initRequest(c.wrapRequest(noopDecoder{input})))
 	req := c.wrapRequest(&tg.InvokeWithLayerRequest{
 		Layer: c.layer,
 		Query: q,
 	})
-	err := c.proto.Invoke(ctx, req, output)
-	return err
+	if err := c.proto.Invoke(ctx, req, output); err != nil {
+		// An RPC error may come from initConnection itself, so the
+		// connection is not known to be inited yet: keep wrapping until a
+		// result, as Telegram Desktop does ("wait till a good response").
+		return err
+	}
+	if c.needsInit.CompareAndSwap(true, false) {
+		c.log.Info(ctx, "Connection re-initialized", log.Int("dc", c.dc))
+	}
+	return nil
 }
 func (c *Conn) invokeCDN(
 	ctx context.Context,
@@ -262,7 +324,7 @@ func (c *Conn) invokeCDN(
 	if err == nil {
 		return nil
 	}
-	if c.shouldCDNRetryWrapped(err) {
+	if isNotInited(err) {
 		c.cdnNeedsInit.Store(true)
 		retryErr := c.invokeCDNWrapped(ctx, input, output)
 		if retryErr == nil {
@@ -283,23 +345,41 @@ func (c *Conn) invokeCDNWrapped(ctx context.Context, input bin.Encoder, output b
 func (c *Conn) invokeCDNRaw(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
 	return c.proto.Invoke(ctx, input, output)
 }
-func (c *Conn) shouldCDNRetryWrapped(err error) bool {
+
+// isNotInited reports whether err tells that the server has no
+// initConnection state for the session, so the request must be re-sent
+// wrapped in invokeWithLayer(initConnection).
+func isNotInited(err error) bool {
 	if err == nil {
 		return false
 	}
 	if rpcErr, ok := tgerr.As(err); ok {
-		// Retry wrapped only for not-inited/layer-invalid transport state.
-		v := rpcErr.IsOneOf(
+		return rpcErr.IsOneOf(
 			"CONNECTION_NOT_INITED",
 			"CONNECTION_LAYER_INVALID",
 		)
-		return v
 	}
 	return false
 }
 
+// OnNewSession implements mtproto.NewSessionHandler.
+func (c *Conn) OnNewSession(firstMsgID int64) error {
+	if h, ok := c.handler.(NewSessionHandler); ok {
+		return h.OnNewSession(firstMsgID)
+	}
+	return nil
+}
+
 // OnMessage implements mtproto.Handler.
 func (c *Conn) OnMessage(b *bin.Buffer) error {
+	return c.handler.OnMessage(b)
+}
+
+// OnMessageInfo implements mtproto.MessageInfoHandler.
+func (c *Conn) OnMessageInfo(info mtproto.MessageInfo, b *bin.Buffer) error {
+	if h, ok := c.handler.(mtproto.MessageInfoHandler); ok {
+		return h.OnMessageInfo(info, b)
+	}
 	return c.handler.OnMessage(b)
 }
 
@@ -319,6 +399,22 @@ func (c *Conn) wrapRequest(req bin.Object) bin.Object {
 	}
 
 	return req
+}
+
+// initRequest wraps query in initConnection with the device parameters.
+func (c *Conn) initRequest(query bin.Object) *tg.InitConnectionRequest {
+	return &tg.InitConnectionRequest{
+		APIID:          c.appID,
+		DeviceModel:    c.device.DeviceModel,
+		SystemVersion:  c.device.SystemVersion,
+		AppVersion:     c.device.AppVersion,
+		SystemLangCode: c.device.SystemLangCode,
+		LangPack:       c.device.LangPack,
+		LangCode:       c.device.LangCode,
+		Proxy:          c.device.Proxy,
+		Params:         c.device.Params,
+		Query:          query,
+	}
 }
 
 func (c *Conn) cdnInitRequest(query bin.Object) bin.Object {
@@ -353,18 +449,7 @@ func (c *Conn) init(ctx context.Context) error {
 		err := c.flushPendingSession()
 		return err
 	}
-	q := c.wrapRequest(&tg.InitConnectionRequest{
-		APIID:          c.appID,
-		DeviceModel:    c.device.DeviceModel,
-		SystemVersion:  c.device.SystemVersion,
-		AppVersion:     c.device.AppVersion,
-		SystemLangCode: c.device.SystemLangCode,
-		LangPack:       c.device.LangPack,
-		LangCode:       c.device.LangCode,
-		Proxy:          c.device.Proxy,
-		Params:         c.device.Params,
-		Query:          c.wrapRequest(&tg.HelpGetConfigRequest{}),
-	})
+	q := c.wrapRequest(c.initRequest(c.wrapRequest(&tg.HelpGetConfigRequest{})))
 	req := c.wrapRequest(&tg.InvokeWithLayerRequest{
 		Layer: c.layer,
 		Query: q,
@@ -390,11 +475,11 @@ func (c *Conn) init(ctx context.Context) error {
 			log.Error(err), log.Duration("duration", duration),
 		)
 	}); err != nil {
-		return errors.Wrap(err, "initConnection")
+		return &InitError{Err: err}
 	}
 
 	if c.setup != nil {
-		if err := c.setup(ctx, c); err != nil {
+		if err := c.setup(ctx, setupInvoker{conn: c}); err != nil {
 			return errors.Wrap(err, "setup")
 		}
 	}

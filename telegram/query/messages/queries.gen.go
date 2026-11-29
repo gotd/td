@@ -72,7 +72,7 @@ type ChannelsSearchPostsQueryBuilder struct {
 func (q *QueryBuilder) ChannelsSearchPosts() *ChannelsSearchPostsQueryBuilder {
 	b := &ChannelsSearchPostsQueryBuilder{
 		raw:       q.raw,
-		batchSize: 1,
+		batchSize: 100,
 		req:       tg.ChannelsSearchPostsRequest{},
 	}
 
@@ -80,6 +80,7 @@ func (q *QueryBuilder) ChannelsSearchPosts() *ChannelsSearchPostsQueryBuilder {
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *ChannelsSearchPostsQueryBuilder) BatchSize(batchSize int) *ChannelsSearchPostsQueryBuilder {
@@ -194,7 +195,7 @@ func (q *QueryBuilder) GetHistory(paramPeer peer.InputPeer) *GetHistoryQueryBuil
 	b := &GetHistoryQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetHistoryRequest{
 			Peer: &tg.InputPeerEmpty{},
 		},
@@ -209,6 +210,7 @@ func (q *QueryBuilder) GetHistory(paramPeer peer.InputPeer) *GetHistoryQueryBuil
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetHistoryQueryBuilder) BatchSize(batchSize int) *GetHistoryQueryBuilder {
@@ -225,6 +227,18 @@ func (b *GetHistoryQueryBuilder) OffsetDate(offsetDate int) *GetHistoryQueryBuil
 // OffsetID sets offsetID from which iterate start.
 func (b *GetHistoryQueryBuilder) OffsetID(offsetID int) *GetHistoryQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetHistory query.
+func (b *GetHistoryQueryBuilder) MaxID(paramMaxID int) *GetHistoryQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetHistory query.
+func (b *GetHistoryQueryBuilder) MinID(paramMinID int) *GetHistoryQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -248,6 +262,8 @@ func (b *GetHistoryQueryBuilder) Query(ctx context.Context, req Request) (tg.Mes
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.Peer = b.req.Peer
 	r.AddOffset = req.AddOffset
 	r.OffsetDate = req.OffsetDate
@@ -311,7 +327,7 @@ type GetPersonalChannelHistoryQueryBuilder struct {
 func (q *QueryBuilder) GetPersonalChannelHistory(paramUserID tg.InputUserClass) *GetPersonalChannelHistoryQueryBuilder {
 	b := &GetPersonalChannelHistoryQueryBuilder{
 		raw:       q.raw,
-		batchSize: 1,
+		batchSize: 100,
 		req:       tg.MessagesGetPersonalChannelHistoryRequest{},
 	}
 
@@ -320,10 +336,23 @@ func (q *QueryBuilder) GetPersonalChannelHistory(paramUserID tg.InputUserClass) 
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetPersonalChannelHistoryQueryBuilder) BatchSize(batchSize int) *GetPersonalChannelHistoryQueryBuilder {
 	b.batchSize = batchSize
+	return b
+}
+
+// MaxID sets MaxID field of GetPersonalChannelHistory query.
+func (b *GetPersonalChannelHistoryQueryBuilder) MaxID(paramMaxID int) *GetPersonalChannelHistoryQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetPersonalChannelHistory query.
+func (b *GetPersonalChannelHistoryQueryBuilder) MinID(paramMinID int) *GetPersonalChannelHistoryQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -339,6 +368,8 @@ func (b *GetPersonalChannelHistoryQueryBuilder) Query(ctx context.Context, req R
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.UserID = b.req.UserID
 	return b.raw.MessagesGetPersonalChannelHistory(ctx, r)
 }
@@ -407,7 +438,7 @@ func (q *QueryBuilder) GetRecentLocations(paramPeer peer.InputPeer) *GetRecentLo
 	b := &GetRecentLocationsQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetRecentLocationsRequest{
 			Peer: &tg.InputPeerEmpty{},
 		},
@@ -422,6 +453,7 @@ func (q *QueryBuilder) GetRecentLocations(paramPeer peer.InputPeer) *GetRecentLo
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetRecentLocationsQueryBuilder) BatchSize(batchSize int) *GetRecentLocationsQueryBuilder {
@@ -520,7 +552,7 @@ func (q *QueryBuilder) GetReplies(paramPeer peer.InputPeer) *GetRepliesQueryBuil
 	b := &GetRepliesQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetRepliesRequest{
 			Peer: &tg.InputPeerEmpty{},
 		},
@@ -535,6 +567,7 @@ func (q *QueryBuilder) GetReplies(paramPeer peer.InputPeer) *GetRepliesQueryBuil
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetRepliesQueryBuilder) BatchSize(batchSize int) *GetRepliesQueryBuilder {
@@ -551,6 +584,18 @@ func (b *GetRepliesQueryBuilder) OffsetDate(offsetDate int) *GetRepliesQueryBuil
 // OffsetID sets offsetID from which iterate start.
 func (b *GetRepliesQueryBuilder) OffsetID(offsetID int) *GetRepliesQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetReplies query.
+func (b *GetRepliesQueryBuilder) MaxID(paramMaxID int) *GetRepliesQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetReplies query.
+func (b *GetRepliesQueryBuilder) MinID(paramMinID int) *GetRepliesQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -580,6 +625,8 @@ func (b *GetRepliesQueryBuilder) Query(ctx context.Context, req Request) (tg.Mes
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.MsgID = b.req.MsgID
 	r.Peer = b.req.Peer
 	r.AddOffset = req.AddOffset
@@ -657,7 +704,7 @@ func (q *QueryBuilder) GetSavedHistory(paramPeer peer.InputPeer) *GetSavedHistor
 	b := &GetSavedHistoryQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetSavedHistoryRequest{
 			ParentPeer: &tg.InputPeerEmpty{},
 			Peer:       &tg.InputPeerEmpty{},
@@ -673,6 +720,7 @@ func (q *QueryBuilder) GetSavedHistory(paramPeer peer.InputPeer) *GetSavedHistor
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetSavedHistoryQueryBuilder) BatchSize(batchSize int) *GetSavedHistoryQueryBuilder {
@@ -689,6 +737,18 @@ func (b *GetSavedHistoryQueryBuilder) OffsetDate(offsetDate int) *GetSavedHistor
 // OffsetID sets offsetID from which iterate start.
 func (b *GetSavedHistoryQueryBuilder) OffsetID(offsetID int) *GetSavedHistoryQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetSavedHistory query.
+func (b *GetSavedHistoryQueryBuilder) MaxID(paramMaxID int) *GetSavedHistoryQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetSavedHistory query.
+func (b *GetSavedHistoryQueryBuilder) MinID(paramMinID int) *GetSavedHistoryQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -718,6 +778,8 @@ func (b *GetSavedHistoryQueryBuilder) Query(ctx context.Context, req Request) (t
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.ParentPeer = b.req.ParentPeer
 	r.Peer = b.req.Peer
 	r.AddOffset = req.AddOffset
@@ -794,7 +856,7 @@ func (q *QueryBuilder) GetUnreadMentions(paramPeer peer.InputPeer) *GetUnreadMen
 	b := &GetUnreadMentionsQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetUnreadMentionsRequest{
 			Peer: &tg.InputPeerEmpty{},
 		},
@@ -809,6 +871,7 @@ func (q *QueryBuilder) GetUnreadMentions(paramPeer peer.InputPeer) *GetUnreadMen
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetUnreadMentionsQueryBuilder) BatchSize(batchSize int) *GetUnreadMentionsQueryBuilder {
@@ -819,6 +882,18 @@ func (b *GetUnreadMentionsQueryBuilder) BatchSize(batchSize int) *GetUnreadMenti
 // OffsetID sets offsetID from which iterate start.
 func (b *GetUnreadMentionsQueryBuilder) OffsetID(offsetID int) *GetUnreadMentionsQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetUnreadMentions query.
+func (b *GetUnreadMentionsQueryBuilder) MaxID(paramMaxID int) *GetUnreadMentionsQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetUnreadMentions query.
+func (b *GetUnreadMentionsQueryBuilder) MinID(paramMinID int) *GetUnreadMentionsQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -848,6 +923,8 @@ func (b *GetUnreadMentionsQueryBuilder) Query(ctx context.Context, req Request) 
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.Peer = b.req.Peer
 	r.TopMsgID = b.req.TopMsgID
 	r.AddOffset = req.AddOffset
@@ -922,7 +999,7 @@ func (q *QueryBuilder) GetUnreadPollVotes(paramPeer peer.InputPeer) *GetUnreadPo
 	b := &GetUnreadPollVotesQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetUnreadPollVotesRequest{
 			Peer: &tg.InputPeerEmpty{},
 		},
@@ -937,6 +1014,7 @@ func (q *QueryBuilder) GetUnreadPollVotes(paramPeer peer.InputPeer) *GetUnreadPo
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetUnreadPollVotesQueryBuilder) BatchSize(batchSize int) *GetUnreadPollVotesQueryBuilder {
@@ -947,6 +1025,18 @@ func (b *GetUnreadPollVotesQueryBuilder) BatchSize(batchSize int) *GetUnreadPoll
 // OffsetID sets offsetID from which iterate start.
 func (b *GetUnreadPollVotesQueryBuilder) OffsetID(offsetID int) *GetUnreadPollVotesQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetUnreadPollVotes query.
+func (b *GetUnreadPollVotesQueryBuilder) MaxID(paramMaxID int) *GetUnreadPollVotesQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetUnreadPollVotes query.
+func (b *GetUnreadPollVotesQueryBuilder) MinID(paramMinID int) *GetUnreadPollVotesQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -976,6 +1066,8 @@ func (b *GetUnreadPollVotesQueryBuilder) Query(ctx context.Context, req Request)
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.Peer = b.req.Peer
 	r.TopMsgID = b.req.TopMsgID
 	r.AddOffset = req.AddOffset
@@ -1050,7 +1142,7 @@ func (q *QueryBuilder) GetUnreadReactions(paramPeer peer.InputPeer) *GetUnreadRe
 	b := &GetUnreadReactionsQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesGetUnreadReactionsRequest{
 			Peer:        &tg.InputPeerEmpty{},
 			SavedPeerID: &tg.InputPeerEmpty{},
@@ -1066,6 +1158,7 @@ func (q *QueryBuilder) GetUnreadReactions(paramPeer peer.InputPeer) *GetUnreadRe
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *GetUnreadReactionsQueryBuilder) BatchSize(batchSize int) *GetUnreadReactionsQueryBuilder {
@@ -1076,6 +1169,18 @@ func (b *GetUnreadReactionsQueryBuilder) BatchSize(batchSize int) *GetUnreadReac
 // OffsetID sets offsetID from which iterate start.
 func (b *GetUnreadReactionsQueryBuilder) OffsetID(offsetID int) *GetUnreadReactionsQueryBuilder {
 	b.offsetID = offsetID
+	return b
+}
+
+// MaxID sets MaxID field of GetUnreadReactions query.
+func (b *GetUnreadReactionsQueryBuilder) MaxID(paramMaxID int) *GetUnreadReactionsQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
+// MinID sets MinID field of GetUnreadReactions query.
+func (b *GetUnreadReactionsQueryBuilder) MinID(paramMinID int) *GetUnreadReactionsQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -1111,6 +1216,8 @@ func (b *GetUnreadReactionsQueryBuilder) Query(ctx context.Context, req Request)
 		Limit: req.Limit,
 	}
 
+	r.MaxID = b.req.MaxID
+	r.MinID = b.req.MinID
 	r.Peer = b.req.Peer
 	r.SavedPeerID = b.req.SavedPeerID
 	r.TopMsgID = b.req.TopMsgID
@@ -1186,7 +1293,7 @@ func (q *QueryBuilder) Search(paramPeer peer.InputPeer) *SearchQueryBuilder {
 	b := &SearchQueryBuilder{
 		raw:       q.raw,
 		resolver:  q.resolver,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesSearchRequest{
 			Filter:      &tg.InputMessagesFilterEmpty{},
 			FromID:      &tg.InputPeerEmpty{},
@@ -1204,6 +1311,7 @@ func (q *QueryBuilder) Search(paramPeer peer.InputPeer) *SearchQueryBuilder {
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *SearchQueryBuilder) BatchSize(batchSize int) *SearchQueryBuilder {
@@ -1235,9 +1343,21 @@ func (b *SearchQueryBuilder) MaxDate(paramMaxDate int) *SearchQueryBuilder {
 	return b
 }
 
+// MaxID sets MaxID field of Search query.
+func (b *SearchQueryBuilder) MaxID(paramMaxID int) *SearchQueryBuilder {
+	b.req.MaxID = paramMaxID
+	return b
+}
+
 // MinDate sets MinDate field of Search query.
 func (b *SearchQueryBuilder) MinDate(paramMinDate int) *SearchQueryBuilder {
 	b.req.MinDate = paramMinDate
+	return b
+}
+
+// MinID sets MinID field of Search query.
+func (b *SearchQueryBuilder) MinID(paramMinID int) *SearchQueryBuilder {
+	b.req.MinID = paramMinID
 	return b
 }
 
@@ -1392,7 +1512,9 @@ func (b *SearchQueryBuilder) Query(ctx context.Context, req Request) (tg.Message
 	r.Filter = b.req.Filter
 	r.FromID = b.req.FromID
 	r.MaxDate = b.req.MaxDate
+	r.MaxID = b.req.MaxID
 	r.MinDate = b.req.MinDate
+	r.MinID = b.req.MinID
 	r.Peer = b.req.Peer
 	r.Q = b.req.Q
 	r.SavedPeerID = b.req.SavedPeerID
@@ -1461,7 +1583,7 @@ type SearchGlobalQueryBuilder struct {
 func (q *QueryBuilder) SearchGlobal() *SearchGlobalQueryBuilder {
 	b := &SearchGlobalQueryBuilder{
 		raw:       q.raw,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesSearchGlobalRequest{
 			Filter: &tg.InputMessagesFilterEmpty{},
 		},
@@ -1471,6 +1593,7 @@ func (q *QueryBuilder) SearchGlobal() *SearchGlobalQueryBuilder {
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *SearchGlobalQueryBuilder) BatchSize(batchSize int) *SearchGlobalQueryBuilder {
@@ -1718,7 +1841,7 @@ type SearchSentMediaQueryBuilder struct {
 func (q *QueryBuilder) SearchSentMedia() *SearchSentMediaQueryBuilder {
 	b := &SearchSentMediaQueryBuilder{
 		raw:       q.raw,
-		batchSize: 1,
+		batchSize: 100,
 		req: tg.MessagesSearchSentMediaRequest{
 			Filter: &tg.InputMessagesFilterEmpty{},
 		},
@@ -1728,6 +1851,7 @@ func (q *QueryBuilder) SearchSentMedia() *SearchSentMediaQueryBuilder {
 }
 
 // BatchSize sets buffer of message loaded from one request.
+// Defaults to 100, the page size of official clients capped by the server limit.
 // Be carefully, when set this limit, because Telegram does not return error if limit is too big,
 // so results can be incorrect.
 func (b *SearchSentMediaQueryBuilder) BatchSize(batchSize int) *SearchSentMediaQueryBuilder {

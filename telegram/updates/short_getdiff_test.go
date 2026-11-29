@@ -9,7 +9,6 @@ import (
 	"go.uber.org/zap/zaptest"
 
 	"github.com/gotd/log/logzap"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
@@ -44,7 +43,9 @@ func newShortTestState(t *testing.T, api API, handler telegram.UpdateHandler) *i
 	const selfID = 123
 	storage := newMemStorage()
 	require.NoError(t, storage.SetState(ctx, selfID, State{}))
-	return newState(ctx, stateConfig{
+	workCtx, workers := testWorkers(t)
+
+	return newState(workCtx, stateConfig{
 		RawClient:        api,
 		Logger:           logzap.New(zaptest.NewLogger(t)),
 		Tracer:           noop.NewTracerProvider().Tracer(""),
@@ -56,7 +57,7 @@ func newShortTestState(t *testing.T, api API, handler telegram.UpdateHandler) *i
 		UserHasher:       newMemUserAccessHasher(),
 		SelfID:           selfID,
 		DiffLimit:        diffLimitUser,
-		WorkGroup:        &errgroup.Group{},
+		WorkGroup:        workers,
 	})
 }
 

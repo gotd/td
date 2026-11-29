@@ -2,6 +2,7 @@ package mtproto
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/gotd/log"
@@ -34,11 +35,13 @@ func (c *Conn) connect(ctx context.Context) (rErr error) {
 		defer cancel()
 	}
 
+	c.traceEvent(WireEvent{Type: WireConnStart})
 	conn, err := c.dialer(dialCtx)
 	if err != nil {
 		return errors.Wrap(err, "dial failed")
 	}
 	c.conn = conn
+	c.traceEvent(WireEvent{Type: WireConnUp})
 	defer func() {
 		if rErr != nil {
 			multierr.AppendInto(&rErr, conn.Close())
@@ -63,6 +66,9 @@ func (c *Conn) connect(ctx context.Context) (rErr error) {
 	}
 
 	c.log.Info(ctx, "Key already exists")
+	if session.ID == 0 && c.reuseSession(ctx, session.Key) {
+		return nil
+	}
 	if session.ID == 0 {
 		// NB: Telegram can return 404 error if session id is zero.
 		//
@@ -146,13 +152,24 @@ func (c *Conn) createAuthKey(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	c.observeExchangeTime(r.ServerTime)
 
 	c.sessionMux.Lock()
+	oldSession := c.sessionID
 	c.authKey = r.AuthKey
+	if !c.pfs {
+		// In non-PFS mode the auth key is the permanent key.
+		c.permKeyCreatedAt = c.clock.Now().Unix()
+	}
 	c.sessionID = r.SessionID
 	c.salt = r.ServerSalt
 	c.sessionMux.Unlock()
+	// The new key comes with a new session: drop the state of the old one
+	// while writes are still blocked by exchangeLock.
+	c.resetSession()
 
+	c.traceKey(WireKeyCreated, r.AuthKey, false)
+	c.traceSession(oldSession, r.SessionID)
 	return nil
 }
 
@@ -165,6 +182,7 @@ func (c *Conn) createPermAuthKey(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	c.observeExchangeTime(r.ServerTime)
 
 	c.sessionMux.Lock()
 	c.permKey = r.AuthKey
@@ -172,6 +190,7 @@ func (c *Conn) createPermAuthKey(ctx context.Context) error {
 	c.permKeyCreatedAt = c.clock.Now().Unix()
 	c.sessionMux.Unlock()
 
+	c.traceKey(WireKeyCreated, r.AuthKey, false)
 	return nil
 }
 
@@ -184,6 +203,7 @@ func (c *Conn) createTempAuthKey(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	c.observeExchangeTime(r.ServerTime)
 
 	expiresAt := r.ExpiresAt
 	if expiresAt == 0 {
@@ -192,11 +212,23 @@ func (c *Conn) createTempAuthKey(ctx context.Context) error {
 	}
 
 	c.sessionMux.Lock()
+	oldSession := c.sessionID
 	c.authKey = r.AuthKey
 	c.sessionID = r.SessionID
 	c.salt = r.ServerSalt
 	c.tempKeyExpiry = expiresAt
 	c.sessionMux.Unlock()
 
+	c.traceKey(WireKeyCreated, r.AuthKey, true)
+	c.traceSession(oldSession, r.SessionID)
 	return nil
+}
+
+// observeExchangeTime updates the server time offset from the server_time of
+// a key exchange (unix seconds, zero if unknown), like Telegram Desktop does.
+func (c *Conn) observeExchangeTime(serverTime int64) {
+	if c.serverTime == nil || serverTime == 0 {
+		return
+	}
+	c.serverTime.observe(time.Unix(serverTime, 0))
 }

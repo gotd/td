@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/trace/noop"
 	"go.uber.org/zap/zaptest"
-	"golang.org/x/sync/errgroup"
 
 	"github.com/gotd/log/logzap"
 
@@ -115,7 +114,9 @@ func TestNewChannelStateInheritsConcurrencyLimit(t *testing.T) {
 	require.NoError(t, storage.SetState(ctx, selfID, State{}))
 
 	sem := newChDiffSem(4)
-	s := newState(ctx, stateConfig{
+	workCtx, workers := testWorkers(t)
+
+	s := newState(workCtx, stateConfig{
 		RawClient: &gateChannelDiffAPI{},
 		Logger:    logzap.New(zaptest.NewLogger(t)),
 		Tracer:    noop.NewTracerProvider().Tracer(""),
@@ -127,7 +128,7 @@ func TestNewChannelStateInheritsConcurrencyLimit(t *testing.T) {
 		Hasher:           newMemAccessHasher(),
 		SelfID:           selfID,
 		DiffLimit:        diffLimitUser,
-		WorkGroup:        &errgroup.Group{},
+		WorkGroup:        workers,
 		ChannelDiffSem:   sem,
 	})
 

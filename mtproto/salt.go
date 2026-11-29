@@ -15,10 +15,15 @@ func (c *Conn) storeSalt(salt int64) {
 	// Copy to log.
 	oldSalt := c.salt
 	c.salt = salt
+	if salt != oldSalt && c.saltChanged != nil {
+		close(c.saltChanged)
+		c.saltChanged = nil
+	}
 	c.sessionMux.Unlock()
 
 	if salt != oldSalt {
 		c.log.Info(context.Background(), "Salt updated", log.Int64("old", oldSalt), log.Int64("new", salt))
+		c.traceEvent(WireEvent{Type: WireSaltChange, Old: oldSalt, New: salt})
 	}
 }
 
@@ -47,16 +52,17 @@ func (c *Conn) getSalts(ctx context.Context) error {
 	return nil
 }
 
+// saltLoop fetches future salts every saltFetchInterval. It runs only if
+// the interval is set.
+//
+// Nothing is fetched at start: Telegram Desktop never sends
+// get_future_salts, it uses the salt of new_session_created and the one
+// bad_server_salt brings when the current salt expires.
 func (c *Conn) saltLoop(ctx context.Context) error {
 	select {
 	case <-c.gotSession.Ready():
 	case <-ctx.Done():
 		return ctx.Err()
-	}
-
-	// Get salts first time.
-	if err := c.getSalts(ctx); err != nil {
-		return err
 	}
 
 	ticker := c.clock.Ticker(c.saltFetchInterval)
@@ -71,4 +77,14 @@ func (c *Conn) saltLoop(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
+}
+
+// onSaltChange returns a channel closed when the salt changes from now on.
+func (c *Conn) onSaltChange() <-chan struct{} {
+	c.sessionMux.Lock()
+	defer c.sessionMux.Unlock()
+	if c.saltChanged == nil {
+		c.saltChanged = make(chan struct{})
+	}
+	return c.saltChanged
 }

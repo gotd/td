@@ -238,7 +238,11 @@ type UpdateMessageID struct {
 	// Links:
 	//  1) https://core.telegram.org/type/Message
 	ID int
-	// Previously transferred client random_id identifier
+	// Previously transferred client random_id identifier. See here »¹ for more info on
+	// random ID deduplication and updateMessageID mapping.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/updates#updatemessageid-updates
 	RandomID int64
 }
 
@@ -5198,7 +5202,7 @@ func (u *UpdateReadMessagesContents) GetDate() (value int, ok bool) {
 	return u.Date, true
 }
 
-// UpdateChannelTooLong represents TL type `updateChannelTooLong#108d941f`.
+// UpdateChannelTooLong represents TL type `updateChannelTooLong#f4e4e5a`.
 // There are new updates in the specified channel, the client must fetch them manually by
 // invoking updates.getChannelDifference¹ as specified in the documentation »².
 // If the channel's PTS isn't currently stored in the database (i.e. we joined this
@@ -5229,10 +5233,18 @@ type UpdateChannelTooLong struct {
 	//
 	// Use SetPts and GetPts helpers.
 	Pts int
+	// LastMsgID field of UpdateChannelTooLong.
+	//
+	// Use SetLastMsgID and GetLastMsgID helpers.
+	LastMsgID int
+	// LastMsgDate field of UpdateChannelTooLong.
+	//
+	// Use SetLastMsgDate and GetLastMsgDate helpers.
+	LastMsgDate int
 }
 
 // UpdateChannelTooLongTypeID is TL type id of UpdateChannelTooLong.
-const UpdateChannelTooLongTypeID = 0x108d941f
+const UpdateChannelTooLongTypeID = 0xf4e4e5a
 
 // construct implements constructor of UpdateClass.
 func (u UpdateChannelTooLong) construct() UpdateClass { return &u }
@@ -5260,6 +5272,12 @@ func (u *UpdateChannelTooLong) Zero() bool {
 	if !(u.Pts == 0) {
 		return false
 	}
+	if !(u.LastMsgID == 0) {
+		return false
+	}
+	if !(u.LastMsgDate == 0) {
+		return false
+	}
 
 	return true
 }
@@ -5277,10 +5295,20 @@ func (u *UpdateChannelTooLong) String() string {
 func (u *UpdateChannelTooLong) FillFrom(from interface {
 	GetChannelID() (value int64)
 	GetPts() (value int, ok bool)
+	GetLastMsgID() (value int, ok bool)
+	GetLastMsgDate() (value int, ok bool)
 }) {
 	u.ChannelID = from.GetChannelID()
 	if val, ok := from.GetPts(); ok {
 		u.Pts = val
+	}
+
+	if val, ok := from.GetLastMsgID(); ok {
+		u.LastMsgID = val
+	}
+
+	if val, ok := from.GetLastMsgDate(); ok {
+		u.LastMsgDate = val
 	}
 
 }
@@ -5317,6 +5345,16 @@ func (u *UpdateChannelTooLong) TypeInfo() tdp.Type {
 			SchemaName: "pts",
 			Null:       !u.Flags.Has(0),
 		},
+		{
+			Name:       "LastMsgID",
+			SchemaName: "last_msg_id",
+			Null:       !u.Flags.Has(1),
+		},
+		{
+			Name:       "LastMsgDate",
+			SchemaName: "last_msg_date",
+			Null:       !u.Flags.Has(1),
+		},
 	}
 	return typ
 }
@@ -5326,12 +5364,18 @@ func (u *UpdateChannelTooLong) SetFlags() {
 	if !(u.Pts == 0) {
 		u.Flags.Set(0)
 	}
+	if !(u.LastMsgID == 0) {
+		u.Flags.Set(1)
+	}
+	if !(u.LastMsgDate == 0) {
+		u.Flags.Set(1)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (u *UpdateChannelTooLong) Encode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateChannelTooLong#108d941f as nil")
+		return fmt.Errorf("can't encode updateChannelTooLong#f4e4e5a as nil")
 	}
 	b.PutID(UpdateChannelTooLongTypeID)
 	return u.EncodeBare(b)
@@ -5340,15 +5384,21 @@ func (u *UpdateChannelTooLong) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (u *UpdateChannelTooLong) EncodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateChannelTooLong#108d941f as nil")
+		return fmt.Errorf("can't encode updateChannelTooLong#f4e4e5a as nil")
 	}
 	u.SetFlags()
 	if err := u.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode updateChannelTooLong#108d941f: field flags: %w", err)
+		return fmt.Errorf("unable to encode updateChannelTooLong#f4e4e5a: field flags: %w", err)
 	}
 	b.PutLong(u.ChannelID)
 	if u.Flags.Has(0) {
 		b.PutInt(u.Pts)
+	}
+	if u.Flags.Has(1) {
+		b.PutInt(u.LastMsgID)
+	}
+	if u.Flags.Has(1) {
+		b.PutInt(u.LastMsgDate)
 	}
 	return nil
 }
@@ -5356,10 +5406,10 @@ func (u *UpdateChannelTooLong) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (u *UpdateChannelTooLong) Decode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateChannelTooLong#108d941f to nil")
+		return fmt.Errorf("can't decode updateChannelTooLong#f4e4e5a to nil")
 	}
 	if err := b.ConsumeID(UpdateChannelTooLongTypeID); err != nil {
-		return fmt.Errorf("unable to decode updateChannelTooLong#108d941f: %w", err)
+		return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: %w", err)
 	}
 	return u.DecodeBare(b)
 }
@@ -5367,26 +5417,40 @@ func (u *UpdateChannelTooLong) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (u *UpdateChannelTooLong) DecodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateChannelTooLong#108d941f to nil")
+		return fmt.Errorf("can't decode updateChannelTooLong#f4e4e5a to nil")
 	}
 	{
 		if err := u.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#108d941f: field flags: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field flags: %w", err)
 		}
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#108d941f: field channel_id: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field channel_id: %w", err)
 		}
 		u.ChannelID = value
 	}
 	if u.Flags.Has(0) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#108d941f: field pts: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field pts: %w", err)
 		}
 		u.Pts = value
+	}
+	if u.Flags.Has(1) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field last_msg_id: %w", err)
+		}
+		u.LastMsgID = value
+	}
+	if u.Flags.Has(1) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field last_msg_date: %w", err)
+		}
+		u.LastMsgDate = value
 	}
 	return nil
 }
@@ -5415,6 +5479,42 @@ func (u *UpdateChannelTooLong) GetPts() (value int, ok bool) {
 		return value, false
 	}
 	return u.Pts, true
+}
+
+// SetLastMsgID sets value of LastMsgID conditional field.
+func (u *UpdateChannelTooLong) SetLastMsgID(value int) {
+	u.Flags.Set(1)
+	u.LastMsgID = value
+}
+
+// GetLastMsgID returns value of LastMsgID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateChannelTooLong) GetLastMsgID() (value int, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.LastMsgID, true
+}
+
+// SetLastMsgDate sets value of LastMsgDate conditional field.
+func (u *UpdateChannelTooLong) SetLastMsgDate(value int) {
+	u.Flags.Set(1)
+	u.LastMsgDate = value
+}
+
+// GetLastMsgDate returns value of LastMsgDate conditional field and
+// boolean which is true if field was set.
+func (u *UpdateChannelTooLong) GetLastMsgDate() (value int, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.LastMsgDate, true
 }
 
 // UpdateChannel represents TL type `updateChannel#635b4c09`.
@@ -13072,15 +13172,15 @@ type UpdateMessagePoll struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// Peer field of UpdateMessagePoll.
+	// Peer of the message containing the poll
 	//
 	// Use SetPeer and GetPeer helpers.
 	Peer PeerClass
-	// MsgID field of UpdateMessagePoll.
+	// Message ID of the poll
 	//
 	// Use SetMsgID and GetMsgID helpers.
 	MsgID int
-	// TopMsgID field of UpdateMessagePoll.
+	// If the poll is in a forum topic, the ID of the top message of the topic
 	//
 	// Use SetTopMsgID and GetTopMsgID helpers.
 	TopMsgID int
@@ -15001,7 +15101,7 @@ func (u *UpdateLoginToken) DecodeBare(b *bin.Buffer) error {
 }
 
 // UpdateMessagePollVote represents TL type `updateMessagePollVote#7699f014`.
-// A specific peer has voted in a poll
+// A specific peer has voted in a poll (this update can only be received by a bot).
 //
 // See https://core.telegram.org/constructor/updateMessagePollVote for reference.
 type UpdateMessagePollVote struct {
@@ -15011,7 +15111,8 @@ type UpdateMessagePollVote struct {
 	Peer PeerClass
 	// Chosen option(s)
 	Options [][]byte
-	// Positions field of UpdateMessagePollVote.
+	// 0-based indices of the voted options within the answers vector, corresponding
+	// element-by-element to options
 	Positions []int
 	// New qts value, see updates »¹ for more info.
 	//
@@ -17893,11 +17994,14 @@ func (u *UpdateChat) GetChatID() (value int64) {
 //
 // See https://core.telegram.org/constructor/updateGroupCallParticipants for reference.
 type UpdateGroupCallParticipants struct {
-	// Group call
+	// Group call whose participants changed
 	Call InputGroupCallClass
-	// New participant list
+	// Participants whose state changed
 	Participants []GroupCallParticipant
-	// Version
+	// Group call revision used by the update application rules »¹
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/group-calls#applying-group-call-updates
 	Version int
 }
 
@@ -18098,10 +18202,10 @@ func (u *UpdateGroupCallParticipants) GetVersion() (value int) {
 }
 
 // UpdateGroupCall represents TL type `updateGroupCall#9d2216e0`.
-// Info about a group call¹ was updated.
+// Indicates that group call information changed, see applying group call updates »¹.
 //
 // Links:
-//  1. https://core.telegram.org/api/group-calls
+//  1. https://core.telegram.org/api/group-calls#applying-group-call-updates
 //
 // See https://core.telegram.org/constructor/updateGroupCall for reference.
 type UpdateGroupCall struct {
@@ -18110,9 +18214,12 @@ type UpdateGroupCall struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// LiveStory field of UpdateGroupCall.
+	// Whether this update belongs to a live story »¹
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/group-calls#live-stories
 	LiveStory bool
-	// Peer field of UpdateGroupCall.
+	// Peer associated with the group call
 	//
 	// Use SetPeer and GetPeer helpers.
 	Peer PeerClass
@@ -18559,10 +18666,12 @@ func (u *UpdatePeerHistoryTTL) GetTTLPeriod() (value int, ok bool) {
 }
 
 // UpdateChatParticipant represents TL type `updateChatParticipant#d087663a`.
-// A user has joined or left a specific basic group »¹
+// A user has joined or left a specific basic group »¹: this update can only be
+// received by bots, see here »² for the user version of this update.
 //
 // Links:
 //  1. https://core.telegram.org/api/channel#basic-groups
+//  2. https://core.telegram.org/api/peers#basic-group-updates
 //
 // See https://core.telegram.org/constructor/updateChatParticipant for reference.
 type UpdateChatParticipant struct {
@@ -19682,10 +19791,25 @@ func (u *UpdateBotStopped) GetQts() (value int) {
 }
 
 // UpdateGroupCallConnection represents TL type `updateGroupCallConnection#b783982`.
-// New WebRTC connection parameters for the currently joined group call¹.
+// Connection parameters returned after joining a group call, see presentations »¹ and
+// stream mode »².
+// If presentation is set, the parameters belong to the separate presentation
+// connection¹; otherwise they belong to the main connection.
+// For a normal WebRTC connection, pass params to the local tgcalls group-call engine as
+// its join response payload.
+// For stream-mode calls¹, where the client plays the call by downloading media chunks
+// »² instead of using WebRTC, params instead has one of the following shapes:
+// for a call that entered stream mode¹, or
+// for an RTMP-mode call¹.
 //
 // Links:
-//  1. https://core.telegram.org/api/group-calls
+//  1. https://core.telegram.org/api/group-calls#presentations
+//  2. https://core.telegram.org/api/group-calls#stream-mode
+//  3. https://core.telegram.org/api/group-calls#presentations
+//  4. https://core.telegram.org/api/group-calls#detecting-stream-mode
+//  5. https://core.telegram.org/api/group-calls#downloading-media-chunks
+//  6. https://core.telegram.org/api/group-calls#stream-mode
+//  7. https://core.telegram.org/api/group-calls#creating-and-publishing-an-rtmp-livestream
 //
 // See https://core.telegram.org/constructor/updateGroupCallConnection for reference.
 type UpdateGroupCallConnection struct {
@@ -19694,9 +19818,10 @@ type UpdateGroupCallConnection struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// Are these parameters related to the screen capture session currently in progress?
+	// Whether these parameters belong to the separate presentation connection instead of the
+	// main connection
 	Presentation bool
-	// WebRTC parameters
+	// RTC join response parameters or broadcast-stream metadata, as described above
 	Params DataJSON
 }
 
@@ -23347,10 +23472,12 @@ func (u *UpdateReadStories) GetMaxID() (value int) {
 type UpdateStoryID struct {
 	// The id that was attributed to the story.
 	ID int
-	// The random_id that was passed to stories.sendStory¹.
+	// The random_id that was passed to stories.sendStory¹. See here »² for more info on
+	// random ID deduplication and updateMessageID mapping.
 	//
 	// Links:
 	//  1) https://core.telegram.org/method/stories.sendStory
+	//  2) https://core.telegram.org/api/updates#updatemessageid-updates
 	RandomID int64
 }
 
@@ -28854,20 +28981,25 @@ func (u *UpdateSentPhoneCode) GetSentCode() (value AuthSentCodeClass) {
 }
 
 // UpdateGroupCallChainBlocks represents TL type `updateGroupCallChainBlocks#a477288f`.
-// Contains updates to the blockchain of a conference call, see here »¹ for more info.
+// Contains conference call blockchain blocks, see handling E2E group call updates »¹.
 //
 // Links:
-//  1. https://core.telegram.org/api/end-to-end/group-calls
+//  1. https://core.telegram.org/api/end-to-end/group-calls#handling-updates
 //
 // See https://core.telegram.org/constructor/updateGroupCallChainBlocks for reference.
 type UpdateGroupCallChainBlocks struct {
-	// The conference call.
+	// Conference whose specified subchain received these blocks
 	Call InputGroupCallClass
-	// Subchain ID.
+	// 0 for the main state blockchain, 1 for the call verification subchain
 	SubChainID int
-	// Blocks.
+	// Serialized subchain blocks with the server-adjusted constructor IDs described in the
+	// subchain documentation »¹
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/end-to-end/group-calls#subchains
 	Blocks [][]byte
-	// Offset of the next block.
+	// Height of the block located after the last block in blocks; the first returned block
+	// has height next_offset - blocks.length
 	NextOffset int
 }
 
@@ -29713,18 +29845,17 @@ func (u *UpdateMonoForumNoPaidException) GetSavedPeerID() (value PeerClass) {
 }
 
 // UpdateGroupCallMessage represents TL type `updateGroupCallMessage#d8326f0d`.
-// A new in-call message was received in a group call or livestream¹, sent using phone
-// sendGroupCallMessage².
+// A new message, reaction, paid comment or donation was received through the in-call
+// message overlay »¹.
 //
 // Links:
-//  1. https://core.telegram.org/api/group-calls
-//  2. https://core.telegram.org/method/phone.sendGroupCallMessage
+//  1. https://core.telegram.org/api/group-calls#in-call-messages
 //
 // See https://core.telegram.org/constructor/updateGroupCallMessage for reference.
 type UpdateGroupCallMessage struct {
-	// Call field of UpdateGroupCallMessage.
+	// Group call that received the message
 	Call InputGroupCallClass
-	// Message field of UpdateGroupCallMessage.
+	// Received in-call message
 	Message GroupCallMessage
 }
 
@@ -29885,20 +30016,19 @@ func (u *UpdateGroupCallMessage) GetMessage() (value GroupCallMessage) {
 }
 
 // UpdateGroupCallEncryptedMessage represents TL type `updateGroupCallEncryptedMessage#c957a766`.
-// A new E2E-encrypted message was received in a conference call¹, sent using phone
-// sendGroupCallEncryptedMessage².
+// A new E2E-encrypted message or emoji reaction was received in a conference call, see
+// here »¹ for the decryption process.
 //
 // Links:
-//  1. https://core.telegram.org/api/group-calls#conference-calls
-//  2. https://core.telegram.org/method/phone.sendGroupCallEncryptedMessage
+//  1. https://core.telegram.org/api/end-to-end/group-calls#receiving-and-decrypting-a-message
 //
 // See https://core.telegram.org/constructor/updateGroupCallEncryptedMessage for reference.
 type UpdateGroupCallEncryptedMessage struct {
-	// Call field of UpdateGroupCallEncryptedMessage.
+	// Conference call that received the encrypted message
 	Call InputGroupCallClass
-	// FromID field of UpdateGroupCallEncryptedMessage.
+	// Sender whose blockchain public key must be used to verify the encrypted packet
 	FromID PeerClass
-	// EncryptedMessage field of UpdateGroupCallEncryptedMessage.
+	// Complete encrypted packet
 	EncryptedMessage []byte
 }
 
@@ -30542,12 +30672,17 @@ func (u *UpdatePinnedForumTopics) GetOrder() (value []int, ok bool) {
 }
 
 // UpdateDeleteGroupCallMessages represents TL type `updateDeleteGroupCallMessages#3e85e92c`.
+// Indicates that messages were deleted from the in-call message overlay »¹ of a video
+// chat/livestream or live story, including in RTMP mode.
+//
+// Links:
+//  1. https://core.telegram.org/api/group-calls#in-call-messages
 //
 // See https://core.telegram.org/constructor/updateDeleteGroupCallMessages for reference.
 type UpdateDeleteGroupCallMessages struct {
-	// Call field of UpdateDeleteGroupCallMessages.
+	// Video chat/livestream or live story from which the messages were deleted
 	Call InputGroupCallClass
-	// Messages field of UpdateDeleteGroupCallMessages.
+	// IDs of the deleted in-call messages
 	Messages []int
 }
 
@@ -31065,10 +31200,11 @@ func (u *UpdateStarGiftAuctionUserState) GetUserState() (value StarGiftAuctionUs
 }
 
 // UpdateEmojiGameInfo represents TL type `updateEmojiGameInfo#fb9c547a`.
+// Dice game update.
 //
 // See https://core.telegram.org/constructor/updateEmojiGameInfo for reference.
 type UpdateEmojiGameInfo struct {
-	// Info field of UpdateEmojiGameInfo.
+	// Dice game information.
 	Info MessagesEmojiGameInfoClass
 }
 
@@ -31533,14 +31669,22 @@ func (u *UpdateChatParticipantRank) GetVersion() (value int) {
 }
 
 // UpdateManagedBot represents TL type `updateManagedBot#4880ed9a`.
+// Manager bots¹ only: a bot managed by the currently logged in bot was created or
+// updated.
+//
+// Links:
+//  1. https://core.telegram.org/api/bots/managed-bots
 //
 // See https://core.telegram.org/constructor/updateManagedBot for reference.
 type UpdateManagedBot struct {
-	// UserID field of UpdateManagedBot.
+	// The ID of the user that owns of the newly created or edited managed bot.
 	UserID int64
-	// BotID field of UpdateManagedBot.
+	// The ID of the managed bot.
 	BotID int64
-	// Qts field of UpdateManagedBot.
+	// New qts value, see updates »¹ for more info.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/updates
 	Qts int
 }
 
@@ -31721,20 +31865,38 @@ func (u *UpdateManagedBot) GetQts() (value int) {
 }
 
 // UpdateBotGuestChatQuery represents TL type `updateBotGuestChatQuery#cdd4093d`.
+// Sent to guest bots »¹ when a user invokes the bot as a guest in a chat. The bot
+// should reply by invoking messages.setBotGuestChatResult², see here »³ for more info.
+//
+// Links:
+//  1. https://core.telegram.org/api/bots/guest-mode
+//  2. https://core.telegram.org/method/messages.setBotGuestChatResult
+//  3. https://core.telegram.org/api/bots/guest-mode#handling-guest-queries-bot-side
 //
 // See https://core.telegram.org/constructor/updateBotGuestChatQuery for reference.
 type UpdateBotGuestChatQuery struct {
-	// Flags field of UpdateBotGuestChatQuery.
+	// Flags, see TL conditional fields¹
+	//
+	// Links:
+	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
-	// QueryID field of UpdateBotGuestChatQuery.
+	// Query identifier, to be passed to messages.setBotGuestChatResult¹ when replying
+	//
+	// Links:
+	//  1) https://core.telegram.org/method/messages.setBotGuestChatResult
 	QueryID int64
-	// Message field of UpdateBotGuestChatQuery.
+	// The message that triggered the query
 	Message MessageClass
-	// ReferenceMessages field of UpdateBotGuestChatQuery.
+	// Additional context messages referenced by the triggering message (for example
+	// replied-to messages)
 	//
 	// Use SetReferenceMessages and GetReferenceMessages helpers.
 	ReferenceMessages []MessageClass
-	// Qts field of UpdateBotGuestChatQuery.
+	// Persistent timestamp¹ (qts) of the update, used by bots to receive updates of this
+	// type
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/updates
 	Qts int
 }
 
@@ -32006,6 +32168,12 @@ func (u *UpdateBotGuestChatQuery) MapReferenceMessages() (value MessageClassArra
 }
 
 // UpdateAiComposeTones represents TL type `updateAiComposeTones#8c0f91fb`.
+// The list of saved AI composer tones »¹ of the current user has changed, and should
+// be refetched using aicompose.getTones².
+//
+// Links:
+//  1. https://core.telegram.org/api/ai#ai-compose-tones
+//  2. https://core.telegram.org/method/aicompose.getTones
 //
 // See https://core.telegram.org/constructor/updateAiComposeTones for reference.
 type UpdateAiComposeTones struct {
@@ -33512,6 +33680,367 @@ func (u *UpdateEditEphemeralMessage) GetMessage() (value EphemeralMessage) {
 	return u.Message
 }
 
+// UpdateEphemeralBotCallbackQuery represents TL type `updateEphemeralBotCallbackQuery#7c1079d6`.
+//
+// See https://core.telegram.org/constructor/updateEphemeralBotCallbackQuery for reference.
+type UpdateEphemeralBotCallbackQuery struct {
+	// Flags field of UpdateEphemeralBotCallbackQuery.
+	Flags bin.Fields
+	// QueryID field of UpdateEphemeralBotCallbackQuery.
+	QueryID int64
+	// UserID field of UpdateEphemeralBotCallbackQuery.
+	UserID int64
+	// Peer field of UpdateEphemeralBotCallbackQuery.
+	//
+	// Use SetPeer and GetPeer helpers.
+	Peer PeerClass
+	// MsgID field of UpdateEphemeralBotCallbackQuery.
+	MsgID int
+	// Data field of UpdateEphemeralBotCallbackQuery.
+	Data []byte
+	// ChatInstance field of UpdateEphemeralBotCallbackQuery.
+	//
+	// Use SetChatInstance and GetChatInstance helpers.
+	ChatInstance int64
+	// Message field of UpdateEphemeralBotCallbackQuery.
+	Message EphemeralMessage
+}
+
+// UpdateEphemeralBotCallbackQueryTypeID is TL type id of UpdateEphemeralBotCallbackQuery.
+const UpdateEphemeralBotCallbackQueryTypeID = 0x7c1079d6
+
+// construct implements constructor of UpdateClass.
+func (u UpdateEphemeralBotCallbackQuery) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateEphemeralBotCallbackQuery.
+var (
+	_ bin.Encoder     = &UpdateEphemeralBotCallbackQuery{}
+	_ bin.Decoder     = &UpdateEphemeralBotCallbackQuery{}
+	_ bin.BareEncoder = &UpdateEphemeralBotCallbackQuery{}
+	_ bin.BareDecoder = &UpdateEphemeralBotCallbackQuery{}
+
+	_ UpdateClass = &UpdateEphemeralBotCallbackQuery{}
+)
+
+func (u *UpdateEphemeralBotCallbackQuery) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.QueryID == 0) {
+		return false
+	}
+	if !(u.UserID == 0) {
+		return false
+	}
+	if !(u.Peer == nil) {
+		return false
+	}
+	if !(u.MsgID == 0) {
+		return false
+	}
+	if !(u.Data == nil) {
+		return false
+	}
+	if !(u.ChatInstance == 0) {
+		return false
+	}
+	if !(u.Message.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateEphemeralBotCallbackQuery) String() string {
+	if u == nil {
+		return "UpdateEphemeralBotCallbackQuery(nil)"
+	}
+	type Alias UpdateEphemeralBotCallbackQuery
+	return fmt.Sprintf("UpdateEphemeralBotCallbackQuery%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateEphemeralBotCallbackQuery from given interface.
+func (u *UpdateEphemeralBotCallbackQuery) FillFrom(from interface {
+	GetQueryID() (value int64)
+	GetUserID() (value int64)
+	GetPeer() (value PeerClass, ok bool)
+	GetMsgID() (value int)
+	GetData() (value []byte)
+	GetChatInstance() (value int64, ok bool)
+	GetMessage() (value EphemeralMessage)
+}) {
+	u.QueryID = from.GetQueryID()
+	u.UserID = from.GetUserID()
+	if val, ok := from.GetPeer(); ok {
+		u.Peer = val
+	}
+
+	u.MsgID = from.GetMsgID()
+	u.Data = from.GetData()
+	if val, ok := from.GetChatInstance(); ok {
+		u.ChatInstance = val
+	}
+
+	u.Message = from.GetMessage()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateEphemeralBotCallbackQuery) TypeID() uint32 {
+	return UpdateEphemeralBotCallbackQueryTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateEphemeralBotCallbackQuery) TypeName() string {
+	return "updateEphemeralBotCallbackQuery"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateEphemeralBotCallbackQuery) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateEphemeralBotCallbackQuery",
+		ID:   UpdateEphemeralBotCallbackQueryTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "QueryID",
+			SchemaName: "query_id",
+		},
+		{
+			Name:       "UserID",
+			SchemaName: "user_id",
+		},
+		{
+			Name:       "Peer",
+			SchemaName: "peer",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "MsgID",
+			SchemaName: "msg_id",
+		},
+		{
+			Name:       "Data",
+			SchemaName: "data",
+		},
+		{
+			Name:       "ChatInstance",
+			SchemaName: "chat_instance",
+			Null:       !u.Flags.Has(1),
+		},
+		{
+			Name:       "Message",
+			SchemaName: "message",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateEphemeralBotCallbackQuery) SetFlags() {
+	if !(u.Peer == nil) {
+		u.Flags.Set(0)
+	}
+	if !(u.ChatInstance == 0) {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateEphemeralBotCallbackQuery) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateEphemeralBotCallbackQuery#7c1079d6 as nil")
+	}
+	b.PutID(UpdateEphemeralBotCallbackQueryTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateEphemeralBotCallbackQuery) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateEphemeralBotCallbackQuery#7c1079d6 as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateEphemeralBotCallbackQuery#7c1079d6: field flags: %w", err)
+	}
+	b.PutLong(u.QueryID)
+	b.PutLong(u.UserID)
+	if u.Flags.Has(0) {
+		if u.Peer == nil {
+			return fmt.Errorf("unable to encode updateEphemeralBotCallbackQuery#7c1079d6: field peer is nil")
+		}
+		if err := u.Peer.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateEphemeralBotCallbackQuery#7c1079d6: field peer: %w", err)
+		}
+	}
+	b.PutInt(u.MsgID)
+	b.PutBytes(u.Data)
+	if u.Flags.Has(1) {
+		b.PutLong(u.ChatInstance)
+	}
+	if err := u.Message.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateEphemeralBotCallbackQuery#7c1079d6: field message: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateEphemeralBotCallbackQuery) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateEphemeralBotCallbackQuery#7c1079d6 to nil")
+	}
+	if err := b.ConsumeID(UpdateEphemeralBotCallbackQueryTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateEphemeralBotCallbackQuery) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateEphemeralBotCallbackQuery#7c1079d6 to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field flags: %w", err)
+		}
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field query_id: %w", err)
+		}
+		u.QueryID = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field user_id: %w", err)
+		}
+		u.UserID = value
+	}
+	if u.Flags.Has(0) {
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field peer: %w", err)
+		}
+		u.Peer = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field msg_id: %w", err)
+		}
+		u.MsgID = value
+	}
+	{
+		value, err := b.Bytes()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field data: %w", err)
+		}
+		u.Data = value
+	}
+	if u.Flags.Has(1) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field chat_instance: %w", err)
+		}
+		u.ChatInstance = value
+	}
+	{
+		if err := u.Message.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateEphemeralBotCallbackQuery#7c1079d6: field message: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetQueryID returns value of QueryID field.
+func (u *UpdateEphemeralBotCallbackQuery) GetQueryID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.QueryID
+}
+
+// GetUserID returns value of UserID field.
+func (u *UpdateEphemeralBotCallbackQuery) GetUserID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.UserID
+}
+
+// SetPeer sets value of Peer conditional field.
+func (u *UpdateEphemeralBotCallbackQuery) SetPeer(value PeerClass) {
+	u.Flags.Set(0)
+	u.Peer = value
+}
+
+// GetPeer returns value of Peer conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEphemeralBotCallbackQuery) GetPeer() (value PeerClass, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.Peer, true
+}
+
+// GetMsgID returns value of MsgID field.
+func (u *UpdateEphemeralBotCallbackQuery) GetMsgID() (value int) {
+	if u == nil {
+		return
+	}
+	return u.MsgID
+}
+
+// GetData returns value of Data field.
+func (u *UpdateEphemeralBotCallbackQuery) GetData() (value []byte) {
+	if u == nil {
+		return
+	}
+	return u.Data
+}
+
+// SetChatInstance sets value of ChatInstance conditional field.
+func (u *UpdateEphemeralBotCallbackQuery) SetChatInstance(value int64) {
+	u.Flags.Set(1)
+	u.ChatInstance = value
+}
+
+// GetChatInstance returns value of ChatInstance conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEphemeralBotCallbackQuery) GetChatInstance() (value int64, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.ChatInstance, true
+}
+
+// GetMessage returns value of Message field.
+func (u *UpdateEphemeralBotCallbackQuery) GetMessage() (value EphemeralMessage) {
+	if u == nil {
+		return
+	}
+	return u.Message
+}
+
 // UpdateBotStarsSubscription represents TL type `updateBotStarsSubscription#6c0d8e23`.
 //
 // See https://core.telegram.org/constructor/updateBotStarsSubscription for reference.
@@ -33823,6 +34352,3081 @@ func (u *UpdateBotStarsSubscription) GetQts() (value int) {
 	return u.Qts
 }
 
+// UpdateWalletState represents TL type `updateWalletState#6ac3f2aa`.
+//
+// See https://core.telegram.org/constructor/updateWalletState for reference.
+type UpdateWalletState struct {
+	// State field of UpdateWalletState.
+	State WalletStateClass
+}
+
+// UpdateWalletStateTypeID is TL type id of UpdateWalletState.
+const UpdateWalletStateTypeID = 0x6ac3f2aa
+
+// construct implements constructor of UpdateClass.
+func (u UpdateWalletState) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateWalletState.
+var (
+	_ bin.Encoder     = &UpdateWalletState{}
+	_ bin.Decoder     = &UpdateWalletState{}
+	_ bin.BareEncoder = &UpdateWalletState{}
+	_ bin.BareDecoder = &UpdateWalletState{}
+
+	_ UpdateClass = &UpdateWalletState{}
+)
+
+func (u *UpdateWalletState) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.State == nil) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateWalletState) String() string {
+	if u == nil {
+		return "UpdateWalletState(nil)"
+	}
+	type Alias UpdateWalletState
+	return fmt.Sprintf("UpdateWalletState%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateWalletState from given interface.
+func (u *UpdateWalletState) FillFrom(from interface {
+	GetState() (value WalletStateClass)
+}) {
+	u.State = from.GetState()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateWalletState) TypeID() uint32 {
+	return UpdateWalletStateTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateWalletState) TypeName() string {
+	return "updateWalletState"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateWalletState) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateWalletState",
+		ID:   UpdateWalletStateTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "State",
+			SchemaName: "state",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateWalletState) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletState#6ac3f2aa as nil")
+	}
+	b.PutID(UpdateWalletStateTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateWalletState) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletState#6ac3f2aa as nil")
+	}
+	if u.State == nil {
+		return fmt.Errorf("unable to encode updateWalletState#6ac3f2aa: field state is nil")
+	}
+	if err := u.State.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateWalletState#6ac3f2aa: field state: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateWalletState) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletState#6ac3f2aa to nil")
+	}
+	if err := b.ConsumeID(UpdateWalletStateTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateWalletState#6ac3f2aa: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateWalletState) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletState#6ac3f2aa to nil")
+	}
+	{
+		value, err := DecodeWalletState(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletState#6ac3f2aa: field state: %w", err)
+		}
+		u.State = value
+	}
+	return nil
+}
+
+// GetState returns value of State field.
+func (u *UpdateWalletState) GetState() (value WalletStateClass) {
+	if u == nil {
+		return
+	}
+	return u.State
+}
+
+// UpdateSentWalletTransaction represents TL type `updateSentWalletTransaction#b1434d4a`.
+//
+// See https://core.telegram.org/constructor/updateSentWalletTransaction for reference.
+type UpdateSentWalletTransaction struct {
+	// Flags field of UpdateSentWalletTransaction.
+	Flags bin.Fields
+	// Gasless field of UpdateSentWalletTransaction.
+	Gasless bool
+	// MsgHash field of UpdateSentWalletTransaction.
+	MsgHash string
+	// Transaction field of UpdateSentWalletTransaction.
+	//
+	// Use SetTransaction and GetTransaction helpers.
+	Transaction WalletTransaction
+}
+
+// UpdateSentWalletTransactionTypeID is TL type id of UpdateSentWalletTransaction.
+const UpdateSentWalletTransactionTypeID = 0xb1434d4a
+
+// construct implements constructor of UpdateClass.
+func (u UpdateSentWalletTransaction) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateSentWalletTransaction.
+var (
+	_ bin.Encoder     = &UpdateSentWalletTransaction{}
+	_ bin.Decoder     = &UpdateSentWalletTransaction{}
+	_ bin.BareEncoder = &UpdateSentWalletTransaction{}
+	_ bin.BareDecoder = &UpdateSentWalletTransaction{}
+
+	_ UpdateClass = &UpdateSentWalletTransaction{}
+)
+
+func (u *UpdateSentWalletTransaction) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Gasless == false) {
+		return false
+	}
+	if !(u.MsgHash == "") {
+		return false
+	}
+	if !(u.Transaction.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateSentWalletTransaction) String() string {
+	if u == nil {
+		return "UpdateSentWalletTransaction(nil)"
+	}
+	type Alias UpdateSentWalletTransaction
+	return fmt.Sprintf("UpdateSentWalletTransaction%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateSentWalletTransaction from given interface.
+func (u *UpdateSentWalletTransaction) FillFrom(from interface {
+	GetGasless() (value bool)
+	GetMsgHash() (value string)
+	GetTransaction() (value WalletTransaction, ok bool)
+}) {
+	u.Gasless = from.GetGasless()
+	u.MsgHash = from.GetMsgHash()
+	if val, ok := from.GetTransaction(); ok {
+		u.Transaction = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateSentWalletTransaction) TypeID() uint32 {
+	return UpdateSentWalletTransactionTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateSentWalletTransaction) TypeName() string {
+	return "updateSentWalletTransaction"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateSentWalletTransaction) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateSentWalletTransaction",
+		ID:   UpdateSentWalletTransactionTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Gasless",
+			SchemaName: "gasless",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "MsgHash",
+			SchemaName: "msg_hash",
+		},
+		{
+			Name:       "Transaction",
+			SchemaName: "transaction",
+			Null:       !u.Flags.Has(1),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateSentWalletTransaction) SetFlags() {
+	if !(u.Gasless == false) {
+		u.Flags.Set(0)
+	}
+	if !(u.Transaction.Zero()) {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateSentWalletTransaction) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateSentWalletTransaction#b1434d4a as nil")
+	}
+	b.PutID(UpdateSentWalletTransactionTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateSentWalletTransaction) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateSentWalletTransaction#b1434d4a as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateSentWalletTransaction#b1434d4a: field flags: %w", err)
+	}
+	b.PutString(u.MsgHash)
+	if u.Flags.Has(1) {
+		if err := u.Transaction.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateSentWalletTransaction#b1434d4a: field transaction: %w", err)
+		}
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateSentWalletTransaction) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateSentWalletTransaction#b1434d4a to nil")
+	}
+	if err := b.ConsumeID(UpdateSentWalletTransactionTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateSentWalletTransaction#b1434d4a: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateSentWalletTransaction) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateSentWalletTransaction#b1434d4a to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateSentWalletTransaction#b1434d4a: field flags: %w", err)
+		}
+	}
+	u.Gasless = u.Flags.Has(0)
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateSentWalletTransaction#b1434d4a: field msg_hash: %w", err)
+		}
+		u.MsgHash = value
+	}
+	if u.Flags.Has(1) {
+		if err := u.Transaction.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateSentWalletTransaction#b1434d4a: field transaction: %w", err)
+		}
+	}
+	return nil
+}
+
+// SetGasless sets value of Gasless conditional field.
+func (u *UpdateSentWalletTransaction) SetGasless(value bool) {
+	if value {
+		u.Flags.Set(0)
+		u.Gasless = true
+	} else {
+		u.Flags.Unset(0)
+		u.Gasless = false
+	}
+}
+
+// GetGasless returns value of Gasless conditional field.
+func (u *UpdateSentWalletTransaction) GetGasless() (value bool) {
+	if u == nil {
+		return
+	}
+	return u.Flags.Has(0)
+}
+
+// GetMsgHash returns value of MsgHash field.
+func (u *UpdateSentWalletTransaction) GetMsgHash() (value string) {
+	if u == nil {
+		return
+	}
+	return u.MsgHash
+}
+
+// SetTransaction sets value of Transaction conditional field.
+func (u *UpdateSentWalletTransaction) SetTransaction(value WalletTransaction) {
+	u.Flags.Set(1)
+	u.Transaction = value
+}
+
+// GetTransaction returns value of Transaction conditional field and
+// boolean which is true if field was set.
+func (u *UpdateSentWalletTransaction) GetTransaction() (value WalletTransaction, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.Transaction, true
+}
+
+// UpdateWalletGaslessInfo represents TL type `updateWalletGaslessInfo#a8ae1cac`.
+//
+// See https://core.telegram.org/constructor/updateWalletGaslessInfo for reference.
+type UpdateWalletGaslessInfo struct {
+	// Flags field of UpdateWalletGaslessInfo.
+	Flags bin.Fields
+	// Available field of UpdateWalletGaslessInfo.
+	Available bool
+	// Left field of UpdateWalletGaslessInfo.
+	Left int
+	// ResetAt field of UpdateWalletGaslessInfo.
+	ResetAt int
+	// MinAmount field of UpdateWalletGaslessInfo.
+	MinAmount int64
+	// RelayerAddress field of UpdateWalletGaslessInfo.
+	RelayerAddress string
+}
+
+// UpdateWalletGaslessInfoTypeID is TL type id of UpdateWalletGaslessInfo.
+const UpdateWalletGaslessInfoTypeID = 0xa8ae1cac
+
+// construct implements constructor of UpdateClass.
+func (u UpdateWalletGaslessInfo) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateWalletGaslessInfo.
+var (
+	_ bin.Encoder     = &UpdateWalletGaslessInfo{}
+	_ bin.Decoder     = &UpdateWalletGaslessInfo{}
+	_ bin.BareEncoder = &UpdateWalletGaslessInfo{}
+	_ bin.BareDecoder = &UpdateWalletGaslessInfo{}
+
+	_ UpdateClass = &UpdateWalletGaslessInfo{}
+)
+
+func (u *UpdateWalletGaslessInfo) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Available == false) {
+		return false
+	}
+	if !(u.Left == 0) {
+		return false
+	}
+	if !(u.ResetAt == 0) {
+		return false
+	}
+	if !(u.MinAmount == 0) {
+		return false
+	}
+	if !(u.RelayerAddress == "") {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateWalletGaslessInfo) String() string {
+	if u == nil {
+		return "UpdateWalletGaslessInfo(nil)"
+	}
+	type Alias UpdateWalletGaslessInfo
+	return fmt.Sprintf("UpdateWalletGaslessInfo%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateWalletGaslessInfo from given interface.
+func (u *UpdateWalletGaslessInfo) FillFrom(from interface {
+	GetAvailable() (value bool)
+	GetLeft() (value int)
+	GetResetAt() (value int)
+	GetMinAmount() (value int64)
+	GetRelayerAddress() (value string)
+}) {
+	u.Available = from.GetAvailable()
+	u.Left = from.GetLeft()
+	u.ResetAt = from.GetResetAt()
+	u.MinAmount = from.GetMinAmount()
+	u.RelayerAddress = from.GetRelayerAddress()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateWalletGaslessInfo) TypeID() uint32 {
+	return UpdateWalletGaslessInfoTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateWalletGaslessInfo) TypeName() string {
+	return "updateWalletGaslessInfo"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateWalletGaslessInfo) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateWalletGaslessInfo",
+		ID:   UpdateWalletGaslessInfoTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Available",
+			SchemaName: "available",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "Left",
+			SchemaName: "left",
+		},
+		{
+			Name:       "ResetAt",
+			SchemaName: "reset_at",
+		},
+		{
+			Name:       "MinAmount",
+			SchemaName: "min_amount",
+		},
+		{
+			Name:       "RelayerAddress",
+			SchemaName: "relayer_address",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateWalletGaslessInfo) SetFlags() {
+	if !(u.Available == false) {
+		u.Flags.Set(0)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateWalletGaslessInfo) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletGaslessInfo#a8ae1cac as nil")
+	}
+	b.PutID(UpdateWalletGaslessInfoTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateWalletGaslessInfo) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletGaslessInfo#a8ae1cac as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateWalletGaslessInfo#a8ae1cac: field flags: %w", err)
+	}
+	b.PutInt(u.Left)
+	b.PutInt(u.ResetAt)
+	b.PutLong(u.MinAmount)
+	b.PutString(u.RelayerAddress)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateWalletGaslessInfo) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletGaslessInfo#a8ae1cac to nil")
+	}
+	if err := b.ConsumeID(UpdateWalletGaslessInfoTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateWalletGaslessInfo) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletGaslessInfo#a8ae1cac to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: field flags: %w", err)
+		}
+	}
+	u.Available = u.Flags.Has(0)
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: field left: %w", err)
+		}
+		u.Left = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: field reset_at: %w", err)
+		}
+		u.ResetAt = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: field min_amount: %w", err)
+		}
+		u.MinAmount = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletGaslessInfo#a8ae1cac: field relayer_address: %w", err)
+		}
+		u.RelayerAddress = value
+	}
+	return nil
+}
+
+// SetAvailable sets value of Available conditional field.
+func (u *UpdateWalletGaslessInfo) SetAvailable(value bool) {
+	if value {
+		u.Flags.Set(0)
+		u.Available = true
+	} else {
+		u.Flags.Unset(0)
+		u.Available = false
+	}
+}
+
+// GetAvailable returns value of Available conditional field.
+func (u *UpdateWalletGaslessInfo) GetAvailable() (value bool) {
+	if u == nil {
+		return
+	}
+	return u.Flags.Has(0)
+}
+
+// GetLeft returns value of Left field.
+func (u *UpdateWalletGaslessInfo) GetLeft() (value int) {
+	if u == nil {
+		return
+	}
+	return u.Left
+}
+
+// GetResetAt returns value of ResetAt field.
+func (u *UpdateWalletGaslessInfo) GetResetAt() (value int) {
+	if u == nil {
+		return
+	}
+	return u.ResetAt
+}
+
+// GetMinAmount returns value of MinAmount field.
+func (u *UpdateWalletGaslessInfo) GetMinAmount() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.MinAmount
+}
+
+// GetRelayerAddress returns value of RelayerAddress field.
+func (u *UpdateWalletGaslessInfo) GetRelayerAddress() (value string) {
+	if u == nil {
+		return
+	}
+	return u.RelayerAddress
+}
+
+// UpdateWalletTonConnectSession represents TL type `updateWalletTonConnectSession#50a38e0e`.
+//
+// See https://core.telegram.org/constructor/updateWalletTonConnectSession for reference.
+type UpdateWalletTonConnectSession struct {
+	// Session field of UpdateWalletTonConnectSession.
+	Session TonConnectSession
+}
+
+// UpdateWalletTonConnectSessionTypeID is TL type id of UpdateWalletTonConnectSession.
+const UpdateWalletTonConnectSessionTypeID = 0x50a38e0e
+
+// construct implements constructor of UpdateClass.
+func (u UpdateWalletTonConnectSession) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateWalletTonConnectSession.
+var (
+	_ bin.Encoder     = &UpdateWalletTonConnectSession{}
+	_ bin.Decoder     = &UpdateWalletTonConnectSession{}
+	_ bin.BareEncoder = &UpdateWalletTonConnectSession{}
+	_ bin.BareDecoder = &UpdateWalletTonConnectSession{}
+
+	_ UpdateClass = &UpdateWalletTonConnectSession{}
+)
+
+func (u *UpdateWalletTonConnectSession) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Session.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateWalletTonConnectSession) String() string {
+	if u == nil {
+		return "UpdateWalletTonConnectSession(nil)"
+	}
+	type Alias UpdateWalletTonConnectSession
+	return fmt.Sprintf("UpdateWalletTonConnectSession%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateWalletTonConnectSession from given interface.
+func (u *UpdateWalletTonConnectSession) FillFrom(from interface {
+	GetSession() (value TonConnectSession)
+}) {
+	u.Session = from.GetSession()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateWalletTonConnectSession) TypeID() uint32 {
+	return UpdateWalletTonConnectSessionTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateWalletTonConnectSession) TypeName() string {
+	return "updateWalletTonConnectSession"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateWalletTonConnectSession) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateWalletTonConnectSession",
+		ID:   UpdateWalletTonConnectSessionTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Session",
+			SchemaName: "session",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateWalletTonConnectSession) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletTonConnectSession#50a38e0e as nil")
+	}
+	b.PutID(UpdateWalletTonConnectSessionTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateWalletTonConnectSession) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletTonConnectSession#50a38e0e as nil")
+	}
+	if err := u.Session.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateWalletTonConnectSession#50a38e0e: field session: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateWalletTonConnectSession) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletTonConnectSession#50a38e0e to nil")
+	}
+	if err := b.ConsumeID(UpdateWalletTonConnectSessionTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateWalletTonConnectSession#50a38e0e: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateWalletTonConnectSession) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletTonConnectSession#50a38e0e to nil")
+	}
+	{
+		if err := u.Session.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateWalletTonConnectSession#50a38e0e: field session: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetSession returns value of Session field.
+func (u *UpdateWalletTonConnectSession) GetSession() (value TonConnectSession) {
+	if u == nil {
+		return
+	}
+	return u.Session
+}
+
+// UpdateWalletTonConnectPendingDisconnect represents TL type `updateWalletTonConnectPendingDisconnect#d1ee8199`.
+//
+// See https://core.telegram.org/constructor/updateWalletTonConnectPendingDisconnect for reference.
+type UpdateWalletTonConnectPendingDisconnect struct {
+	// SessionIDs field of UpdateWalletTonConnectPendingDisconnect.
+	SessionIDs []int64
+}
+
+// UpdateWalletTonConnectPendingDisconnectTypeID is TL type id of UpdateWalletTonConnectPendingDisconnect.
+const UpdateWalletTonConnectPendingDisconnectTypeID = 0xd1ee8199
+
+// construct implements constructor of UpdateClass.
+func (u UpdateWalletTonConnectPendingDisconnect) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateWalletTonConnectPendingDisconnect.
+var (
+	_ bin.Encoder     = &UpdateWalletTonConnectPendingDisconnect{}
+	_ bin.Decoder     = &UpdateWalletTonConnectPendingDisconnect{}
+	_ bin.BareEncoder = &UpdateWalletTonConnectPendingDisconnect{}
+	_ bin.BareDecoder = &UpdateWalletTonConnectPendingDisconnect{}
+
+	_ UpdateClass = &UpdateWalletTonConnectPendingDisconnect{}
+)
+
+func (u *UpdateWalletTonConnectPendingDisconnect) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.SessionIDs == nil) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateWalletTonConnectPendingDisconnect) String() string {
+	if u == nil {
+		return "UpdateWalletTonConnectPendingDisconnect(nil)"
+	}
+	type Alias UpdateWalletTonConnectPendingDisconnect
+	return fmt.Sprintf("UpdateWalletTonConnectPendingDisconnect%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateWalletTonConnectPendingDisconnect from given interface.
+func (u *UpdateWalletTonConnectPendingDisconnect) FillFrom(from interface {
+	GetSessionIDs() (value []int64)
+}) {
+	u.SessionIDs = from.GetSessionIDs()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateWalletTonConnectPendingDisconnect) TypeID() uint32 {
+	return UpdateWalletTonConnectPendingDisconnectTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateWalletTonConnectPendingDisconnect) TypeName() string {
+	return "updateWalletTonConnectPendingDisconnect"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateWalletTonConnectPendingDisconnect) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateWalletTonConnectPendingDisconnect",
+		ID:   UpdateWalletTonConnectPendingDisconnectTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "SessionIDs",
+			SchemaName: "session_ids",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateWalletTonConnectPendingDisconnect) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletTonConnectPendingDisconnect#d1ee8199 as nil")
+	}
+	b.PutID(UpdateWalletTonConnectPendingDisconnectTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateWalletTonConnectPendingDisconnect) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateWalletTonConnectPendingDisconnect#d1ee8199 as nil")
+	}
+	b.PutVectorHeader(len(u.SessionIDs))
+	for _, v := range u.SessionIDs {
+		b.PutLong(v)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateWalletTonConnectPendingDisconnect) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletTonConnectPendingDisconnect#d1ee8199 to nil")
+	}
+	if err := b.ConsumeID(UpdateWalletTonConnectPendingDisconnectTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateWalletTonConnectPendingDisconnect#d1ee8199: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateWalletTonConnectPendingDisconnect) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateWalletTonConnectPendingDisconnect#d1ee8199 to nil")
+	}
+	{
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateWalletTonConnectPendingDisconnect#d1ee8199: field session_ids: %w", err)
+		}
+
+		if headerLen > 0 {
+			u.SessionIDs = make([]int64, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			value, err := b.Long()
+			if err != nil {
+				return fmt.Errorf("unable to decode updateWalletTonConnectPendingDisconnect#d1ee8199: field session_ids: %w", err)
+			}
+			u.SessionIDs = append(u.SessionIDs, value)
+		}
+	}
+	return nil
+}
+
+// GetSessionIDs returns value of SessionIDs field.
+func (u *UpdateWalletTonConnectPendingDisconnect) GetSessionIDs() (value []int64) {
+	if u == nil {
+		return
+	}
+	return u.SessionIDs
+}
+
+// UpdateEditForumTopic represents TL type `updateEditForumTopic#2366665c`.
+//
+// See https://core.telegram.org/constructor/updateEditForumTopic for reference.
+type UpdateEditForumTopic struct {
+	// Flags field of UpdateEditForumTopic.
+	Flags bin.Fields
+	// Peer field of UpdateEditForumTopic.
+	Peer PeerClass
+	// TopicID field of UpdateEditForumTopic.
+	TopicID int
+	// Title field of UpdateEditForumTopic.
+	//
+	// Use SetTitle and GetTitle helpers.
+	Title string
+	// IconEmojiID field of UpdateEditForumTopic.
+	//
+	// Use SetIconEmojiID and GetIconEmojiID helpers.
+	IconEmojiID int64
+	// Closed field of UpdateEditForumTopic.
+	//
+	// Use SetClosed and GetClosed helpers.
+	Closed bool
+	// Hidden field of UpdateEditForumTopic.
+	//
+	// Use SetHidden and GetHidden helpers.
+	Hidden bool
+}
+
+// UpdateEditForumTopicTypeID is TL type id of UpdateEditForumTopic.
+const UpdateEditForumTopicTypeID = 0x2366665c
+
+// construct implements constructor of UpdateClass.
+func (u UpdateEditForumTopic) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateEditForumTopic.
+var (
+	_ bin.Encoder     = &UpdateEditForumTopic{}
+	_ bin.Decoder     = &UpdateEditForumTopic{}
+	_ bin.BareEncoder = &UpdateEditForumTopic{}
+	_ bin.BareDecoder = &UpdateEditForumTopic{}
+
+	_ UpdateClass = &UpdateEditForumTopic{}
+)
+
+func (u *UpdateEditForumTopic) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Peer == nil) {
+		return false
+	}
+	if !(u.TopicID == 0) {
+		return false
+	}
+	if !(u.Title == "") {
+		return false
+	}
+	if !(u.IconEmojiID == 0) {
+		return false
+	}
+	if !(u.Closed == false) {
+		return false
+	}
+	if !(u.Hidden == false) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateEditForumTopic) String() string {
+	if u == nil {
+		return "UpdateEditForumTopic(nil)"
+	}
+	type Alias UpdateEditForumTopic
+	return fmt.Sprintf("UpdateEditForumTopic%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateEditForumTopic from given interface.
+func (u *UpdateEditForumTopic) FillFrom(from interface {
+	GetPeer() (value PeerClass)
+	GetTopicID() (value int)
+	GetTitle() (value string, ok bool)
+	GetIconEmojiID() (value int64, ok bool)
+	GetClosed() (value bool, ok bool)
+	GetHidden() (value bool, ok bool)
+}) {
+	u.Peer = from.GetPeer()
+	u.TopicID = from.GetTopicID()
+	if val, ok := from.GetTitle(); ok {
+		u.Title = val
+	}
+
+	if val, ok := from.GetIconEmojiID(); ok {
+		u.IconEmojiID = val
+	}
+
+	if val, ok := from.GetClosed(); ok {
+		u.Closed = val
+	}
+
+	if val, ok := from.GetHidden(); ok {
+		u.Hidden = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateEditForumTopic) TypeID() uint32 {
+	return UpdateEditForumTopicTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateEditForumTopic) TypeName() string {
+	return "updateEditForumTopic"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateEditForumTopic) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateEditForumTopic",
+		ID:   UpdateEditForumTopicTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Peer",
+			SchemaName: "peer",
+		},
+		{
+			Name:       "TopicID",
+			SchemaName: "topic_id",
+		},
+		{
+			Name:       "Title",
+			SchemaName: "title",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "IconEmojiID",
+			SchemaName: "icon_emoji_id",
+			Null:       !u.Flags.Has(1),
+		},
+		{
+			Name:       "Closed",
+			SchemaName: "closed",
+			Null:       !u.Flags.Has(2),
+		},
+		{
+			Name:       "Hidden",
+			SchemaName: "hidden",
+			Null:       !u.Flags.Has(3),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateEditForumTopic) SetFlags() {
+	if !(u.Title == "") {
+		u.Flags.Set(0)
+	}
+	if !(u.IconEmojiID == 0) {
+		u.Flags.Set(1)
+	}
+	if !(u.Closed == false) {
+		u.Flags.Set(2)
+	}
+	if !(u.Hidden == false) {
+		u.Flags.Set(3)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateEditForumTopic) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateEditForumTopic#2366665c as nil")
+	}
+	b.PutID(UpdateEditForumTopicTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateEditForumTopic) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateEditForumTopic#2366665c as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateEditForumTopic#2366665c: field flags: %w", err)
+	}
+	if u.Peer == nil {
+		return fmt.Errorf("unable to encode updateEditForumTopic#2366665c: field peer is nil")
+	}
+	if err := u.Peer.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateEditForumTopic#2366665c: field peer: %w", err)
+	}
+	b.PutInt(u.TopicID)
+	if u.Flags.Has(0) {
+		b.PutString(u.Title)
+	}
+	if u.Flags.Has(1) {
+		b.PutLong(u.IconEmojiID)
+	}
+	if u.Flags.Has(2) {
+		b.PutBool(u.Closed)
+	}
+	if u.Flags.Has(3) {
+		b.PutBool(u.Hidden)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateEditForumTopic) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateEditForumTopic#2366665c to nil")
+	}
+	if err := b.ConsumeID(UpdateEditForumTopicTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateEditForumTopic) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateEditForumTopic#2366665c to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field flags: %w", err)
+		}
+	}
+	{
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field peer: %w", err)
+		}
+		u.Peer = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field topic_id: %w", err)
+		}
+		u.TopicID = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field title: %w", err)
+		}
+		u.Title = value
+	}
+	if u.Flags.Has(1) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field icon_emoji_id: %w", err)
+		}
+		u.IconEmojiID = value
+	}
+	if u.Flags.Has(2) {
+		value, err := b.Bool()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field closed: %w", err)
+		}
+		u.Closed = value
+	}
+	if u.Flags.Has(3) {
+		value, err := b.Bool()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateEditForumTopic#2366665c: field hidden: %w", err)
+		}
+		u.Hidden = value
+	}
+	return nil
+}
+
+// GetPeer returns value of Peer field.
+func (u *UpdateEditForumTopic) GetPeer() (value PeerClass) {
+	if u == nil {
+		return
+	}
+	return u.Peer
+}
+
+// GetTopicID returns value of TopicID field.
+func (u *UpdateEditForumTopic) GetTopicID() (value int) {
+	if u == nil {
+		return
+	}
+	return u.TopicID
+}
+
+// SetTitle sets value of Title conditional field.
+func (u *UpdateEditForumTopic) SetTitle(value string) {
+	u.Flags.Set(0)
+	u.Title = value
+}
+
+// GetTitle returns value of Title conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEditForumTopic) GetTitle() (value string, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.Title, true
+}
+
+// SetIconEmojiID sets value of IconEmojiID conditional field.
+func (u *UpdateEditForumTopic) SetIconEmojiID(value int64) {
+	u.Flags.Set(1)
+	u.IconEmojiID = value
+}
+
+// GetIconEmojiID returns value of IconEmojiID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEditForumTopic) GetIconEmojiID() (value int64, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.IconEmojiID, true
+}
+
+// SetClosed sets value of Closed conditional field.
+func (u *UpdateEditForumTopic) SetClosed(value bool) {
+	u.Flags.Set(2)
+	u.Closed = value
+}
+
+// GetClosed returns value of Closed conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEditForumTopic) GetClosed() (value bool, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(2) {
+		return value, false
+	}
+	return u.Closed, true
+}
+
+// SetHidden sets value of Hidden conditional field.
+func (u *UpdateEditForumTopic) SetHidden(value bool) {
+	u.Flags.Set(3)
+	u.Hidden = value
+}
+
+// GetHidden returns value of Hidden conditional field and
+// boolean which is true if field was set.
+func (u *UpdateEditForumTopic) GetHidden() (value bool, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(3) {
+		return value, false
+	}
+	return u.Hidden, true
+}
+
+// UpdateBotWidgetQuery represents TL type `updateBotWidgetQuery#b373fe68`.
+//
+// See https://core.telegram.org/constructor/updateBotWidgetQuery for reference.
+type UpdateBotWidgetQuery struct {
+	// Flags field of UpdateBotWidgetQuery.
+	Flags bin.Fields
+	// QueryID field of UpdateBotWidgetQuery.
+	QueryID int64
+	// QueryType field of UpdateBotWidgetQuery.
+	QueryType WidgetQueryTypeClass
+	// UserID field of UpdateBotWidgetQuery.
+	UserID int64
+	// Peer field of UpdateBotWidgetQuery.
+	Peer PeerClass
+	// MsgID field of UpdateBotWidgetQuery.
+	MsgID int
+	// ChatInstance field of UpdateBotWidgetQuery.
+	ChatInstance int64
+	// ChatType field of UpdateBotWidgetQuery.
+	ChatType string
+	// Data field of UpdateBotWidgetQuery.
+	Data []byte
+	// WidgetID field of UpdateBotWidgetQuery.
+	//
+	// Use SetWidgetID and GetWidgetID helpers.
+	WidgetID int64
+	// WalletCard field of UpdateBotWidgetQuery.
+	//
+	// Use SetWalletCard and GetWalletCard helpers.
+	WalletCard WalletCard
+}
+
+// UpdateBotWidgetQueryTypeID is TL type id of UpdateBotWidgetQuery.
+const UpdateBotWidgetQueryTypeID = 0xb373fe68
+
+// construct implements constructor of UpdateClass.
+func (u UpdateBotWidgetQuery) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateBotWidgetQuery.
+var (
+	_ bin.Encoder     = &UpdateBotWidgetQuery{}
+	_ bin.Decoder     = &UpdateBotWidgetQuery{}
+	_ bin.BareEncoder = &UpdateBotWidgetQuery{}
+	_ bin.BareDecoder = &UpdateBotWidgetQuery{}
+
+	_ UpdateClass = &UpdateBotWidgetQuery{}
+)
+
+func (u *UpdateBotWidgetQuery) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.QueryID == 0) {
+		return false
+	}
+	if !(u.QueryType == nil) {
+		return false
+	}
+	if !(u.UserID == 0) {
+		return false
+	}
+	if !(u.Peer == nil) {
+		return false
+	}
+	if !(u.MsgID == 0) {
+		return false
+	}
+	if !(u.ChatInstance == 0) {
+		return false
+	}
+	if !(u.ChatType == "") {
+		return false
+	}
+	if !(u.Data == nil) {
+		return false
+	}
+	if !(u.WidgetID == 0) {
+		return false
+	}
+	if !(u.WalletCard.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateBotWidgetQuery) String() string {
+	if u == nil {
+		return "UpdateBotWidgetQuery(nil)"
+	}
+	type Alias UpdateBotWidgetQuery
+	return fmt.Sprintf("UpdateBotWidgetQuery%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateBotWidgetQuery from given interface.
+func (u *UpdateBotWidgetQuery) FillFrom(from interface {
+	GetQueryID() (value int64)
+	GetQueryType() (value WidgetQueryTypeClass)
+	GetUserID() (value int64)
+	GetPeer() (value PeerClass)
+	GetMsgID() (value int)
+	GetChatInstance() (value int64)
+	GetChatType() (value string)
+	GetData() (value []byte)
+	GetWidgetID() (value int64, ok bool)
+	GetWalletCard() (value WalletCard, ok bool)
+}) {
+	u.QueryID = from.GetQueryID()
+	u.QueryType = from.GetQueryType()
+	u.UserID = from.GetUserID()
+	u.Peer = from.GetPeer()
+	u.MsgID = from.GetMsgID()
+	u.ChatInstance = from.GetChatInstance()
+	u.ChatType = from.GetChatType()
+	u.Data = from.GetData()
+	if val, ok := from.GetWidgetID(); ok {
+		u.WidgetID = val
+	}
+
+	if val, ok := from.GetWalletCard(); ok {
+		u.WalletCard = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateBotWidgetQuery) TypeID() uint32 {
+	return UpdateBotWidgetQueryTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateBotWidgetQuery) TypeName() string {
+	return "updateBotWidgetQuery"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateBotWidgetQuery) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateBotWidgetQuery",
+		ID:   UpdateBotWidgetQueryTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "QueryID",
+			SchemaName: "query_id",
+		},
+		{
+			Name:       "QueryType",
+			SchemaName: "query_type",
+		},
+		{
+			Name:       "UserID",
+			SchemaName: "user_id",
+		},
+		{
+			Name:       "Peer",
+			SchemaName: "peer",
+		},
+		{
+			Name:       "MsgID",
+			SchemaName: "msg_id",
+		},
+		{
+			Name:       "ChatInstance",
+			SchemaName: "chat_instance",
+		},
+		{
+			Name:       "ChatType",
+			SchemaName: "chat_type",
+		},
+		{
+			Name:       "Data",
+			SchemaName: "data",
+		},
+		{
+			Name:       "WidgetID",
+			SchemaName: "widget_id",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "WalletCard",
+			SchemaName: "wallet_card",
+			Null:       !u.Flags.Has(1),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateBotWidgetQuery) SetFlags() {
+	if !(u.WidgetID == 0) {
+		u.Flags.Set(0)
+	}
+	if !(u.WalletCard.Zero()) {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateBotWidgetQuery) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateBotWidgetQuery#b373fe68 as nil")
+	}
+	b.PutID(UpdateBotWidgetQueryTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateBotWidgetQuery) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateBotWidgetQuery#b373fe68 as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field flags: %w", err)
+	}
+	b.PutLong(u.QueryID)
+	if u.QueryType == nil {
+		return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field query_type is nil")
+	}
+	if err := u.QueryType.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field query_type: %w", err)
+	}
+	b.PutLong(u.UserID)
+	if u.Peer == nil {
+		return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field peer is nil")
+	}
+	if err := u.Peer.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field peer: %w", err)
+	}
+	b.PutInt(u.MsgID)
+	b.PutLong(u.ChatInstance)
+	b.PutString(u.ChatType)
+	b.PutBytes(u.Data)
+	if u.Flags.Has(0) {
+		b.PutLong(u.WidgetID)
+	}
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateBotWidgetQuery#b373fe68: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateBotWidgetQuery) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateBotWidgetQuery#b373fe68 to nil")
+	}
+	if err := b.ConsumeID(UpdateBotWidgetQueryTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateBotWidgetQuery) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateBotWidgetQuery#b373fe68 to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field flags: %w", err)
+		}
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field query_id: %w", err)
+		}
+		u.QueryID = value
+	}
+	{
+		value, err := DecodeWidgetQueryType(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field query_type: %w", err)
+		}
+		u.QueryType = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field user_id: %w", err)
+		}
+		u.UserID = value
+	}
+	{
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field peer: %w", err)
+		}
+		u.Peer = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field msg_id: %w", err)
+		}
+		u.MsgID = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field chat_instance: %w", err)
+		}
+		u.ChatInstance = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field chat_type: %w", err)
+		}
+		u.ChatType = value
+	}
+	{
+		value, err := b.Bytes()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field data: %w", err)
+		}
+		u.Data = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field widget_id: %w", err)
+		}
+		u.WidgetID = value
+	}
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetQuery#b373fe68: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetQueryID returns value of QueryID field.
+func (u *UpdateBotWidgetQuery) GetQueryID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.QueryID
+}
+
+// GetQueryType returns value of QueryType field.
+func (u *UpdateBotWidgetQuery) GetQueryType() (value WidgetQueryTypeClass) {
+	if u == nil {
+		return
+	}
+	return u.QueryType
+}
+
+// GetUserID returns value of UserID field.
+func (u *UpdateBotWidgetQuery) GetUserID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.UserID
+}
+
+// GetPeer returns value of Peer field.
+func (u *UpdateBotWidgetQuery) GetPeer() (value PeerClass) {
+	if u == nil {
+		return
+	}
+	return u.Peer
+}
+
+// GetMsgID returns value of MsgID field.
+func (u *UpdateBotWidgetQuery) GetMsgID() (value int) {
+	if u == nil {
+		return
+	}
+	return u.MsgID
+}
+
+// GetChatInstance returns value of ChatInstance field.
+func (u *UpdateBotWidgetQuery) GetChatInstance() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.ChatInstance
+}
+
+// GetChatType returns value of ChatType field.
+func (u *UpdateBotWidgetQuery) GetChatType() (value string) {
+	if u == nil {
+		return
+	}
+	return u.ChatType
+}
+
+// GetData returns value of Data field.
+func (u *UpdateBotWidgetQuery) GetData() (value []byte) {
+	if u == nil {
+		return
+	}
+	return u.Data
+}
+
+// SetWidgetID sets value of WidgetID conditional field.
+func (u *UpdateBotWidgetQuery) SetWidgetID(value int64) {
+	u.Flags.Set(0)
+	u.WidgetID = value
+}
+
+// GetWidgetID returns value of WidgetID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateBotWidgetQuery) GetWidgetID() (value int64, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.WidgetID, true
+}
+
+// SetWalletCard sets value of WalletCard conditional field.
+func (u *UpdateBotWidgetQuery) SetWalletCard(value WalletCard) {
+	u.Flags.Set(1)
+	u.WalletCard = value
+}
+
+// GetWalletCard returns value of WalletCard conditional field and
+// boolean which is true if field was set.
+func (u *UpdateBotWidgetQuery) GetWalletCard() (value WalletCard, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.WalletCard, true
+}
+
+// UpdateInlineBotWidgetQuery represents TL type `updateInlineBotWidgetQuery#a5f07e08`.
+//
+// See https://core.telegram.org/constructor/updateInlineBotWidgetQuery for reference.
+type UpdateInlineBotWidgetQuery struct {
+	// Flags field of UpdateInlineBotWidgetQuery.
+	Flags bin.Fields
+	// QueryID field of UpdateInlineBotWidgetQuery.
+	QueryID int64
+	// QueryType field of UpdateInlineBotWidgetQuery.
+	QueryType WidgetQueryTypeClass
+	// UserID field of UpdateInlineBotWidgetQuery.
+	UserID int64
+	// InlineMessageID field of UpdateInlineBotWidgetQuery.
+	InlineMessageID InputBotInlineMessageIDClass
+	// ChatInstance field of UpdateInlineBotWidgetQuery.
+	ChatInstance int64
+	// ChatType field of UpdateInlineBotWidgetQuery.
+	ChatType string
+	// Data field of UpdateInlineBotWidgetQuery.
+	Data []byte
+	// WidgetID field of UpdateInlineBotWidgetQuery.
+	//
+	// Use SetWidgetID and GetWidgetID helpers.
+	WidgetID int64
+	// WalletCard field of UpdateInlineBotWidgetQuery.
+	//
+	// Use SetWalletCard and GetWalletCard helpers.
+	WalletCard WalletCard
+}
+
+// UpdateInlineBotWidgetQueryTypeID is TL type id of UpdateInlineBotWidgetQuery.
+const UpdateInlineBotWidgetQueryTypeID = 0xa5f07e08
+
+// construct implements constructor of UpdateClass.
+func (u UpdateInlineBotWidgetQuery) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateInlineBotWidgetQuery.
+var (
+	_ bin.Encoder     = &UpdateInlineBotWidgetQuery{}
+	_ bin.Decoder     = &UpdateInlineBotWidgetQuery{}
+	_ bin.BareEncoder = &UpdateInlineBotWidgetQuery{}
+	_ bin.BareDecoder = &UpdateInlineBotWidgetQuery{}
+
+	_ UpdateClass = &UpdateInlineBotWidgetQuery{}
+)
+
+func (u *UpdateInlineBotWidgetQuery) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.QueryID == 0) {
+		return false
+	}
+	if !(u.QueryType == nil) {
+		return false
+	}
+	if !(u.UserID == 0) {
+		return false
+	}
+	if !(u.InlineMessageID == nil) {
+		return false
+	}
+	if !(u.ChatInstance == 0) {
+		return false
+	}
+	if !(u.ChatType == "") {
+		return false
+	}
+	if !(u.Data == nil) {
+		return false
+	}
+	if !(u.WidgetID == 0) {
+		return false
+	}
+	if !(u.WalletCard.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateInlineBotWidgetQuery) String() string {
+	if u == nil {
+		return "UpdateInlineBotWidgetQuery(nil)"
+	}
+	type Alias UpdateInlineBotWidgetQuery
+	return fmt.Sprintf("UpdateInlineBotWidgetQuery%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateInlineBotWidgetQuery from given interface.
+func (u *UpdateInlineBotWidgetQuery) FillFrom(from interface {
+	GetQueryID() (value int64)
+	GetQueryType() (value WidgetQueryTypeClass)
+	GetUserID() (value int64)
+	GetInlineMessageID() (value InputBotInlineMessageIDClass)
+	GetChatInstance() (value int64)
+	GetChatType() (value string)
+	GetData() (value []byte)
+	GetWidgetID() (value int64, ok bool)
+	GetWalletCard() (value WalletCard, ok bool)
+}) {
+	u.QueryID = from.GetQueryID()
+	u.QueryType = from.GetQueryType()
+	u.UserID = from.GetUserID()
+	u.InlineMessageID = from.GetInlineMessageID()
+	u.ChatInstance = from.GetChatInstance()
+	u.ChatType = from.GetChatType()
+	u.Data = from.GetData()
+	if val, ok := from.GetWidgetID(); ok {
+		u.WidgetID = val
+	}
+
+	if val, ok := from.GetWalletCard(); ok {
+		u.WalletCard = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateInlineBotWidgetQuery) TypeID() uint32 {
+	return UpdateInlineBotWidgetQueryTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateInlineBotWidgetQuery) TypeName() string {
+	return "updateInlineBotWidgetQuery"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateInlineBotWidgetQuery) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateInlineBotWidgetQuery",
+		ID:   UpdateInlineBotWidgetQueryTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "QueryID",
+			SchemaName: "query_id",
+		},
+		{
+			Name:       "QueryType",
+			SchemaName: "query_type",
+		},
+		{
+			Name:       "UserID",
+			SchemaName: "user_id",
+		},
+		{
+			Name:       "InlineMessageID",
+			SchemaName: "inline_message_id",
+		},
+		{
+			Name:       "ChatInstance",
+			SchemaName: "chat_instance",
+		},
+		{
+			Name:       "ChatType",
+			SchemaName: "chat_type",
+		},
+		{
+			Name:       "Data",
+			SchemaName: "data",
+		},
+		{
+			Name:       "WidgetID",
+			SchemaName: "widget_id",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "WalletCard",
+			SchemaName: "wallet_card",
+			Null:       !u.Flags.Has(1),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateInlineBotWidgetQuery) SetFlags() {
+	if !(u.WidgetID == 0) {
+		u.Flags.Set(0)
+	}
+	if !(u.WalletCard.Zero()) {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateInlineBotWidgetQuery) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateInlineBotWidgetQuery#a5f07e08 as nil")
+	}
+	b.PutID(UpdateInlineBotWidgetQueryTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateInlineBotWidgetQuery) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateInlineBotWidgetQuery#a5f07e08 as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field flags: %w", err)
+	}
+	b.PutLong(u.QueryID)
+	if u.QueryType == nil {
+		return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field query_type is nil")
+	}
+	if err := u.QueryType.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field query_type: %w", err)
+	}
+	b.PutLong(u.UserID)
+	if u.InlineMessageID == nil {
+		return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field inline_message_id is nil")
+	}
+	if err := u.InlineMessageID.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field inline_message_id: %w", err)
+	}
+	b.PutLong(u.ChatInstance)
+	b.PutString(u.ChatType)
+	b.PutBytes(u.Data)
+	if u.Flags.Has(0) {
+		b.PutLong(u.WidgetID)
+	}
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateInlineBotWidgetQuery#a5f07e08: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateInlineBotWidgetQuery) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateInlineBotWidgetQuery#a5f07e08 to nil")
+	}
+	if err := b.ConsumeID(UpdateInlineBotWidgetQueryTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateInlineBotWidgetQuery) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateInlineBotWidgetQuery#a5f07e08 to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field flags: %w", err)
+		}
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field query_id: %w", err)
+		}
+		u.QueryID = value
+	}
+	{
+		value, err := DecodeWidgetQueryType(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field query_type: %w", err)
+		}
+		u.QueryType = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field user_id: %w", err)
+		}
+		u.UserID = value
+	}
+	{
+		value, err := DecodeInputBotInlineMessageID(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field inline_message_id: %w", err)
+		}
+		u.InlineMessageID = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field chat_instance: %w", err)
+		}
+		u.ChatInstance = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field chat_type: %w", err)
+		}
+		u.ChatType = value
+	}
+	{
+		value, err := b.Bytes()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field data: %w", err)
+		}
+		u.Data = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field widget_id: %w", err)
+		}
+		u.WidgetID = value
+	}
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateInlineBotWidgetQuery#a5f07e08: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetQueryID returns value of QueryID field.
+func (u *UpdateInlineBotWidgetQuery) GetQueryID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.QueryID
+}
+
+// GetQueryType returns value of QueryType field.
+func (u *UpdateInlineBotWidgetQuery) GetQueryType() (value WidgetQueryTypeClass) {
+	if u == nil {
+		return
+	}
+	return u.QueryType
+}
+
+// GetUserID returns value of UserID field.
+func (u *UpdateInlineBotWidgetQuery) GetUserID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.UserID
+}
+
+// GetInlineMessageID returns value of InlineMessageID field.
+func (u *UpdateInlineBotWidgetQuery) GetInlineMessageID() (value InputBotInlineMessageIDClass) {
+	if u == nil {
+		return
+	}
+	return u.InlineMessageID
+}
+
+// GetChatInstance returns value of ChatInstance field.
+func (u *UpdateInlineBotWidgetQuery) GetChatInstance() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.ChatInstance
+}
+
+// GetChatType returns value of ChatType field.
+func (u *UpdateInlineBotWidgetQuery) GetChatType() (value string) {
+	if u == nil {
+		return
+	}
+	return u.ChatType
+}
+
+// GetData returns value of Data field.
+func (u *UpdateInlineBotWidgetQuery) GetData() (value []byte) {
+	if u == nil {
+		return
+	}
+	return u.Data
+}
+
+// SetWidgetID sets value of WidgetID conditional field.
+func (u *UpdateInlineBotWidgetQuery) SetWidgetID(value int64) {
+	u.Flags.Set(0)
+	u.WidgetID = value
+}
+
+// GetWidgetID returns value of WidgetID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateInlineBotWidgetQuery) GetWidgetID() (value int64, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.WidgetID, true
+}
+
+// SetWalletCard sets value of WalletCard conditional field.
+func (u *UpdateInlineBotWidgetQuery) SetWalletCard(value WalletCard) {
+	u.Flags.Set(1)
+	u.WalletCard = value
+}
+
+// GetWalletCard returns value of WalletCard conditional field and
+// boolean which is true if field was set.
+func (u *UpdateInlineBotWidgetQuery) GetWalletCard() (value WalletCard, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.WalletCard, true
+}
+
+// UpdateBotWidgetCopyQuery represents TL type `updateBotWidgetCopyQuery#fa89bef7`.
+//
+// See https://core.telegram.org/constructor/updateBotWidgetCopyQuery for reference.
+type UpdateBotWidgetCopyQuery struct {
+	// Flags field of UpdateBotWidgetCopyQuery.
+	Flags bin.Fields
+	// QueryID field of UpdateBotWidgetCopyQuery.
+	QueryID int64
+	// QueryType field of UpdateBotWidgetCopyQuery.
+	QueryType WidgetQueryTypeClass
+	// UserID field of UpdateBotWidgetCopyQuery.
+	UserID int64
+	// Data field of UpdateBotWidgetCopyQuery.
+	Data []byte
+	// WidgetID field of UpdateBotWidgetCopyQuery.
+	WidgetID int64
+	// WalletCard field of UpdateBotWidgetCopyQuery.
+	//
+	// Use SetWalletCard and GetWalletCard helpers.
+	WalletCard WalletCard
+}
+
+// UpdateBotWidgetCopyQueryTypeID is TL type id of UpdateBotWidgetCopyQuery.
+const UpdateBotWidgetCopyQueryTypeID = 0xfa89bef7
+
+// construct implements constructor of UpdateClass.
+func (u UpdateBotWidgetCopyQuery) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateBotWidgetCopyQuery.
+var (
+	_ bin.Encoder     = &UpdateBotWidgetCopyQuery{}
+	_ bin.Decoder     = &UpdateBotWidgetCopyQuery{}
+	_ bin.BareEncoder = &UpdateBotWidgetCopyQuery{}
+	_ bin.BareDecoder = &UpdateBotWidgetCopyQuery{}
+
+	_ UpdateClass = &UpdateBotWidgetCopyQuery{}
+)
+
+func (u *UpdateBotWidgetCopyQuery) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.QueryID == 0) {
+		return false
+	}
+	if !(u.QueryType == nil) {
+		return false
+	}
+	if !(u.UserID == 0) {
+		return false
+	}
+	if !(u.Data == nil) {
+		return false
+	}
+	if !(u.WidgetID == 0) {
+		return false
+	}
+	if !(u.WalletCard.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateBotWidgetCopyQuery) String() string {
+	if u == nil {
+		return "UpdateBotWidgetCopyQuery(nil)"
+	}
+	type Alias UpdateBotWidgetCopyQuery
+	return fmt.Sprintf("UpdateBotWidgetCopyQuery%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateBotWidgetCopyQuery from given interface.
+func (u *UpdateBotWidgetCopyQuery) FillFrom(from interface {
+	GetQueryID() (value int64)
+	GetQueryType() (value WidgetQueryTypeClass)
+	GetUserID() (value int64)
+	GetData() (value []byte)
+	GetWidgetID() (value int64)
+	GetWalletCard() (value WalletCard, ok bool)
+}) {
+	u.QueryID = from.GetQueryID()
+	u.QueryType = from.GetQueryType()
+	u.UserID = from.GetUserID()
+	u.Data = from.GetData()
+	u.WidgetID = from.GetWidgetID()
+	if val, ok := from.GetWalletCard(); ok {
+		u.WalletCard = val
+	}
+
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateBotWidgetCopyQuery) TypeID() uint32 {
+	return UpdateBotWidgetCopyQueryTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateBotWidgetCopyQuery) TypeName() string {
+	return "updateBotWidgetCopyQuery"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateBotWidgetCopyQuery) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateBotWidgetCopyQuery",
+		ID:   UpdateBotWidgetCopyQueryTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "QueryID",
+			SchemaName: "query_id",
+		},
+		{
+			Name:       "QueryType",
+			SchemaName: "query_type",
+		},
+		{
+			Name:       "UserID",
+			SchemaName: "user_id",
+		},
+		{
+			Name:       "Data",
+			SchemaName: "data",
+		},
+		{
+			Name:       "WidgetID",
+			SchemaName: "widget_id",
+		},
+		{
+			Name:       "WalletCard",
+			SchemaName: "wallet_card",
+			Null:       !u.Flags.Has(1),
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateBotWidgetCopyQuery) SetFlags() {
+	if !(u.WalletCard.Zero()) {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateBotWidgetCopyQuery) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateBotWidgetCopyQuery#fa89bef7 as nil")
+	}
+	b.PutID(UpdateBotWidgetCopyQueryTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateBotWidgetCopyQuery) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateBotWidgetCopyQuery#fa89bef7 as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateBotWidgetCopyQuery#fa89bef7: field flags: %w", err)
+	}
+	b.PutLong(u.QueryID)
+	if u.QueryType == nil {
+		return fmt.Errorf("unable to encode updateBotWidgetCopyQuery#fa89bef7: field query_type is nil")
+	}
+	if err := u.QueryType.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateBotWidgetCopyQuery#fa89bef7: field query_type: %w", err)
+	}
+	b.PutLong(u.UserID)
+	b.PutBytes(u.Data)
+	b.PutLong(u.WidgetID)
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateBotWidgetCopyQuery#fa89bef7: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateBotWidgetCopyQuery) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateBotWidgetCopyQuery#fa89bef7 to nil")
+	}
+	if err := b.ConsumeID(UpdateBotWidgetCopyQueryTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateBotWidgetCopyQuery) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateBotWidgetCopyQuery#fa89bef7 to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field flags: %w", err)
+		}
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field query_id: %w", err)
+		}
+		u.QueryID = value
+	}
+	{
+		value, err := DecodeWidgetQueryType(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field query_type: %w", err)
+		}
+		u.QueryType = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field user_id: %w", err)
+		}
+		u.UserID = value
+	}
+	{
+		value, err := b.Bytes()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field data: %w", err)
+		}
+		u.Data = value
+	}
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field widget_id: %w", err)
+		}
+		u.WidgetID = value
+	}
+	if u.Flags.Has(1) {
+		if err := u.WalletCard.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateBotWidgetCopyQuery#fa89bef7: field wallet_card: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetQueryID returns value of QueryID field.
+func (u *UpdateBotWidgetCopyQuery) GetQueryID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.QueryID
+}
+
+// GetQueryType returns value of QueryType field.
+func (u *UpdateBotWidgetCopyQuery) GetQueryType() (value WidgetQueryTypeClass) {
+	if u == nil {
+		return
+	}
+	return u.QueryType
+}
+
+// GetUserID returns value of UserID field.
+func (u *UpdateBotWidgetCopyQuery) GetUserID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.UserID
+}
+
+// GetData returns value of Data field.
+func (u *UpdateBotWidgetCopyQuery) GetData() (value []byte) {
+	if u == nil {
+		return
+	}
+	return u.Data
+}
+
+// GetWidgetID returns value of WidgetID field.
+func (u *UpdateBotWidgetCopyQuery) GetWidgetID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.WidgetID
+}
+
+// SetWalletCard sets value of WalletCard conditional field.
+func (u *UpdateBotWidgetCopyQuery) SetWalletCard(value WalletCard) {
+	u.Flags.Set(1)
+	u.WalletCard = value
+}
+
+// GetWalletCard returns value of WalletCard conditional field and
+// boolean which is true if field was set.
+func (u *UpdateBotWidgetCopyQuery) GetWalletCard() (value WalletCard, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.WalletCard, true
+}
+
+// UpdateMessageWidgetData represents TL type `updateMessageWidgetData#bbb078dd`.
+//
+// See https://core.telegram.org/constructor/updateMessageWidgetData for reference.
+type UpdateMessageWidgetData struct {
+	// Flags field of UpdateMessageWidgetData.
+	Flags bin.Fields
+	// Peer field of UpdateMessageWidgetData.
+	Peer PeerClass
+	// MsgID field of UpdateMessageWidgetData.
+	MsgID int
+	// PublicData field of UpdateMessageWidgetData.
+	//
+	// Use SetPublicData and GetPublicData helpers.
+	PublicData string
+	// PublicDataHash field of UpdateMessageWidgetData.
+	//
+	// Use SetPublicDataHash and GetPublicDataHash helpers.
+	PublicDataHash int64
+	// ChatData field of UpdateMessageWidgetData.
+	//
+	// Use SetChatData and GetChatData helpers.
+	ChatData string
+	// Pts field of UpdateMessageWidgetData.
+	Pts int
+	// PtsCount field of UpdateMessageWidgetData.
+	PtsCount int
+}
+
+// UpdateMessageWidgetDataTypeID is TL type id of UpdateMessageWidgetData.
+const UpdateMessageWidgetDataTypeID = 0xbbb078dd
+
+// construct implements constructor of UpdateClass.
+func (u UpdateMessageWidgetData) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateMessageWidgetData.
+var (
+	_ bin.Encoder     = &UpdateMessageWidgetData{}
+	_ bin.Decoder     = &UpdateMessageWidgetData{}
+	_ bin.BareEncoder = &UpdateMessageWidgetData{}
+	_ bin.BareDecoder = &UpdateMessageWidgetData{}
+
+	_ UpdateClass = &UpdateMessageWidgetData{}
+)
+
+func (u *UpdateMessageWidgetData) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Peer == nil) {
+		return false
+	}
+	if !(u.MsgID == 0) {
+		return false
+	}
+	if !(u.PublicData == "") {
+		return false
+	}
+	if !(u.PublicDataHash == 0) {
+		return false
+	}
+	if !(u.ChatData == "") {
+		return false
+	}
+	if !(u.Pts == 0) {
+		return false
+	}
+	if !(u.PtsCount == 0) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateMessageWidgetData) String() string {
+	if u == nil {
+		return "UpdateMessageWidgetData(nil)"
+	}
+	type Alias UpdateMessageWidgetData
+	return fmt.Sprintf("UpdateMessageWidgetData%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateMessageWidgetData from given interface.
+func (u *UpdateMessageWidgetData) FillFrom(from interface {
+	GetPeer() (value PeerClass)
+	GetMsgID() (value int)
+	GetPublicData() (value string, ok bool)
+	GetPublicDataHash() (value int64, ok bool)
+	GetChatData() (value string, ok bool)
+	GetPts() (value int)
+	GetPtsCount() (value int)
+}) {
+	u.Peer = from.GetPeer()
+	u.MsgID = from.GetMsgID()
+	if val, ok := from.GetPublicData(); ok {
+		u.PublicData = val
+	}
+
+	if val, ok := from.GetPublicDataHash(); ok {
+		u.PublicDataHash = val
+	}
+
+	if val, ok := from.GetChatData(); ok {
+		u.ChatData = val
+	}
+
+	u.Pts = from.GetPts()
+	u.PtsCount = from.GetPtsCount()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateMessageWidgetData) TypeID() uint32 {
+	return UpdateMessageWidgetDataTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateMessageWidgetData) TypeName() string {
+	return "updateMessageWidgetData"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateMessageWidgetData) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateMessageWidgetData",
+		ID:   UpdateMessageWidgetDataTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Peer",
+			SchemaName: "peer",
+		},
+		{
+			Name:       "MsgID",
+			SchemaName: "msg_id",
+		},
+		{
+			Name:       "PublicData",
+			SchemaName: "public_data",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "PublicDataHash",
+			SchemaName: "public_data_hash",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "ChatData",
+			SchemaName: "chat_data",
+			Null:       !u.Flags.Has(1),
+		},
+		{
+			Name:       "Pts",
+			SchemaName: "pts",
+		},
+		{
+			Name:       "PtsCount",
+			SchemaName: "pts_count",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateMessageWidgetData) SetFlags() {
+	if !(u.PublicData == "") {
+		u.Flags.Set(0)
+	}
+	if !(u.PublicDataHash == 0) {
+		u.Flags.Set(0)
+	}
+	if !(u.ChatData == "") {
+		u.Flags.Set(1)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateMessageWidgetData) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateMessageWidgetData#bbb078dd as nil")
+	}
+	b.PutID(UpdateMessageWidgetDataTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateMessageWidgetData) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateMessageWidgetData#bbb078dd as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateMessageWidgetData#bbb078dd: field flags: %w", err)
+	}
+	if u.Peer == nil {
+		return fmt.Errorf("unable to encode updateMessageWidgetData#bbb078dd: field peer is nil")
+	}
+	if err := u.Peer.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateMessageWidgetData#bbb078dd: field peer: %w", err)
+	}
+	b.PutInt(u.MsgID)
+	if u.Flags.Has(0) {
+		b.PutString(u.PublicData)
+	}
+	if u.Flags.Has(0) {
+		b.PutLong(u.PublicDataHash)
+	}
+	if u.Flags.Has(1) {
+		b.PutString(u.ChatData)
+	}
+	b.PutInt(u.Pts)
+	b.PutInt(u.PtsCount)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateMessageWidgetData) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateMessageWidgetData#bbb078dd to nil")
+	}
+	if err := b.ConsumeID(UpdateMessageWidgetDataTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateMessageWidgetData) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateMessageWidgetData#bbb078dd to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field flags: %w", err)
+		}
+	}
+	{
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field peer: %w", err)
+		}
+		u.Peer = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field msg_id: %w", err)
+		}
+		u.MsgID = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field public_data: %w", err)
+		}
+		u.PublicData = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field public_data_hash: %w", err)
+		}
+		u.PublicDataHash = value
+	}
+	if u.Flags.Has(1) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field chat_data: %w", err)
+		}
+		u.ChatData = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field pts: %w", err)
+		}
+		u.Pts = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateMessageWidgetData#bbb078dd: field pts_count: %w", err)
+		}
+		u.PtsCount = value
+	}
+	return nil
+}
+
+// GetPeer returns value of Peer field.
+func (u *UpdateMessageWidgetData) GetPeer() (value PeerClass) {
+	if u == nil {
+		return
+	}
+	return u.Peer
+}
+
+// GetMsgID returns value of MsgID field.
+func (u *UpdateMessageWidgetData) GetMsgID() (value int) {
+	if u == nil {
+		return
+	}
+	return u.MsgID
+}
+
+// SetPublicData sets value of PublicData conditional field.
+func (u *UpdateMessageWidgetData) SetPublicData(value string) {
+	u.Flags.Set(0)
+	u.PublicData = value
+}
+
+// GetPublicData returns value of PublicData conditional field and
+// boolean which is true if field was set.
+func (u *UpdateMessageWidgetData) GetPublicData() (value string, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.PublicData, true
+}
+
+// SetPublicDataHash sets value of PublicDataHash conditional field.
+func (u *UpdateMessageWidgetData) SetPublicDataHash(value int64) {
+	u.Flags.Set(0)
+	u.PublicDataHash = value
+}
+
+// GetPublicDataHash returns value of PublicDataHash conditional field and
+// boolean which is true if field was set.
+func (u *UpdateMessageWidgetData) GetPublicDataHash() (value int64, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.PublicDataHash, true
+}
+
+// SetChatData sets value of ChatData conditional field.
+func (u *UpdateMessageWidgetData) SetChatData(value string) {
+	u.Flags.Set(1)
+	u.ChatData = value
+}
+
+// GetChatData returns value of ChatData conditional field and
+// boolean which is true if field was set.
+func (u *UpdateMessageWidgetData) GetChatData() (value string, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.ChatData, true
+}
+
+// GetPts returns value of Pts field.
+func (u *UpdateMessageWidgetData) GetPts() (value int) {
+	if u == nil {
+		return
+	}
+	return u.Pts
+}
+
+// GetPtsCount returns value of PtsCount field.
+func (u *UpdateMessageWidgetData) GetPtsCount() (value int) {
+	if u == nil {
+		return
+	}
+	return u.PtsCount
+}
+
+// UpdateTranscribedAudioFile represents TL type `updateTranscribedAudioFile#734c2e7b`.
+//
+// See https://core.telegram.org/constructor/updateTranscribedAudioFile for reference.
+type UpdateTranscribedAudioFile struct {
+	// Flags field of UpdateTranscribedAudioFile.
+	Flags bin.Fields
+	// Pending field of UpdateTranscribedAudioFile.
+	Pending bool
+	// TranscriptionID field of UpdateTranscribedAudioFile.
+	TranscriptionID int64
+	// Text field of UpdateTranscribedAudioFile.
+	Text string
+}
+
+// UpdateTranscribedAudioFileTypeID is TL type id of UpdateTranscribedAudioFile.
+const UpdateTranscribedAudioFileTypeID = 0x734c2e7b
+
+// construct implements constructor of UpdateClass.
+func (u UpdateTranscribedAudioFile) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateTranscribedAudioFile.
+var (
+	_ bin.Encoder     = &UpdateTranscribedAudioFile{}
+	_ bin.Decoder     = &UpdateTranscribedAudioFile{}
+	_ bin.BareEncoder = &UpdateTranscribedAudioFile{}
+	_ bin.BareDecoder = &UpdateTranscribedAudioFile{}
+
+	_ UpdateClass = &UpdateTranscribedAudioFile{}
+)
+
+func (u *UpdateTranscribedAudioFile) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Pending == false) {
+		return false
+	}
+	if !(u.TranscriptionID == 0) {
+		return false
+	}
+	if !(u.Text == "") {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateTranscribedAudioFile) String() string {
+	if u == nil {
+		return "UpdateTranscribedAudioFile(nil)"
+	}
+	type Alias UpdateTranscribedAudioFile
+	return fmt.Sprintf("UpdateTranscribedAudioFile%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateTranscribedAudioFile from given interface.
+func (u *UpdateTranscribedAudioFile) FillFrom(from interface {
+	GetPending() (value bool)
+	GetTranscriptionID() (value int64)
+	GetText() (value string)
+}) {
+	u.Pending = from.GetPending()
+	u.TranscriptionID = from.GetTranscriptionID()
+	u.Text = from.GetText()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateTranscribedAudioFile) TypeID() uint32 {
+	return UpdateTranscribedAudioFileTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateTranscribedAudioFile) TypeName() string {
+	return "updateTranscribedAudioFile"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateTranscribedAudioFile) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateTranscribedAudioFile",
+		ID:   UpdateTranscribedAudioFileTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Pending",
+			SchemaName: "pending",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "TranscriptionID",
+			SchemaName: "transcription_id",
+		},
+		{
+			Name:       "Text",
+			SchemaName: "text",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateTranscribedAudioFile) SetFlags() {
+	if !(u.Pending == false) {
+		u.Flags.Set(0)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateTranscribedAudioFile) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateTranscribedAudioFile#734c2e7b as nil")
+	}
+	b.PutID(UpdateTranscribedAudioFileTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateTranscribedAudioFile) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateTranscribedAudioFile#734c2e7b as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateTranscribedAudioFile#734c2e7b: field flags: %w", err)
+	}
+	b.PutLong(u.TranscriptionID)
+	b.PutString(u.Text)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateTranscribedAudioFile) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateTranscribedAudioFile#734c2e7b to nil")
+	}
+	if err := b.ConsumeID(UpdateTranscribedAudioFileTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateTranscribedAudioFile) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateTranscribedAudioFile#734c2e7b to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field flags: %w", err)
+		}
+	}
+	u.Pending = u.Flags.Has(0)
+	{
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field transcription_id: %w", err)
+		}
+		u.TranscriptionID = value
+	}
+	{
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field text: %w", err)
+		}
+		u.Text = value
+	}
+	return nil
+}
+
+// SetPending sets value of Pending conditional field.
+func (u *UpdateTranscribedAudioFile) SetPending(value bool) {
+	if value {
+		u.Flags.Set(0)
+		u.Pending = true
+	} else {
+		u.Flags.Unset(0)
+		u.Pending = false
+	}
+}
+
+// GetPending returns value of Pending conditional field.
+func (u *UpdateTranscribedAudioFile) GetPending() (value bool) {
+	if u == nil {
+		return
+	}
+	return u.Flags.Has(0)
+}
+
+// GetTranscriptionID returns value of TranscriptionID field.
+func (u *UpdateTranscribedAudioFile) GetTranscriptionID() (value int64) {
+	if u == nil {
+		return
+	}
+	return u.TranscriptionID
+}
+
+// GetText returns value of Text field.
+func (u *UpdateTranscribedAudioFile) GetText() (value string) {
+	if u == nil {
+		return
+	}
+	return u.Text
+}
+
 // UpdateClassName is schema name of UpdateClass.
 const UpdateClassName = "Update"
 
@@ -33994,7 +37598,19 @@ const UpdateClassName = "Update"
 //   - [UpdateNewEphemeralMessage]
 //   - [UpdateDeleteEphemeralMessages]
 //   - [UpdateEditEphemeralMessage]
+//   - [UpdateEphemeralBotCallbackQuery]
 //   - [UpdateBotStarsSubscription]
+//   - [UpdateWalletState]
+//   - [UpdateSentWalletTransaction]
+//   - [UpdateWalletGaslessInfo]
+//   - [UpdateWalletTonConnectSession]
+//   - [UpdateWalletTonConnectPendingDisconnect]
+//   - [UpdateEditForumTopic]
+//   - [UpdateBotWidgetQuery]
+//   - [UpdateInlineBotWidgetQuery]
+//   - [UpdateBotWidgetCopyQuery]
+//   - [UpdateMessageWidgetData]
+//   - [UpdateTranscribedAudioFile]
 //
 // Example:
 //
@@ -34027,7 +37643,7 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateReadHistoryOutbox: // updateReadHistoryOutbox#2f2f21bf
 //	case *tg.UpdateWebPage: // updateWebPage#7f891213
 //	case *tg.UpdateReadMessagesContents: // updateReadMessagesContents#f8227181
-//	case *tg.UpdateChannelTooLong: // updateChannelTooLong#108d941f
+//	case *tg.UpdateChannelTooLong: // updateChannelTooLong#f4e4e5a
 //	case *tg.UpdateChannel: // updateChannel#635b4c09
 //	case *tg.UpdateNewChannelMessage: // updateNewChannelMessage#62ba04d9
 //	case *tg.UpdateReadChannelInbox: // updateReadChannelInbox#922e6e10
@@ -34166,7 +37782,19 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateNewEphemeralMessage: // updateNewEphemeralMessage#20bcbba1
 //	case *tg.UpdateDeleteEphemeralMessages: // updateDeleteEphemeralMessages#56dbfcf8
 //	case *tg.UpdateEditEphemeralMessage: // updateEditEphemeralMessage#4bbb8f01
+//	case *tg.UpdateEphemeralBotCallbackQuery: // updateEphemeralBotCallbackQuery#7c1079d6
 //	case *tg.UpdateBotStarsSubscription: // updateBotStarsSubscription#6c0d8e23
+//	case *tg.UpdateWalletState: // updateWalletState#6ac3f2aa
+//	case *tg.UpdateSentWalletTransaction: // updateSentWalletTransaction#b1434d4a
+//	case *tg.UpdateWalletGaslessInfo: // updateWalletGaslessInfo#a8ae1cac
+//	case *tg.UpdateWalletTonConnectSession: // updateWalletTonConnectSession#50a38e0e
+//	case *tg.UpdateWalletTonConnectPendingDisconnect: // updateWalletTonConnectPendingDisconnect#d1ee8199
+//	case *tg.UpdateEditForumTopic: // updateEditForumTopic#2366665c
+//	case *tg.UpdateBotWidgetQuery: // updateBotWidgetQuery#b373fe68
+//	case *tg.UpdateInlineBotWidgetQuery: // updateInlineBotWidgetQuery#a5f07e08
+//	case *tg.UpdateBotWidgetCopyQuery: // updateBotWidgetCopyQuery#fa89bef7
+//	case *tg.UpdateMessageWidgetData: // updateMessageWidgetData#bbb078dd
+//	case *tg.UpdateTranscribedAudioFile: // updateTranscribedAudioFile#734c2e7b
 //	default: panic(v)
 //	}
 type UpdateClass interface {
@@ -34364,7 +37992,7 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 		}
 		return &v, nil
 	case UpdateChannelTooLongTypeID:
-		// Decoding updateChannelTooLong#108d941f.
+		// Decoding updateChannelTooLong#f4e4e5a.
 		v := UpdateChannelTooLong{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
@@ -35336,9 +38964,93 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
 		}
 		return &v, nil
+	case UpdateEphemeralBotCallbackQueryTypeID:
+		// Decoding updateEphemeralBotCallbackQuery#7c1079d6.
+		v := UpdateEphemeralBotCallbackQuery{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
 	case UpdateBotStarsSubscriptionTypeID:
 		// Decoding updateBotStarsSubscription#6c0d8e23.
 		v := UpdateBotStarsSubscription{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateWalletStateTypeID:
+		// Decoding updateWalletState#6ac3f2aa.
+		v := UpdateWalletState{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateSentWalletTransactionTypeID:
+		// Decoding updateSentWalletTransaction#b1434d4a.
+		v := UpdateSentWalletTransaction{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateWalletGaslessInfoTypeID:
+		// Decoding updateWalletGaslessInfo#a8ae1cac.
+		v := UpdateWalletGaslessInfo{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateWalletTonConnectSessionTypeID:
+		// Decoding updateWalletTonConnectSession#50a38e0e.
+		v := UpdateWalletTonConnectSession{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateWalletTonConnectPendingDisconnectTypeID:
+		// Decoding updateWalletTonConnectPendingDisconnect#d1ee8199.
+		v := UpdateWalletTonConnectPendingDisconnect{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateEditForumTopicTypeID:
+		// Decoding updateEditForumTopic#2366665c.
+		v := UpdateEditForumTopic{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateBotWidgetQueryTypeID:
+		// Decoding updateBotWidgetQuery#b373fe68.
+		v := UpdateBotWidgetQuery{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateInlineBotWidgetQueryTypeID:
+		// Decoding updateInlineBotWidgetQuery#a5f07e08.
+		v := UpdateInlineBotWidgetQuery{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateBotWidgetCopyQueryTypeID:
+		// Decoding updateBotWidgetCopyQuery#fa89bef7.
+		v := UpdateBotWidgetCopyQuery{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateMessageWidgetDataTypeID:
+		// Decoding updateMessageWidgetData#bbb078dd.
+		v := UpdateMessageWidgetData{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateTranscribedAudioFileTypeID:
+		// Decoding updateTranscribedAudioFile#734c2e7b.
+		v := UpdateTranscribedAudioFile{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
 		}

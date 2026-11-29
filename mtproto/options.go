@@ -49,11 +49,23 @@ type Options struct {
 	DialTimeout time.Duration
 	// ExchangeTimeout is timeout of every key exchange request.
 	ExchangeTimeout time.Duration
-	// SaltFetchInterval is duration between get_future_salts request.
+	// SaltFetchInterval is the duration between get_future_salts requests.
+	//
+	// Zero (default) never sends get_future_salts, like Telegram Desktop:
+	// the server salt is taken from new_session_created and bad_server_salt
+	// (a request with an expired salt is re-sent with the new one). A
+	// positive value fetches future salts every interval, the first time
+	// one interval after the session starts.
 	SaltFetchInterval time.Duration
-	// PingTimeout sets ping_delay_disconnect timeout.
+	// PingTimeout is the time to wait for a pong, after which the connection
+	// is considered dead. Default is 15 seconds.
 	PingTimeout time.Duration
-	// PingInterval is duration between ping_delay_disconnect request.
+	// PingInterval is the duration between ping_delay_disconnect requests.
+	//
+	// Zero (default) pings like Telegram Desktop: every 30–45 seconds (a
+	// random interval in [30s, 45s]) with disconnect_delay 60. A positive
+	// value pings at that fixed interval with disconnect_delay
+	// PingInterval + PingTimeout.
 	PingInterval time.Duration
 	// RequestTimeout is function which returns request timeout for given type ID.
 	RequestTimeout func(req uint32) time.Duration
@@ -68,6 +80,10 @@ type Options struct {
 	MessageID MessageIDSource
 	// Clock is current time source. Defaults to system time.
 	Clock clock.Clock
+	// ServerTime tracks the server time offset; share it between connections
+	// of a client. Defaults to a new ServerTime over Clock. Message ids of the
+	// default MessageID source and the msg_id time check use it.
+	ServerTime *ServerTime
 	// Types map, used in verbose logging of incoming message.
 	Types *tmap.Map
 	// Key that can be used to restore previous connection.
@@ -76,6 +92,15 @@ type Options struct {
 	PermKey crypto.AuthKey
 	// Salt from server that can be used to restore previous connection.
 	Salt int64
+	// SessionState keeps the server session (session_id and seqno) across
+	// reconnects of a connection slot with the same key. Nil starts a new
+	// session on every connect. Not used in PFS mode, where every connection
+	// has a new temporary key.
+	SessionState *SessionState
+	// KeyCreatedAt is the creation time of the permanent key (Key, or PermKey
+	// in PFS mode), Unix seconds; zero if unknown. It is reported back in
+	// Session.KeyCreatedAt and used by the PFS key recovery policy.
+	KeyCreatedAt int64
 
 	// EnablePFS enables Perfect Forward Secrecy using temporary auth keys.
 	EnablePFS bool
@@ -85,6 +110,10 @@ type Options struct {
 
 	// Tracer for OTEL.
 	Tracer trace.Tracer
+
+	// WireTracer observes plaintext messages and lifecycle events of the
+	// connection. Nil (default) disables wire tracing.
+	WireTracer WireTracer
 
 	// Private options.
 
@@ -144,14 +173,8 @@ func (opt *Options) setDefaults() {
 	if opt.ExchangeTimeout == 0 {
 		opt.ExchangeTimeout = exchange.DefaultTimeout
 	}
-	if opt.SaltFetchInterval == 0 {
-		opt.SaltFetchInterval = 1 * time.Hour
-	}
 	if opt.PingTimeout == 0 {
 		opt.PingTimeout = 15 * time.Second
-	}
-	if opt.PingInterval == 0 {
-		opt.PingInterval = 1 * time.Minute
 	}
 	if opt.RequestTimeout == nil {
 		opt.RequestTimeout = func(req uint32) time.Duration {
@@ -164,8 +187,11 @@ func (opt *Options) setDefaults() {
 	if opt.Clock == nil {
 		opt.Clock = clock.System
 	}
+	if opt.ServerTime == nil {
+		opt.ServerTime = NewServerTime(opt.Clock, 0)
+	}
 	if opt.MessageID == nil {
-		opt.MessageID = proto.NewMessageIDGen(opt.Clock.Now)
+		opt.MessageID = proto.NewMessageIDGen(opt.ServerTime.Now)
 	}
 	if opt.TempKeyTTL == 0 {
 		opt.TempKeyTTL = defaultTempKeyTTL

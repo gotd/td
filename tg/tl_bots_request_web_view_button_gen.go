@@ -32,13 +32,23 @@ var (
 )
 
 // BotsRequestWebViewButtonRequest represents TL type `bots.requestWebViewButton#31a2a35e`.
+// Bots may use this method to prepare a peer request button for a Mini App¹, see here
+// »² for more info.
+//
+// Links:
+//  1. https://core.telegram.org/api/bots/webapps
+//  2. https://core.telegram.org/api/bots/buttons#requesting-peers-via-mini-apps
 //
 // See https://core.telegram.org/method/bots.requestWebViewButton for reference.
 type BotsRequestWebViewButtonRequest struct {
-	// UserID field of BotsRequestWebViewButtonRequest.
+	// The user that will use the prepared button in the Mini App
 	UserID InputUserClass
-	// Button field of BotsRequestWebViewButtonRequest.
-	Button KeyboardButtonClass
+	// The button to prepare, an inputKeyboardButtonRequestPeer¹ of any RequestPeerType²
+	//
+	// Links:
+	//  1) https://core.telegram.org/constructor/inputKeyboardButtonRequestPeer
+	//  2) https://core.telegram.org/type/RequestPeerType
+	Button KeyboardButton
 }
 
 // BotsRequestWebViewButtonRequestTypeID is TL type id of BotsRequestWebViewButtonRequest.
@@ -59,7 +69,7 @@ func (r *BotsRequestWebViewButtonRequest) Zero() bool {
 	if !(r.UserID == nil) {
 		return false
 	}
-	if !(r.Button == nil) {
+	if !(r.Button.Zero()) {
 		return false
 	}
 
@@ -78,7 +88,7 @@ func (r *BotsRequestWebViewButtonRequest) String() string {
 // FillFrom fills BotsRequestWebViewButtonRequest from given interface.
 func (r *BotsRequestWebViewButtonRequest) FillFrom(from interface {
 	GetUserID() (value InputUserClass)
-	GetButton() (value KeyboardButtonClass)
+	GetButton() (value KeyboardButton)
 }) {
 	r.UserID = from.GetUserID()
 	r.Button = from.GetButton()
@@ -139,9 +149,6 @@ func (r *BotsRequestWebViewButtonRequest) EncodeBare(b *bin.Buffer) error {
 	if err := r.UserID.Encode(b); err != nil {
 		return fmt.Errorf("unable to encode bots.requestWebViewButton#31a2a35e: field user_id: %w", err)
 	}
-	if r.Button == nil {
-		return fmt.Errorf("unable to encode bots.requestWebViewButton#31a2a35e: field button is nil")
-	}
 	if err := r.Button.Encode(b); err != nil {
 		return fmt.Errorf("unable to encode bots.requestWebViewButton#31a2a35e: field button: %w", err)
 	}
@@ -172,11 +179,9 @@ func (r *BotsRequestWebViewButtonRequest) DecodeBare(b *bin.Buffer) error {
 		r.UserID = value
 	}
 	{
-		value, err := DecodeKeyboardButton(b)
-		if err != nil {
+		if err := r.Button.Decode(b); err != nil {
 			return fmt.Errorf("unable to decode bots.requestWebViewButton#31a2a35e: field button: %w", err)
 		}
-		r.Button = value
 	}
 	return nil
 }
@@ -190,7 +195,7 @@ func (r *BotsRequestWebViewButtonRequest) GetUserID() (value InputUserClass) {
 }
 
 // GetButton returns value of Button field.
-func (r *BotsRequestWebViewButtonRequest) GetButton() (value KeyboardButtonClass) {
+func (r *BotsRequestWebViewButtonRequest) GetButton() (value KeyboardButton) {
 	if r == nil {
 		return
 	}
@@ -198,6 +203,18 @@ func (r *BotsRequestWebViewButtonRequest) GetButton() (value KeyboardButtonClass
 }
 
 // BotsRequestWebViewButton invokes method bots.requestWebViewButton#31a2a35e returning error if any.
+// Bots may use this method to prepare a peer request button for a Mini App¹, see here
+// »² for more info.
+//
+// Links:
+//  1. https://core.telegram.org/api/bots/webapps
+//  2. https://core.telegram.org/api/bots/buttons#requesting-peers-via-mini-apps
+//
+// Possible errors:
+//
+//	400 BUTTON_INVALID: The specified button is invalid.
+//	400 USER_BOT_REQUIRED: This method can only be called by a bot.
+//	400 USER_ID_INVALID: The provided user ID is invalid.
 //
 // See https://core.telegram.org/method/bots.requestWebViewButton for reference.
 func (c *Client) BotsRequestWebViewButton(ctx context.Context, request *BotsRequestWebViewButtonRequest) (*BotsRequestedButton, error) {

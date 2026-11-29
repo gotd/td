@@ -65,11 +65,17 @@ type MessagesForwardMessagesRequest struct {
 	// Links:
 	//  1) https://core.telegram.org/bots/faq#how-can-i-message-all-of-my-bot-39s-subscribers-at-once
 	AllowPaidFloodskip bool
+	// FromEphemeral field of MessagesForwardMessagesRequest.
+	FromEphemeral bool
 	// Source of messages
 	FromPeer InputPeerClass
 	// IDs of messages
 	ID []int
-	// Random ID to prevent resending of messages
+	// Random ID to prevent resending of messages. See here »¹ for more info on random ID
+	// deduplication and updateMessageID mapping.
+	//
+	// Links:
+	//  1) https://core.telegram.org/api/updates#updatemessageid-updates
 	RandomID []int64
 	// Destination peer
 	ToPeer InputPeerClass
@@ -181,6 +187,9 @@ func (f *MessagesForwardMessagesRequest) Zero() bool {
 	if !(f.AllowPaidFloodskip == false) {
 		return false
 	}
+	if !(f.FromEphemeral == false) {
+		return false
+	}
 	if !(f.FromPeer == nil) {
 		return false
 	}
@@ -245,6 +254,7 @@ func (f *MessagesForwardMessagesRequest) FillFrom(from interface {
 	GetDropMediaCaptions() (value bool)
 	GetNoforwards() (value bool)
 	GetAllowPaidFloodskip() (value bool)
+	GetFromEphemeral() (value bool)
 	GetFromPeer() (value InputPeerClass)
 	GetID() (value []int)
 	GetRandomID() (value []int64)
@@ -267,6 +277,7 @@ func (f *MessagesForwardMessagesRequest) FillFrom(from interface {
 	f.DropMediaCaptions = from.GetDropMediaCaptions()
 	f.Noforwards = from.GetNoforwards()
 	f.AllowPaidFloodskip = from.GetAllowPaidFloodskip()
+	f.FromEphemeral = from.GetFromEphemeral()
 	f.FromPeer = from.GetFromPeer()
 	f.ID = from.GetID()
 	f.RandomID = from.GetRandomID()
@@ -372,6 +383,11 @@ func (f *MessagesForwardMessagesRequest) TypeInfo() tdp.Type {
 			Null:       !f.Flags.Has(19),
 		},
 		{
+			Name:       "FromEphemeral",
+			SchemaName: "from_ephemeral",
+			Null:       !f.Flags.Has(25),
+		},
+		{
 			Name:       "FromPeer",
 			SchemaName: "from_peer",
 		},
@@ -463,6 +479,9 @@ func (f *MessagesForwardMessagesRequest) SetFlags() {
 	}
 	if !(f.AllowPaidFloodskip == false) {
 		f.Flags.Set(19)
+	}
+	if !(f.FromEphemeral == false) {
+		f.Flags.Set(25)
 	}
 	if !(f.TopMsgID == 0) {
 		f.Flags.Set(9)
@@ -612,6 +631,7 @@ func (f *MessagesForwardMessagesRequest) DecodeBare(b *bin.Buffer) error {
 	f.DropMediaCaptions = f.Flags.Has(12)
 	f.Noforwards = f.Flags.Has(14)
 	f.AllowPaidFloodskip = f.Flags.Has(19)
+	f.FromEphemeral = f.Flags.Has(25)
 	{
 		value, err := DecodeInputPeer(b)
 		if err != nil {
@@ -864,6 +884,25 @@ func (f *MessagesForwardMessagesRequest) GetAllowPaidFloodskip() (value bool) {
 	return f.Flags.Has(19)
 }
 
+// SetFromEphemeral sets value of FromEphemeral conditional field.
+func (f *MessagesForwardMessagesRequest) SetFromEphemeral(value bool) {
+	if value {
+		f.Flags.Set(25)
+		f.FromEphemeral = true
+	} else {
+		f.Flags.Unset(25)
+		f.FromEphemeral = false
+	}
+}
+
+// GetFromEphemeral returns value of FromEphemeral conditional field.
+func (f *MessagesForwardMessagesRequest) GetFromEphemeral() (value bool) {
+	if f == nil {
+		return
+	}
+	return f.Flags.Has(25)
+}
+
 // GetFromPeer returns value of FromPeer field.
 func (f *MessagesForwardMessagesRequest) GetFromPeer() (value InputPeerClass) {
 	if f == nil {
@@ -1108,10 +1147,10 @@ func (f *MessagesForwardMessagesRequest) GetSuggestedPost() (value SuggestedPost
 //	400 GROUPED_MEDIA_INVALID: Invalid grouped media.
 //	400 INPUT_USER_DEACTIVATED: The specified user was deleted.
 //	400 MEDIA_EMPTY: The provided media object is invalid.
+//	400 MEDIA_FILE_INVALID: The specified media file is invalid.
 //	400 MESSAGE_IDS_EMPTY: No message ids were provided.
 //	400 MESSAGE_ID_INVALID: The provided message id is invalid.
 //	400 MSG_ID_INVALID: Invalid message ID provided.
-//	500 NEED_DOC_INVALID:
 //	406 PAYMENT_UNSUPPORTED: A detailed description of the error will be received separately as described here ».
 //	406 PEER_ID_INVALID: The provided peer id is invalid.
 //	403 PREMIUM_ACCOUNT_REQUIRED: A premium account is required to execute this action.
@@ -1133,6 +1172,7 @@ func (f *MessagesForwardMessagesRequest) GetSuggestedPost() (value SuggestedPost
 //	406 TOPIC_CLOSED: This topic was closed, you can't send messages to it anymore.
 //	406 TOPIC_DELETED: The specified topic was deleted.
 //	400 USER_BANNED_IN_CHANNEL: You're banned from sending messages in supergroups/channels.
+//	400 USER_BOT_TO_BOT_DISABLED: Bot-to-bot messaging is disabled because one of the two bots hasn't enabled the Bot to Bot setting in @BotFather.
 //	403 USER_IS_BLOCKED: You were blocked by this user.
 //	400 USER_IS_BOT: Bots can't send messages to other bots.
 //	403 VOICE_MESSAGES_FORBIDDEN: This user's privacy settings forbid you from sending voice messages.

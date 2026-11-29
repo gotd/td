@@ -138,14 +138,27 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 
 	// Start retrying.
 	sent, err := e.retryUntilAck(retryCtx, req)
-	if err != nil && !errors.Is(err, retryCtx.Err()) {
+	var limitErr *RetryLimitReachedErr
+	switch {
+	case errors.As(err, &limitErr):
+		// The server did not acknowledge the request after all resends, but
+		// the connection is alive (a dead one is closed by pings and closes
+		// the engine). The server may still be processing it: a slow
+		// updates.getChannelDifference was answered 30–60 s later in
+		// production. Like TDLib and Telegram Desktop, stop resending and
+		// keep waiting for the result, bounded by ctx and engine close,
+		// instead of failing a request the server answers.
+		logger.Warn(ctx, "Request not acknowledged after retries, waiting for the result",
+			log.Int("retries", limitErr.Retries),
+		)
+		sent = true
+	case err != nil && !errors.Is(err, retryCtx.Err()):
 		// If the retryCtx was canceled, then one of two things happened:
 		//   1. User canceled the parent context.
 		//   2. The RPC result came and callback canceled retryCtx.
 		//
-		// If this is not a Context’s error, most likely we did not receive ack
-		// and exceeded the limit of attempts to send a request,
-		// or could not write data to the connection, so we return an error.
+		// If this is not a Context’s error, we could not write data to the
+		// connection, so we return an error.
 		return errors.Wrap(err, "retryUntilAck")
 	}
 
@@ -253,7 +266,7 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 
 				retries++
 				if retries >= e.maxRetries {
-					logger.Error(ctx, "Retry limit reached", log.Int64("msg_id", req.MsgID))
+					logger.Debug(ctx, "Retry limit reached")
 					return &RetryLimitReachedErr{
 						Retries: retries,
 					}
@@ -282,6 +295,41 @@ func (e *Engine) NotifyResult(msgID int64, b *bin.Buffer) error {
 	}
 
 	return fn(b, nil)
+}
+
+// NotifyErrorAll notifies every pending request about rpcErr, e.g. when the
+// session they were sent in is gone and they must be sent again in a new one.
+func (e *Engine) NotifyErrorAll(rpcErr error) {
+	e.mux.Lock()
+	handlers := make([]func(*bin.Buffer, error) error, 0, len(e.rpc))
+	for _, fn := range e.rpc {
+		handlers = append(handlers, fn)
+	}
+	e.mux.Unlock()
+
+	for _, fn := range handlers {
+		// Callback with rpcError always return nil.
+		_ = fn(nil, rpcErr)
+	}
+}
+
+// NotifyErrorBefore notifies pending requests with msg_id less than msgID
+// about rpcErr, e.g. requests sent in a server session that was replaced
+// (new_session_created with first_msg_id).
+func (e *Engine) NotifyErrorBefore(msgID int64, rpcErr error) {
+	e.mux.Lock()
+	var handlers []func(*bin.Buffer, error) error
+	for id, fn := range e.rpc {
+		if id < msgID {
+			handlers = append(handlers, fn)
+		}
+	}
+	e.mux.Unlock()
+
+	for _, fn := range handlers {
+		// Callback with rpcError always return nil.
+		_ = fn(nil, rpcErr)
+	}
 }
 
 // NotifyError notifies engine about received RPC error.

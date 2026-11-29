@@ -4,8 +4,7 @@ import (
 	"context"
 	"io"
 	"io/fs"
-
-	"go.uber.org/atomic"
+	"sync/atomic"
 
 	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/telegram/uploader/source"
@@ -39,14 +38,14 @@ func (f uploadOptionFunc) apply(ctx context.Context, b uploadBuilder) (tg.InputF
 	return f(ctx, b)
 }
 
-type fileCache atomic.Value
+type fileCache struct{ v atomic.Value }
 
 func (r *fileCache) Store(result tg.InputFileClass) {
-	r.Value.Store(result)
+	r.v.Store(result)
 }
 
 func (r *fileCache) Load() (result tg.InputFileClass, ok bool) {
-	result, ok = r.Value.Load().(tg.InputFileClass)
+	result, ok = r.v.Load().(tg.InputFileClass)
 	return
 }
 
@@ -93,8 +92,10 @@ func FromFS(filesystem fs.FS, path string) UploadOption {
 }
 
 // FromReader uploads file from given io.Reader.
-// NB: totally stream should not exceed the limit for
-// small files (10 MB as docs says, may be a bit bigger).
+// With the default uploader, in-memory byte and string readers report their
+// remaining size. Readers of unknown size stream as inputFileBig without an MD5
+// checksum, which can affect how Telegram classifies animations and video notes.
+// Use FromFile when file metadata is available.
 func FromReader(name string, r io.Reader) UploadOption {
 	return Upload(func(ctx context.Context, b Uploader) (tg.InputFileClass, error) {
 		return b.FromReader(ctx, name, r)

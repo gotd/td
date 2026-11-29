@@ -26,10 +26,27 @@ func (c clientHandler) OnMessage(b *bin.Buffer) error {
 	return c.client.handleUpdates(b)
 }
 
+// OnMessageInfo implements mtproto.MessageInfoHandler.
+func (c clientHandler) OnMessageInfo(info mtproto.MessageInfo, b *bin.Buffer) error {
+	return c.client.handleUpdatesInfo(info, b)
+}
+
 func (c *Client) asHandler() manager.Handler {
 	return clientHandler{
 		client: c,
 	}
+}
+
+// primaryHandler is the handler of the primary connection: it also recovers
+// updates when the server starts a new session.
+type primaryHandler struct {
+	clientHandler
+}
+
+// OnNewSession implements manager.NewSessionHandler.
+func (c primaryHandler) OnNewSession(int64) error {
+	c.client.onPrimaryNewSession()
+	return nil
 }
 
 type cdnClientHandler struct {
@@ -87,32 +104,57 @@ func (c *Client) primaryDC(dc int) mtproto.Dialer {
 	}
 }
 
+// createPrimaryConn creates primary connection and records its DC in
+// c.connDC, so callers must hold connMux (or own c exclusively).
 func (c *Client) createPrimaryConn(setup manager.SetupCallback) pool.Conn {
-	return c.createConn(0, c.defaultMode, setup, c.onDead)
+	conn, dc := c.createConnWith(0, c.defaultMode, nil, setup, func(dc int, err error) {
+		c.notifyConnDead(ConnDeadEvent{DC: dc, Kind: ConnKindPrimary, Err: err})
+	})
+	c.connDC = dc
+	return conn
 }
 
-func (c *Client) createConn(
+// createConnWith creates connection that uses primary session and returns
+// it with the DC of the session it was created for.
+//
+// If dialer is nil, primary DC dialer is used.
+func (c *Client) createConnWith(
 	id int64,
 	mode manager.ConnMode,
+	dialer mtproto.Dialer,
 	setup manager.SetupCallback,
-	onDead func(error),
-) pool.Conn {
+	onDead func(dc int, err error),
+) (pool.Conn, int) {
+	// Load the session once, so that options, dialer and reported DC match.
 	opts, s := c.session.Options(c.opts)
 	opts.Logger = c.log.Named("conn").With(
 		log.Int64("conn_id", id),
 		log.Int("dc_id", s.DC),
 	).Logger()
+	if dialer == nil {
+		dialer = c.primaryDC(s.DC)
+	}
 
+	dc := s.DC
+	opts.SessionState = c.acquireSessionState(dc)
+	handler := c.asHandler()
+	if id == 0 {
+		handler = primaryHandler{clientHandler: clientHandler{client: c}}
+	}
+	var onConnDead func(error)
+	if onDead != nil {
+		onConnDead = func(err error) { onDead(dc, err) }
+	}
 	return c.create(
-		c.primaryDC(s.DC), mode, c.appID,
+		dialer, mode, c.appID,
 		opts, manager.ConnOptions{
-			DC:      s.DC,
+			DC:      dc,
 			Test:    c.testDC,
 			Layer:   c.layer,
 			Device:  c.device,
-			Handler: c.asHandler(),
+			Handler: handler,
 			Setup:   setup,
-			OnDead:  onDead,
+			OnDead:  onConnDead,
 		},
-	)
+	), dc
 }
