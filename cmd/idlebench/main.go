@@ -1,8 +1,11 @@
+//go:build linux
+
 // Command idlebench measures the memory and CPU overhead of idle clients.
 //
 // It starts an in-process tgtest cluster in a child process, connects -n
 // telegram.Client instances to it over loopback TCP, leaves them idle for
-// -idle and reports the cost per client. Only the client side is measured:
+// -idle and reports the cost per client (Linux only: it reads /proc and
+// getrusage). Only the client side is measured:
 // the server runs in its own process. PFS is not covered, as tgtest does
 // not implement auth.bindTempAuthKey.
 //
