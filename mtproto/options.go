@@ -58,7 +58,11 @@ type Options struct {
 	// one interval after the session starts.
 	SaltFetchInterval time.Duration
 	// PingTimeout is the time to wait for a pong, after which the connection
-	// is considered dead. Default is 15 seconds.
+	// is considered dead if nothing was received over it meanwhile. Like
+	// Telegram Desktop, a connection that keeps receiving data is alive: the
+	// pong is then waited for as long as data comes, up to 45 seconds after
+	// the ping (or PingInterval, if it is set and longer than PingTimeout).
+	// Default is 15 seconds.
 	PingTimeout time.Duration
 	// PingInterval is the duration between ping_delay_disconnect requests.
 	//

@@ -277,6 +277,7 @@ func (c *Conn) readLoop(ctx context.Context) (err error) {
 		// Taken before decryption and scheduling of the handler goroutine,
 		// so handlers can measure how long the message waited in the client.
 		received := c.clock.Now()
+		c.lastReceived.Store(received.UnixNano())
 
 		handlers.Add(1)
 		go func() {

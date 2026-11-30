@@ -140,6 +140,10 @@ type Conn struct {
 	pingTimeout time.Duration
 	// pingInterval is duration between ping_delay_disconnect request.
 	pingInterval time.Duration
+	// lastReceived is the local time (unix nanoseconds) when the transport
+	// last returned data: while data comes, the connection is alive even if
+	// a pong is late.
+	lastReceived atomic.Int64
 
 	// gotSession is a signal channel for wait for handleSessionCreated message.
 	gotSession *tdsync.Ready
