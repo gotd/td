@@ -81,6 +81,7 @@ type Client struct {
 	// Migration state.
 	migrationTimeout time.Duration // immutable
 	filePoolSize     int64         // immutable
+	fileRegularOnly  bool          // immutable
 	// requestTimeout returns response deadline of request, may be nil.
 	requestTimeout func(input bin.Encoder) time.Duration // immutable
 	// restartSem serializes restarts on request timeout, a 1-slot semaphore
@@ -275,6 +276,7 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		layer:                  opt.Layer,
 		migrationTimeout:       opt.MigrationTimeout,
 		filePoolSize:           opt.FilePoolSize,
+		fileRegularOnly:        opt.FileDCRegularOnly,
 		requestTimeout:         opt.RequestTimeout,
 		noUpdatesMode:          opt.NoUpdates,
 		mw:                     opt.Middlewares,
@@ -377,6 +379,7 @@ func (c *Client) init() {
 		c.filePoolSize = defaultFilePoolSize
 	}
 	c.filePools = newDCPoolCache(c.filePoolSize, poolKindFile)
+	c.filePools.media = !c.fileRegularOnly
 	c.fileInvokers = map[int]tg.Invoker{}
 	c.cdnPools = newCDNPoolManager()
 	// CDN key cache is cold-started and filled lazily on first CDN pool create.

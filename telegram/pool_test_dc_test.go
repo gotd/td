@@ -64,6 +64,9 @@ func TestClientPoolPassesTestDC(t *testing.T) {
 			raw[0] = 42
 			client.session.Store(pool.Session{DC: 2, AuthKey: raw.WithID()})
 			client.onTransfer = noopOnTransfer
+			cfg := client.cfg.Load()
+			cfg.DCOptions = append(cfg.DCOptions, tg.DCOption{ID: 10, IPAddress: "10m", MediaOnly: true})
+			client.cfg.Store(cfg)
 
 			for _, open := range []func() (CloseInvoker, error){
 				func() (CloseInvoker, error) { return client.DC(ctx, 10, 1) },

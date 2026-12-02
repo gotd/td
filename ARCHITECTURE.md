@@ -78,7 +78,11 @@ It owns all of the behavior that the lower layers deliberately leave out:
   resolvers, plain/WebSocket/MTProxy protocols, and migration/redirect
   handling.
 - **Connection pooling** — multiple connections per DC and per-CDN DC pools
-  built on the `pool` package (`pool.go`, `cdn_pool_manager.go`).
+  built on the `pool` package (`pool.go`, `cdn_pool_manager.go`). File pools
+  (`Client.FileDC`, `file_dc.go`, `sub_conns.go`) connect to the media-only
+  addresses of a DC where the config lists them, as the official clients do
+  for files: Telegram limits `upload.getFile` through the regular addresses
+  to a few MiB/s per account.
 - **Session storage** ([`session`](session)) — persisting and restoring the
   `auth_key` and DC info so logins survive restarts.
 - **Middlewares** (`middleware.go`) — `Invoker` decorators for rate limiting,
@@ -116,7 +120,8 @@ type Invoker interface {
 acquires and releases connections, replaces dead ones, and load-balances
 requests across them. `telegram.Client` uses it for both the primary DC and CDN
 DCs. The pool is transport-agnostic: it is parameterized by a connection
-constructor and only deals in the `Conn` `Invoke` interface.
+constructor and only deals in the `Conn` `Invoke` interface. A pool connection
+carries one request at a time, so N requests in flight need N connections.
 
 ### Connection: `mtproto`
 

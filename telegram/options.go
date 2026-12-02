@@ -97,6 +97,14 @@ type Options struct {
 	// FilePoolSize is the max number of connections of each pool returned by
 	// Client.FileDC. Defaults to 4.
 	FilePoolSize int64
+	// FileDCRegularOnly makes Client.FileDC connect to the regular addresses
+	// of a DC even where help.getConfig lists media-only ones.
+	//
+	// By default FileDC uses the media-only addresses where the config of
+	// the client has them, as Telegram Desktop, Android and tdlib do for
+	// files: Telegram limits upload.getFile through the regular addresses
+	// to a few MiB/s per account with FLOOD_WAIT, and not through these.
+	FileDCRegularOnly bool
 
 	// Random is random source. Defaults to crypto.
 	Random io.Reader
