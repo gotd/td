@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -625,5 +626,68 @@ func TestRPCRetryLimitContextDone(t *testing.T) {
 			dropped <- req.MsgID
 			return nil
 		},
+	}, server, client)
+}
+
+// A resend waits for the backlog of the connection: the ack can't come
+// before the data written ahead of the request reaches the server.
+func TestRPCRetryWaitsForBacklog(t *testing.T) {
+	clock := neo.NewTime(defaultNow)
+	observer := clock.Observe()
+	log := zaptest.NewLogger(t)
+
+	var backlog atomic.Int64
+	backlog.Store(int64(10 * time.Second))
+
+	server := func(t *testing.T, e *Engine, incoming <-chan request) error {
+		want := request{
+			MsgID: msgID,
+			SeqNo: seqNo,
+			Input: &mt.PingRequest{PingID: pingID},
+		}
+		require.Equal(t, want, <-incoming)
+		<-observer
+
+		// The backlog postpones the resend.
+		// neo does not report a timer reset, so wait for the engine to
+		// handle the expiry before moving the clock again.
+		for i := 0; i < 2; i++ {
+			clock.Travel(time.Second * 3)
+			select {
+			case r := <-incoming:
+				e.ForceClose()
+				return errors.Errorf("resent behind the backlog: %+v", r)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+
+		// The backlog is answered: the request is resent.
+		backlog.Store(0)
+		clock.Travel(time.Second * 3)
+		require.Equal(t, want, <-incoming)
+
+		var b bin.Buffer
+		if err := b.Encode(&mt.Pong{MsgID: msgID, PingID: pingID}); err != nil {
+			return err
+		}
+		return e.NotifyResult(msgID, &b)
+	}
+
+	client := func(t *testing.T, e *Engine) error {
+		var out mt.Pong
+		return e.Do(context.TODO(), Request{
+			MsgID:  msgID,
+			SeqNo:  seqNo,
+			Input:  &mt.PingRequest{PingID: pingID},
+			Output: &out,
+		})
+	}
+
+	runTest(t, Options{
+		RetryInterval: time.Second * 3,
+		MaxRetries:    5,
+		Clock:         clock,
+		Logger:        logzap.New(log.Named("rpc")),
+		Backlog:       func() time.Duration { return time.Duration(backlog.Load()) },
 	}, server, client)
 }

@@ -246,6 +246,9 @@ func New(dialer Dialer, opt Options) *Conn {
 			MaxRetries:    opt.MaxRetries,
 			Clock:         opt.Clock,
 			DropHandler:   conn.dropRPC,
+			Backlog: func() time.Duration {
+				return sendTime(conn.unanswered.Bytes())
+			},
 		})
 	}
 

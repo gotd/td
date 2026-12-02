@@ -15,6 +15,10 @@ type Options struct {
 	Logger        log.Logger
 	Clock         clock.Clock
 	DropHandler   DropHandler
+	// Backlog returns how long the data already written to the connection
+	// may take to reach the server. A request is not acknowledged before
+	// its own data arrives, so a resend is postponed by it. Nil is zero.
+	Backlog func() time.Duration
 }
 
 func (cfg *Options) setDefaults() {
@@ -29,6 +33,9 @@ func (cfg *Options) setDefaults() {
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = clock.System
+	}
+	if cfg.Backlog == nil {
+		cfg.Backlog = func() time.Duration { return 0 }
 	}
 	if cfg.DropHandler == nil {
 		cfg.DropHandler = NopDrop
