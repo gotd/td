@@ -346,16 +346,28 @@ func (e *Engine) NotifyErrorBefore(msgID int64, rpcErr error) {
 
 // NotifyError notifies engine about received RPC error.
 func (e *Engine) NotifyError(msgID int64, rpcErr error) {
+	if !e.TryNotifyError(msgID, rpcErr) {
+		e.log.Warn(context.Background(), "rpc callback not set",
+			log.Int64("msg_id", msgID),
+			log.Error(rpcErr),
+		)
+	}
+}
+
+// TryNotifyError is NotifyError for a message that may be no request, e.g.
+// a ping rejected by bad_server_salt: it reports whether a request waited
+// for msgID, and logs nothing if none did.
+func (e *Engine) TryNotifyError(msgID int64, rpcErr error) bool {
 	e.mux.Lock()
 	fn, ok := e.rpc[msgID]
 	e.mux.Unlock()
 	if !ok {
-		e.log.Warn(context.Background(), "rpc callback not set", log.Int64("msg_id", msgID))
-		return
+		return false
 	}
 
 	// Callback with rpcError always return nil.
 	_ = fn(nil, rpcErr)
+	return true
 }
 
 // Close gracefully closes the engine.

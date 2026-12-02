@@ -691,3 +691,25 @@ func TestRPCRetryWaitsForBacklog(t *testing.T) {
 		Backlog:       func() time.Duration { return time.Duration(backlog.Load()) },
 	}, server, client)
 }
+
+func TestEngineTryNotifyError(t *testing.T) {
+	sent := make(chan int64, 1)
+	e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+		sent <- msgID
+		return nil
+	}, Options{RetryInterval: time.Hour})
+	defer e.ForceClose()
+
+	errNotRequest := errors.New("not a request")
+	require.False(t, e.TryNotifyError(1, errNotRequest), "no request waits for msg 1")
+
+	done := make(chan error, 1)
+	go func() {
+		var out mt.Pong
+		done <- e.Do(context.Background(), Request{MsgID: 2, Input: &mt.PingRequest{PingID: 1}, Output: &out})
+	}()
+	require.Equal(t, int64(2), <-sent)
+	errRejected := errors.New("rejected")
+	require.True(t, e.TryNotifyError(2, errRejected))
+	require.ErrorIs(t, <-done, errRejected)
+}
