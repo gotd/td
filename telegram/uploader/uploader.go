@@ -35,7 +35,6 @@ func NewUploader(rpc Client) *Uploader {
 			return crypto.RandInt64(crypto.DefaultRand())
 		},
 		src:          source.NewHTTPSource(),
-		threads:      1,
 		autoPartSize: true,
 	}
 	u.setPartSize(defaultPartSize)
@@ -61,7 +60,12 @@ func (u *Uploader) WithSource(src source.Source) *Uploader {
 	return u
 }
 
-// WithThreads sets uploading goroutines limit per upload.
+// WithThreads sets how many parts of an upload are sent at a time.
+//
+// By default, as many parts as fit into 8 MiB, like Telegram for Android
+// (FileUploadOperation): the speed of an upload is about the bytes in
+// flight divided by the round-trip time, so one part at a time over a
+// connection with a ping of 100 ms gives at most 1 MiB/s with 128 KiB parts.
 func (u *Uploader) WithThreads(threads int) *Uploader {
 	if threads > 0 {
 		u.threads = threads
@@ -97,7 +101,7 @@ func (u *Uploader) Upload(ctx context.Context, upload *Upload) (tg.InputFileClas
 	// Automatically grow part size for large files to keep the number of parts
 	// within the limit, unless the part size was set explicitly.
 	// See https://github.com/gotd/td/issues/816.
-	if u.autoPartSize && upload.totalBytes > 0 {
+	if u.autoPartSize {
 		if grown := computePartSize(upload.totalBytes); grown != partSize {
 			partSize = grown
 			pool = bin.NewPool(grown)
@@ -123,9 +127,21 @@ func (u *Uploader) Upload(ctx context.Context, upload *Upload) (tg.InputFileClas
 	return u.uploadBig(ctx, upload)
 }
 
+// uploadThreads returns how many parts of the upload are sent at a time.
+func (u *Uploader) uploadThreads(upload *Upload) int {
+	if u.threads > 0 {
+		return u.threads
+	}
+	threads := max(1, inFlightBudget/upload.partSize)
+	if upload.totalParts > 0 {
+		threads = min(threads, upload.totalParts)
+	}
+	return threads
+}
+
 func (u *Uploader) uploadSmall(ctx context.Context, upload *Upload) (tg.InputFileClass, error) {
 	h := md5.New() // #nosec G401
-	if err := u.smallLoop(ctx, h, upload); err != nil {
+	if err := u.loop(ctx, u.uploadThreads(upload), upload, h); err != nil {
 		return nil, err
 	}
 
@@ -138,7 +154,7 @@ func (u *Uploader) uploadSmall(ctx context.Context, upload *Upload) (tg.InputFil
 }
 
 func (u *Uploader) uploadBig(ctx context.Context, upload *Upload) (tg.InputFileClass, error) {
-	if err := u.bigLoop(ctx, u.threads, upload); err != nil {
+	if err := u.loop(ctx, u.uploadThreads(upload), upload, nil); err != nil {
 		return nil, err
 	}
 

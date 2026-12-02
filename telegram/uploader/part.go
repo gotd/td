@@ -17,6 +17,9 @@ const (
 	partsLimit = constant.UploadMaxParts
 
 	defaultPartSize = 128 * 1024 // 128 KB
+	// inFlightBudget is how many bytes of parts are sent at a time by
+	// default, as maxUploadingKBytes of Telegram for Android.
+	inFlightBudget = 8 * 1024 * 1024
 	// The file’s binary content is then split into parts. All parts must have the same size (part_size)
 	// and the following conditions must be met:
 
@@ -53,21 +56,19 @@ func computeParts(partSize int, total int64) int {
 	return int(parts)
 }
 
-// computePartSize returns the smallest valid part size that keeps the number of
-// parts within partsLimit for the given total size.
-//
-// Starting from defaultPartSize, it doubles the part size (staying a valid
-// power-of-two divisor of MaximumPartSize) until the file fits into partsLimit
-// parts or MaximumPartSize is reached. This prevents FILE_PARTS_INVALID on large
-// files uploaded with the default part size.
+// computePartSize returns the automatic part size for the given total size:
+// MaximumPartSize for a big file or a stream of unknown (negative) size, as
+// Telegram for Android (minUploadChunkSizeBig: each part costs about the same
+// time on the server), which also keeps any file up to the size limit within
+// partsLimit parts; defaultPartSize for a small one, which has at most 80
+// parts of it.
 //
 // See https://core.telegram.org/api/files#uploading-files.
 func computePartSize(total int64) int {
-	partSize := defaultPartSize
-	for partSize < MaximumPartSize && computeParts(partSize, total) > partsLimit {
-		partSize *= 2
+	if total < 0 || total > bigFileLimit {
+		return MaximumPartSize
 	}
-	return partSize
+	return defaultPartSize
 }
 
 func (u *Uploader) initUpload(upload *Upload, partSize int, pool *bin.Pool) error {

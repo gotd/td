@@ -39,12 +39,10 @@ func Test_computePartSize(t *testing.T) {
 	}{
 		{"Empty", 0, defaultPartSize},
 		{"Small", 1 * mb, defaultPartSize},
-		// Exactly at default capacity (128 KB * 3999 ≈ 499.9 MB): stays default.
-		{"FitsDefaultExact", int64(defaultPartSize) * partsLimit, defaultPartSize},
-		// One byte over default capacity: must grow to the next part size.
-		{"GrowsJustAbove", int64(defaultPartSize)*partsLimit + 1, 256 * 1024},
-		// ~1.5 GB requires 512 KB parts.
-		{"GrowsTo512K", 1536 * mb, MaximumPartSize},
+		{"SmallLimit", bigFileLimit, defaultPartSize},
+		// Big files use the largest part, as Telegram for Android.
+		{"Big", bigFileLimit + 1, MaximumPartSize},
+		{"Stream", -1, MaximumPartSize},
 		// Exactly at max capacity (512 KB * 3999 ≈ 1.95 GB): largest size that
 		// still fits within the parts limit at the maximum part size.
 		{"MaxFile", int64(MaximumPartSize) * partsLimit, MaximumPartSize},
