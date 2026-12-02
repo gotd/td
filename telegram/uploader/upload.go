@@ -52,14 +52,6 @@ type Upload struct {
 	from io.Reader // immutable
 }
 
-func (u *Upload) confirmSmall(bytes int) ProgressState {
-	u.confirmedMux.Lock()
-	defer u.confirmedMux.Unlock()
-
-	u.confirmedParts++
-	return u.confirmLocked(u.confirmedParts, bytes)
-}
-
 func (u *Upload) confirm(part, bytes int) ProgressState {
 	u.confirmedMux.Lock()
 	defer u.confirmedMux.Unlock()

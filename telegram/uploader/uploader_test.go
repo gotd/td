@@ -10,14 +10,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"testing/fstest"
 
 	"github.com/go-faster/errors"
 	"github.com/stretchr/testify/require"
 
-	"github.com/gotd/td/syncio"
 	"github.com/gotd/td/telegram/uploader/source"
 	"github.com/gotd/td/testutil"
 	"github.com/gotd/td/tg"
@@ -26,49 +24,47 @@ import (
 type mockClient struct {
 	err bool
 
-	// Upload state.
-	buf   *syncio.BufWriterAt
-	parts []atomic.Int64
-
-	partSize    int
-	partSizeMux sync.Mutex
+	// Received parts by number.
+	mux   sync.Mutex
+	parts map[int][]byte
 }
 
 func newMockClient(err bool) *mockClient {
 	return &mockClient{
 		err:   err,
-		buf:   &syncio.BufWriterAt{},
-		parts: make([]atomic.Int64, partsLimit+1),
+		parts: map[int][]byte{},
 	}
 }
 
 var testErr = testutil.TestError()
 
 func (m *mockClient) write(part int, data []byte) error {
-	m.partSizeMux.Lock()
-	if m.partSize == 0 {
-		m.partSize = len(data)
-	} else if m.partSize != len(data) {
-		m.partSizeMux.Unlock()
-
-		return errors.Errorf(
-			"invalid part size, expected %d, got %d",
-			m.partSize, len(data),
-		)
+	m.mux.Lock()
+	defer m.mux.Unlock()
+	if part < 0 || part >= partsLimit {
+		return errors.Errorf("invalid part %d", part)
 	}
-	partSize := m.partSize
-	m.partSizeMux.Unlock()
+	m.parts[part] = append([]byte(nil), data...)
+	return nil
+}
 
-	// Every part have ID which is offset in partSize from start of file.
-	// But maximal ID is 3999, so part ID for big files can overflow.
-	// We use parts array to count received parts by ID to compute the offset.
-	rangeOffset := int(m.parts[part].Add(1) - 1)
-
-	// If rangeOffset is zero, so offset will be zero, part ID received first time.
-	// Otherwise, we count next range offset.
-	offset := rangeOffset * partsLimit * partSize
-	_, err := m.buf.WriteAt(data, int64(part*partSize+offset))
-	return err
+// Bytes returns the uploaded file: parts are sent in any order, all but the
+// last one of the same size.
+func (m *mockClient) Bytes() ([]byte, error) {
+	m.mux.Lock()
+	defer m.mux.Unlock()
+	var out []byte
+	for i := range len(m.parts) {
+		p, ok := m.parts[i]
+		if !ok {
+			return nil, errors.Errorf("part %d is missing", i)
+		}
+		if i < len(m.parts)-1 && len(p) != len(m.parts[0]) {
+			return nil, errors.Errorf("part %d has size %d, want %d", i, len(p), len(m.parts[0]))
+		}
+		out = append(out, p...)
+	}
+	return out, nil
 }
 
 func (m *mockClient) UploadSaveFilePart(ctx context.Context, request *tg.UploadSaveFilePartRequest) (bool, error) {
@@ -284,6 +280,9 @@ func TestUploader(t *testing.T) {
 		name   string
 		action func(b *Uploader) *Uploader
 	}{
+		{"Default", func(b *Uploader) *Uploader {
+			return b
+		}},
 		{"OneThread", func(b *Uploader) *Uploader {
 			return b.WithThreads(1)
 		}},
@@ -308,8 +307,10 @@ func TestUploader(t *testing.T) {
 							}
 
 							require.NoError(t, err)
+							uploaded, err := client.Bytes()
+							require.NoError(t, err)
 							require.Truef(
-								t, bytes.Equal(test.data, client.buf.Bytes()),
+								t, bytes.Equal(test.data, uploaded),
 								"expected uploaded and given equal",
 							)
 						})

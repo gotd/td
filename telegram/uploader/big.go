@@ -19,17 +19,31 @@ type part struct {
 	upload *Upload
 }
 
-func (u *Uploader) uploadBigFilePart(ctx context.Context, p part) (int, error) {
+// uploadPart sends a part with upload.saveBigFilePart for a big file and
+// upload.saveFilePart for a small one.
+func (u *Uploader) uploadPart(ctx context.Context, p part) (int, error) {
 	defer p.upload.pool.Put(p.buf)
 
 	// Upload loop.
 	for {
-		r, err := u.rpc.UploadSaveBigFilePart(ctx, &tg.UploadSaveBigFilePartRequest{
-			FileID:         p.upload.id,
-			FilePart:       p.id,
-			FileTotalParts: p.upload.totalParts,
-			Bytes:          p.buf.Buf,
-		})
+		var (
+			r   bool
+			err error
+		)
+		if p.upload.big {
+			r, err = u.rpc.UploadSaveBigFilePart(ctx, &tg.UploadSaveBigFilePartRequest{
+				FileID:         p.upload.id,
+				FilePart:       p.id,
+				FileTotalParts: p.upload.totalParts,
+				Bytes:          p.buf.Buf,
+			})
+		} else {
+			r, err = u.rpc.UploadSaveFilePart(ctx, &tg.UploadSaveFilePartRequest{
+				FileID:   p.upload.id,
+				FilePart: p.id,
+				Bytes:    p.buf.Buf,
+			})
+		}
 
 		if flood, err := tgerr.FloodWait(ctx, err); err != nil {
 			if flood {
@@ -45,12 +59,19 @@ func (u *Uploader) uploadBigFilePart(ctx context.Context, p part) (int, error) {
 	}
 }
 
-func (u *Uploader) bigLoop(ctx context.Context, threads int, upload *Upload) error { // nolint:gocognit
+// loop reads parts of the upload in order and sends up to threads of them
+// at a time. Parts of both big and small files may be saved in any order. If
+// h is not nil, the data is written to it as it is read.
+func (u *Uploader) loop(ctx context.Context, threads int, upload *Upload, h io.Writer) error { // nolint:gocognit
 	g := tdsync.NewCancellableGroup(ctx)
-	toSend := make(chan part, threads)
+	// The reader stays at most one part ahead of the parts in flight.
+	toSend := make(chan part)
 
 	// Run read loop
-	r := syncio.NewReader(upload.from)
+	var r io.Reader = syncio.NewReader(upload.from)
+	if h != nil {
+		r = io.TeeReader(r, h)
+	}
 	g.Go(func(ctx context.Context) error {
 		last := false
 		totalStreamSize := 0
@@ -112,7 +133,7 @@ func (u *Uploader) bigLoop(ctx context.Context, threads int, upload *Upload) err
 						return nil
 					}
 
-					n, err := u.uploadBigFilePart(ctx, part)
+					n, err := u.uploadPart(ctx, part)
 					if err != nil {
 						return errors.Wrap(err, "upload part")
 					}
