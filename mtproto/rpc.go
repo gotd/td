@@ -91,6 +91,9 @@ func (c *Conn) invokeOnce(ctx context.Context, input bin.Encoder, output bin.Dec
 	logger.Debug(ctx, "Invoke start")
 	defer logger.Debug(ctx, "Invoke end")
 
+	c.unanswered.start(req.MsgID)
+	defer c.unanswered.done(req.MsgID)
+
 	if c.wire == nil {
 		return c.invoke(ctx, req)
 	}

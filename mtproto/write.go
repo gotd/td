@@ -83,6 +83,9 @@ func (c *Conn) write(ctx context.Context, service bool, msgID int64, seqNo int32
 		logger.Debug(ctx, "Send failed", log.Error(err), log.Duration("elapsed", c.clock.Now().Sub(locked)))
 		return err
 	}
+	if !service {
+		c.unanswered.sent(msgID, b.Len())
+	}
 
 	if elapsed := c.clock.Now().Sub(locked); elapsed > slowWriteThreshold {
 		logger.Warn(ctx, "Slow write: transport send took too long", log.Duration("elapsed", elapsed))

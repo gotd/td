@@ -173,11 +173,15 @@ func received(clk *neo.Time, c *Conn) {
 	c.lastReceived.Store(clk.Now().UnixNano())
 }
 
-// travel moves the clock and waits until the ping wait sets its next timer.
+// travel moves the clock and waits until the ping wait sets its next timer,
+// or until the loop stops.
 func travel(clk *neo.Time, d time.Duration) {
 	armed := clk.Observe()
 	clk.Travel(d)
-	<-armed
+	select {
+	case <-armed:
+	case <-time.After(time.Second):
+	}
 }
 
 func requirePongMissed(t *testing.T, result <-chan error, msg string) {
@@ -268,4 +272,53 @@ func TestPingLoopNoPongWhileReceiving(t *testing.T) {
 	received(clk, c)
 	clk.Travel(5 * time.Second)
 	requirePongMissed(t, result, "no pong")
+}
+
+// The pong waits behind file parts that the server reads first: while the
+// parts are in flight and data comes, the connection stays past
+// kPingSendAfterForce. Once they are answered, the pong is due.
+func TestPingLoopPongBehindUpload(t *testing.T) {
+	clk, c, rec, result, stop := runPingLoopErr(t, 0, 15*time.Second)
+	defer stop()
+
+	const msgID = 1
+	c.unanswered.start(msgID)
+	c.unanswered.sent(msgID, 8<<20)
+
+	clk.Travel(pingSendAfter)
+	waitPings(t, rec, 1)
+	// Results of other parts every 15 s, for 90 s.
+	for i := 0; i < 6; i++ {
+		clk.Travel(10 * time.Second)
+		received(clk, c)
+		travel(clk, 5*time.Second)
+		requireRunning(t, result)
+	}
+
+	c.unanswered.done(msgID)
+	clk.Travel(10 * time.Second)
+	received(clk, c)
+	clk.Travel(5 * time.Second)
+	requirePongMissed(t, result, "no pong")
+}
+
+// A big request in flight may keep the connection silent longer than
+// PingTimeout, up to maxReceiveWait.
+func TestPingLoopSilentBehindBigRequest(t *testing.T) {
+	clk, c, rec, result, stop := runPingLoopErr(t, 0, 15*time.Second)
+	defer stop()
+
+	const msgID = 1
+	c.unanswered.start(msgID)
+	c.unanswered.sent(msgID, 512<<10) // 64 s at slowLinkRate
+
+	clk.Travel(pingSendAfter)
+	waitPings(t, rec, 1)
+	received(clk, c)
+	for i := 0; i < 4; i++ {
+		travel(clk, 15*time.Second)
+		requireRunning(t, result)
+	}
+	clk.Travel(4 * time.Second)
+	requirePongMissed(t, result, "nothing received")
 }

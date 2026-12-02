@@ -144,6 +144,9 @@ type Conn struct {
 	// last returned data: while data comes, the connection is alive even if
 	// a pong is late.
 	lastReceived atomic.Int64
+	// unanswered counts the bytes of requests in flight, which a pong may
+	// wait behind.
+	unanswered unanswered
 
 	// gotSession is a signal channel for wait for handleSessionCreated message.
 	gotSession *tdsync.Ready
