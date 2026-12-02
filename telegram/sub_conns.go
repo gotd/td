@@ -31,6 +31,9 @@ type dcPoolCache struct {
 	max int64
 	// kind is the pool kind for metrics and logs.
 	kind string
+	// media connects pools to the media-only addresses of a DC where the
+	// config lists some, else to the regular ones.
+	media bool
 }
 
 func newDCPoolCache(max int64, kind string) *dcPoolCache {
@@ -169,7 +172,21 @@ func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int,
 	}
 
 	start := c.now()
-	conn, err := c.dc(cctx, dc, cache.max, c.primaryDC(dc), manager.ConnModeData)
+	media := cache.media && c.hasMediaOnly(dc)
+	dialer := c.primaryDC(dc)
+	if media {
+		dialer = c.mediaOnlyDC(dc)
+	}
+	conn, err := c.dc(cctx, dc, cache.max, dialer, manager.ConnModeData)
+	if err != nil && media && clientCtx.Err() == nil {
+		c.log.Warn(ctx, "Media-only pool creation failed, using regular addresses",
+			log.Int("dc_id", dc),
+			log.String("kind", cache.kind),
+			log.Error(err),
+		)
+		media = false
+		conn, err = c.dc(cctx, dc, cache.max, c.primaryDC(dc), manager.ConnModeData)
+	}
 	if err != nil && clientCtx.Err() != nil {
 		err = errors.Wrap(clientCtx.Err(), "client closed")
 	}
@@ -208,6 +225,7 @@ func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int,
 	m.poolCreated.Add(ctx, 1, dcAttrs(dc,
 		attribute.String("kind", cache.kind),
 		attribute.String("result", result),
+		attribute.Bool("media_only", media),
 	))
 	m.poolDuration.Record(ctx, elapsed.Seconds(), metric.WithAttributes(
 		attribute.String("kind", cache.kind),
@@ -235,6 +253,7 @@ func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int,
 		log.Int("dc_id", dc),
 		log.String("kind", cache.kind),
 		log.Int64("max", cache.max),
+		log.Bool("media_only", media),
 		log.Duration("duration", elapsed),
 	)
 }

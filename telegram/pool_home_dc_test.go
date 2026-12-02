@@ -49,13 +49,19 @@ func TestClientDCHomeUsesPrimarySession(t *testing.T) {
 	key := raw.WithID()
 	client.session.Store(pool.Session{DC: 2, AuthKey: key})
 	client.onTransfer = noopOnTransfer
-
 	for _, tt := range []struct {
 		name string
 		open func() (CloseInvoker, error)
 	}{
 		{"DC", func() (CloseInvoker, error) { return client.DC(ctx, 2, 1) }},
-		{"MediaOnly", func() (CloseInvoker, error) { return client.MediaOnly(ctx, 2, 1) }},
+		{"MediaOnly", func() (CloseInvoker, error) {
+			// Test connections store their own config on init: list a
+			// media-only address of the home DC just before.
+			cfg := client.cfg.Load()
+			cfg.DCOptions = append(cfg.DCOptions, tg.DCOption{ID: 2, IPAddress: "2m", MediaOnly: true})
+			client.cfg.Store(cfg)
+			return client.MediaOnly(ctx, 2, 1)
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			inv, err := tt.open()

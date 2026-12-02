@@ -22,6 +22,10 @@ const defaultFilePoolSize = 4
 // for every request. Its size is Options.FilePoolSize.
 //
 // The invoker:
+//   - connects to the media-only addresses of the DC where the config of the
+//     client lists some (unless Options.FileDCRegularOnly), else to the
+//     regular ones; Telegram limits file downloads through the regular
+//     addresses to a few MiB/s per account;
 //   - is wrapped with Options.Middlewares (flood wait, rate limit, metrics);
 //   - uses the primary session for the home DC, without authorization
 //     transfer;

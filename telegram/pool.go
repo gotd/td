@@ -245,12 +245,47 @@ func (c *Client) DC(ctx context.Context, dc int, max int64) (CloseInvoker, error
 	return c.dc(ctx, dc, max, c.primaryDC(dc), manager.ConnModeData)
 }
 
+// ErrNoMediaOnly is returned by Client.MediaOnly for a DC without media-only
+// addresses in the config of the client.
+var ErrNoMediaOnly = errors.New("no media-only addresses")
+
 // MediaOnly creates new multi-connection invoker to given DC ID.
-// It connects to MediaOnly DCs.
+// It connects to the media-only addresses of the DC, which serve files
+// (upload.getFile) without the speed limit of the regular ones; Client.FileDC
+// uses them by default.
+//
+// Not every DC has media-only addresses, and the list depends on the account:
+// if the config of the client has none for dc, an error wrapping
+// ErrNoMediaOnly is returned.
 func (c *Client) MediaOnly(ctx context.Context, dc int, max int64) (CloseInvoker, error) {
-	return c.dc(ctx, dc, max, func(ctx context.Context) (transport.Conn, error) {
+	if max < 0 {
+		return nil, errors.Errorf("invalid max value %d", max)
+	}
+	if !c.hasMediaOnly(dc) {
+		return nil, errors.Wrapf(ErrNoMediaOnly, "DC %d", dc)
+	}
+	return c.dc(ctx, dc, max, c.mediaOnlyDC(dc), manager.ConnModeData)
+}
+
+// hasMediaOnly reports whether the config of the client lists a media-only
+// address of dc.
+func (c *Client) hasMediaOnly(dc int) bool {
+	if c.cfg == nil {
+		return false
+	}
+	for _, o := range c.cfg.Load().DCOptions {
+		if o.ID == dc && o.MediaOnly && !o.CDN {
+			return true
+		}
+	}
+	return false
+}
+
+// mediaOnlyDC returns the dialer to the media-only addresses of dc.
+func (c *Client) mediaOnlyDC(dc int) mtproto.Dialer {
+	return func(ctx context.Context) (transport.Conn, error) {
 		return c.resolver.MediaOnly(ctx, dc, c.dcList())
-	}, manager.ConnModeData)
+	}
 }
 
 // CDN creates new multi-connection invoker to given CDN DC ID.

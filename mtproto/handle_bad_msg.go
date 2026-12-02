@@ -85,7 +85,14 @@ func (c *Conn) handleBadMsg(msgID int64, b *bin.Buffer) error {
 		// its salt would be lost with it. A pending ping is sent again on
 		// the salt change (sendPing).
 		c.storeSalt(bad.NewServerSalt)
-		c.rpc.NotifyError(bad.BadMsgID, &badMessageError{Code: bad.ErrorCode, NewSalt: bad.NewServerSalt})
+		if !c.rpc.TryNotifyError(bad.BadMsgID, &badMessageError{Code: bad.ErrorCode, NewSalt: bad.NewServerSalt}) {
+			// Not a request: a ping (sent again with the new salt) or an
+			// ack. The salt changes about hourly, so this happens about
+			// hourly on every connection.
+			c.log.Debug(context.Background(), "Server salt changed on a message without callback",
+				log.Int64("bad_msg_id", bad.BadMsgID),
+			)
+		}
 		return nil
 	default:
 		return errors.Errorf("unknown type id %#x", id)
