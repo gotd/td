@@ -43,6 +43,11 @@ func (c *Conn) Ping(ctx context.Context) error {
 // waited for while something is received every timeout, up to maxWait after
 // the ping (Telegram Desktop restarts the connection if the previous ping is
 // not answered when the next one is due by kPingSendAfterForce).
+//
+// The server reads the connection in order, so the pong also waits behind
+// requests in flight, such as file parts of an upload. Like Telegram Desktop
+// (onSentSome), both limits grow by the time these requests take at
+// slowLinkRate, the silence one up to maxReceiveWait.
 func (c *Conn) sendPing(ctx context.Context, pingID int64, req bin.Encoder, timeout, maxWait time.Duration) error {
 	pong := c.pong(pingID)
 	defer c.removePong(pingID)
@@ -74,19 +79,24 @@ send:
 				now := c.clock.Now()
 				waited := now.Sub(sent)
 				silent := now.Sub(time.Unix(0, c.lastReceived.Load()))
-				if silent >= timeout {
+				behind := c.unanswered.Bytes()
+				silentLimit := max(timeout, min(sendTime(behind), maxReceiveWait))
+				waitLimit := maxWait + sendTime(behind)
+				if silent >= silentLimit {
 					return errors.Wrapf(errPongMissed, "nothing received in %s", silent)
 				}
-				if waited >= maxWait {
+				if waited >= waitLimit {
 					return errors.Wrapf(errPongMissed, "no pong in %s", waited)
 				}
 				c.log.Debug(ctx, "Pong is late, but the connection receives data",
 					log.Int64("ping_id", pingID),
 					log.Duration("waited", waited),
+					log.Int64("unanswered_bytes", behind),
 				)
-				// Expire when the connection has been silent for timeout, or
-				// at maxWait.
-				timer = c.clock.Timer(min(timeout-silent, maxWait-waited))
+				// Expire when a limit is reached, or in timeout to see the
+				// requests in flight again: when they are answered, the
+				// limits go down.
+				timer = c.clock.Timer(min(silentLimit-silent, waitLimit-waited, timeout))
 				expired = timer.C()
 			case <-ctx.Done():
 				return ctx.Err()

@@ -144,6 +144,9 @@ type Conn struct {
 	// last returned data: while data comes, the connection is alive even if
 	// a pong is late.
 	lastReceived atomic.Int64
+	// unanswered counts the bytes of requests in flight, which a pong may
+	// wait behind.
+	unanswered unanswered
 
 	// gotSession is a signal channel for wait for handleSessionCreated message.
 	gotSession *tdsync.Ready
@@ -243,6 +246,9 @@ func New(dialer Dialer, opt Options) *Conn {
 			MaxRetries:    opt.MaxRetries,
 			Clock:         opt.Clock,
 			DropHandler:   conn.dropRPC,
+			Backlog: func() time.Duration {
+				return sendTime(conn.unanswered.Bytes())
+			},
 		})
 	}
 

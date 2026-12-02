@@ -26,6 +26,7 @@ type Engine struct {
 	log           log.Helper
 	retryInterval time.Duration
 	maxRetries    int
+	backlog       func() time.Duration
 
 	// Canceling pending requests in ForceClose.
 	reqCtx    context.Context
@@ -59,6 +60,7 @@ func New(send Send, cfg Options) *Engine {
 		log:           logger,
 		maxRetries:    cfg.MaxRetries,
 		retryInterval: cfg.RetryInterval,
+		backlog:       cfg.Backlog,
 		clock:         cfg.Clock,
 
 		reqCtx:    reqCtx,
@@ -227,6 +229,7 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 	if err := e.send(ctx, req.MsgID, req.SeqNo, req.Input); err != nil {
 		return false, errors.Wrap(err, "send")
 	}
+	sentAt := e.clock.Now()
 
 	loop := func() error {
 		timer := e.clock.Timer(e.retryInterval)
@@ -252,6 +255,14 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 				logger.Debug(ctx, "Acknowledged")
 				return nil
 			case <-timer.C():
+				// The ack may wait behind data written before: on a slow link,
+				// resending a big request, such as a file part, only adds to
+				// the queue. Look again in retryInterval, as data is answered
+				// and the backlog goes down.
+				if left := e.retryInterval + e.backlog() - e.clock.Now().Sub(sentAt); left > 0 {
+					timer.Reset(min(left, e.retryInterval))
+					continue
+				}
 				timer.Reset(e.retryInterval)
 
 				logger.Debug(ctx, "Acknowledge timed out, performing retry")
@@ -264,6 +275,7 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 					return err
 				}
 
+				sentAt = e.clock.Now()
 				retries++
 				if retries >= e.maxRetries {
 					logger.Debug(ctx, "Retry limit reached")
