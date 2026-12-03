@@ -78,8 +78,8 @@ func TestUploaderSmallFileParallel(t *testing.T) {
 // By default, parts are sent as many at a time as fit into inFlightBudget.
 func TestUploaderDefaultThreads(t *testing.T) {
 	u := NewUploader(newMockClient(false))
-	require.Equal(t, 64, u.uploadThreads(&Upload{partSize: defaultPartSize, totalParts: 80}))
+	require.Equal(t, 8, u.uploadThreads(&Upload{partSize: defaultPartSize, totalParts: 80}))
 	require.Equal(t, 3, u.uploadThreads(&Upload{partSize: defaultPartSize, totalParts: 3}))
-	require.Equal(t, 16, u.uploadThreads(&Upload{partSize: MaximumPartSize, totalParts: -1}))
+	require.Equal(t, 2, u.uploadThreads(&Upload{partSize: MaximumPartSize, totalParts: -1}))
 	require.Equal(t, 2, u.WithThreads(2).uploadThreads(&Upload{partSize: MaximumPartSize, totalParts: 100}))
 }

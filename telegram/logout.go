@@ -65,7 +65,7 @@ func (c *Client) logOutGuests(ctx context.Context) {
 		home = c.session.Load().DC
 	}
 	seen := map[CloseInvoker]struct{}{}
-	for _, cache := range []*dcPoolCache{c.subConns, c.filePools} {
+	for _, cache := range []*dcPoolCache{c.subConns, c.filePools, c.uploadPools} {
 		if cache == nil {
 			continue
 		}

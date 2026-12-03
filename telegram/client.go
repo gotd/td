@@ -81,6 +81,7 @@ type Client struct {
 	// Migration state.
 	migrationTimeout time.Duration // immutable
 	filePoolSize     int64         // immutable
+	uploadPoolSize   int64         // immutable
 	fileRegularOnly  bool          // immutable
 	// requestTimeout returns response deadline of request, may be nil.
 	requestTimeout func(input bin.Encoder) time.Duration // immutable
@@ -147,6 +148,8 @@ type Client struct {
 	subConns *dcPoolCache
 	// filePools are pools returned by FileDC.
 	filePools *dcPoolCache
+	// uploadPools are pools of Client.Uploader, to the regular addresses.
+	uploadPools *dcPoolCache
 	// fileInvokers are FileDC invokers wrapped with middlewares.
 	fileInvokers    map[int]tg.Invoker
 	fileInvokersMux sync.Mutex
@@ -276,6 +279,7 @@ func NewClient(appID int, appHash string, opt Options) *Client {
 		layer:                  opt.Layer,
 		migrationTimeout:       opt.MigrationTimeout,
 		filePoolSize:           opt.FilePoolSize,
+		uploadPoolSize:         opt.UploadPoolSize,
 		fileRegularOnly:        opt.FileDCRegularOnly,
 		requestTimeout:         opt.RequestTimeout,
 		noUpdatesMode:          opt.NoUpdates,
@@ -380,6 +384,10 @@ func (c *Client) init() {
 	}
 	c.filePools = newDCPoolCache(c.filePoolSize, poolKindFile)
 	c.filePools.media = !c.fileRegularOnly
+	if c.uploadPoolSize <= 0 {
+		c.uploadPoolSize = defaultUploadPoolSize
+	}
+	c.uploadPools = newDCPoolCache(c.uploadPoolSize, poolKindUpload)
 	c.fileInvokers = map[int]tg.Invoker{}
 	c.cdnPools = newCDNPoolManager()
 	// CDN key cache is cold-started and filled lazily on first CDN pool create.

@@ -22,6 +22,7 @@ const meterName = "github.com/gotd/td/telegram"
 const (
 	poolKindMigrate = "migrate" // FILE_MIGRATE/STATS_MIGRATE pools (invokeSub).
 	poolKindFile    = "file"    // FileDC pools.
+	poolKindUpload  = "upload"  // Uploader pools.
 	poolKindCDN     = "cdn"     // CDN pools.
 
 	restartTimeout   = "timeout"
@@ -242,10 +243,12 @@ func (c *Client) registerPoolsGauge() func() {
 	attrFile := metric.WithAttributeSet(attribute.NewSet(attribute.String("kind", poolKindFile)))
 	attrMigrate := metric.WithAttributeSet(attribute.NewSet(attribute.String("kind", poolKindMigrate)))
 	attrCDN := metric.WithAttributeSet(attribute.NewSet(attribute.String("kind", poolKindCDN)))
+	attrUpload := metric.WithAttributeSet(attribute.NewSet(attribute.String("kind", poolKindUpload)))
 	reg, err := m.meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
 		o.ObserveInt64(m.pools, int64(c.filePools.len()), attrFile)
 		o.ObserveInt64(m.pools, int64(c.subConns.len()), attrMigrate)
 		o.ObserveInt64(m.pools, int64(c.cdnPools.count()), attrCDN)
+		o.ObserveInt64(m.pools, int64(c.uploadPools.len()), attrUpload)
 		return nil
 	}, m.pools)
 	if err != nil {
