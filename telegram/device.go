@@ -12,11 +12,6 @@ import (
 // DeviceConfig is config which send when Telegram connection session created.
 type DeviceConfig = manager.DeviceConfig
 
-// Telegram Desktop application version sent in initConnection.
-//
-// Keep in sync with the bundled tdesktop reference (Telegram/SourceFiles/core/version.h).
-const tdesktopAppVersion = "6.9.1"
-
 // TimezoneParams builds the initConnection params value with the tz_offset
 // field, matching what the official clients (e.g. Telegram Desktop) send.
 //
