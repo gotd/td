@@ -27,6 +27,12 @@ func (c *Conn) ackLoop(ctx context.Context) error {
 
 		start := c.clock.Now()
 		if err := c.writeServiceMessage(ctx, &mt.MsgsAck{MsgIDs: buf}); err != nil {
+			if ctx.Err() != nil {
+				// The connection is closing: the server resends what it
+				// needs on the next one.
+				logger.Debug(ctx, "Acks dropped: connection closed", log.Error(err), log.Int("count", len(buf)))
+				return
+			}
 			// A failing ack write is a strong signal that the outgoing half of
 			// the connection is broken while the read loop still works.
 			c.log.Error(ctx, "Failed to ACK", log.Error(err), log.Any("msg_ids", buf))

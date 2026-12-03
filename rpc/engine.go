@@ -21,6 +21,13 @@ type Engine struct {
 	mux sync.Mutex
 	rpc map[int64]func(*bin.Buffer, error) error
 	ack map[int64]chan struct{}
+	// firstMsgID is the msg_id of the first request of the engine: a result
+	// for an older one answers a request of a previous connection of the
+	// session, which the server delivers to the new one.
+	firstMsgID int64
+	// abandoned are msg_ids of requests that returned without a result,
+	// e.g. on a canceled context, whose results may still arrive.
+	abandoned map[int64]struct{}
 
 	clock         clock.Clock
 	log           log.Helper
@@ -129,12 +136,21 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 	// Setting callback that will be called if message is received.
 	e.mux.Lock()
 	e.rpc[req.MsgID] = handler
+	if e.firstMsgID == 0 || req.MsgID < e.firstMsgID {
+		e.firstMsgID = req.MsgID
+	}
 	e.mux.Unlock()
 
 	defer func() {
 		// Ensuring that callback can't be called after function return.
 		e.mux.Lock()
 		delete(e.rpc, req.MsgID)
+		if atomic.LoadUint32(&handlerCalled) == 0 {
+			if e.abandoned == nil || len(e.abandoned) >= maxAbandoned {
+				e.abandoned = map[int64]struct{}{}
+			}
+			e.abandoned[req.MsgID] = struct{}{}
+		}
 		e.mux.Unlock()
 	}()
 
@@ -290,19 +306,31 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 	return true, loop()
 }
 
+// maxAbandoned bounds the msg_ids of abandoned requests that are kept.
+const maxAbandoned = 1024
+
 // NotifyResult notifies engine about received RPC response.
 func (e *Engine) NotifyResult(msgID int64, b *bin.Buffer) error {
 	e.mux.Lock()
 	fn, ok := e.rpc[msgID]
 	pending := len(e.rpc)
+	_, abandoned := e.abandoned[msgID]
+	delete(e.abandoned, msgID)
+	previous := e.firstMsgID == 0 || msgID < e.firstMsgID
 	e.mux.Unlock()
 	if !ok {
-		// Result arrived but no caller is waiting for it: the request likely
-		// already timed out, was dropped, or the connection was replaced.
-		e.log.Warn(context.Background(), "rpc callback not set (result for unknown/expired request)",
-			log.Int64("msg_id", msgID),
-			log.Int("pending", pending),
-		)
+		fields := []log.Attr{log.Int64("msg_id", msgID), log.Int("pending", pending)}
+		switch {
+		case abandoned:
+			// The caller stopped waiting, e.g. its context was canceled.
+			e.log.Debug(context.Background(), "Result for an abandoned request", fields...)
+		case previous:
+			// Sent on a previous connection of the session, which the
+			// server answers on this one; the caller got an error there.
+			e.log.Debug(context.Background(), "Result for a request of a previous connection", fields...)
+		default:
+			e.log.Warn(context.Background(), "rpc callback not set (result for unknown/expired request)", fields...)
+		}
 		return nil
 	}
 
