@@ -18,8 +18,12 @@ const (
 
 	defaultPartSize = 128 * 1024 // 128 KB
 	// inFlightBudget is how many bytes of parts are sent at a time by
-	// default, as maxUploadingKBytes of Telegram for Android.
-	inFlightBudget = 8 * 1024 * 1024
+	// default, as kMaxUploadPerSession of Telegram Desktop: it is the limit
+	// of one connection. With 4 MiB or more in flight on one connection
+	// Telegram may close it with transport error -429 (transport flood);
+	// Telegram Desktop and Android spread more over several upload
+	// connections, as telegram.Client.Uploader does.
+	inFlightBudget = 1024 * 1024
 	// The file’s binary content is then split into parts. All parts must have the same size (part_size)
 	// and the following conditions must be met:
 

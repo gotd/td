@@ -124,7 +124,8 @@ func newMigrationClient(t *testing.T, h migrationTestHandler) *Client {
 	// Pool connections log with the test logger: close them before the test
 	// ends, as Run does.
 	t.Cleanup(func() {
-		for _, conn := range append(client.subConns.drain(), client.filePools.drain()...) {
+		conns := append(client.subConns.drain(), client.filePools.drain()...)
+		for _, conn := range append(conns, client.uploadPools.drain()...) {
 			_ = conn.Close()
 		}
 	})

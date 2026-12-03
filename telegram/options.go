@@ -97,6 +97,10 @@ type Options struct {
 	// FilePoolSize is the max number of connections of each pool returned by
 	// Client.FileDC. Defaults to 4.
 	FilePoolSize int64
+	// UploadPoolSize is the number of connections of the pool that
+	// Client.Uploader sends file parts through, one part per connection.
+	// Defaults to 8, as the upload sessions of Telegram Desktop.
+	UploadPoolSize int64
 	// FileDCRegularOnly makes Client.FileDC connect to the regular addresses
 	// of a DC even where help.getConfig lists media-only ones.
 	//

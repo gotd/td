@@ -269,6 +269,7 @@ func (c *Client) run(ctx context.Context, f func(ctx context.Context) error) (er
 	defer func() {
 		subConns := c.subConns.drain()
 		subConns = append(subConns, c.filePools.drain()...)
+		subConns = append(subConns, c.uploadPools.drain()...)
 		c.fileInvokersMux.Lock()
 		c.fileInvokers = map[int]tg.Invoker{}
 		c.fileInvokersMux.Unlock()

@@ -62,10 +62,12 @@ func (u *Uploader) WithSource(src source.Source) *Uploader {
 
 // WithThreads sets how many parts of an upload are sent at a time.
 //
-// By default, as many parts as fit into 8 MiB, like Telegram for Android
-// (FileUploadOperation): the speed of an upload is about the bytes in
-// flight divided by the round-trip time, so one part at a time over a
-// connection with a ping of 100 ms gives at most 1 MiB/s with 128 KiB parts.
+// By default, as many parts as fit into 1 MiB, the limit of one connection
+// in Telegram Desktop (kMaxUploadPerSession): the speed of an upload is
+// about the bytes in flight divided by the round-trip time. More on one
+// connection risks transport error -429 (transport flood), which closes
+// it: to send more at a time, send through several connections, e.g.
+// telegram.Client.Uploader.
 func (u *Uploader) WithThreads(threads int) *Uploader {
 	if threads > 0 {
 		u.threads = threads
