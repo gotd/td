@@ -1,7 +1,9 @@
 package telegram
 
 import (
+	"bytes"
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -14,7 +16,9 @@ import (
 	"github.com/gotd/td/pool"
 	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/telegram/internal/manager"
+	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 	"github.com/gotd/td/transport"
 )
 
@@ -53,7 +57,10 @@ func (r *dialRecorder) of(dc int) []string {
 // newMediaTestClient returns a test client whose connections dial once
 // through the dialer they were built with, so the resolver sees which
 // addresses each pool uses.
-func newMediaTestClient(t *testing.T, regularOnly bool) (*Client, *dialRecorder) {
+//
+// With fileDC set, upload.getFile on any other DC fails with FILE_MIGRATE to
+// it; each DC answers getFile with its id.
+func newMediaTestClient(t *testing.T, regularOnly bool, fileDC int) (*Client, *dialRecorder) {
 	s := &subConnsTestServer{
 		exports: map[int]int{},
 		block:   map[int]chan struct{}{},
@@ -61,6 +68,9 @@ func newMediaTestClient(t *testing.T, regularOnly bool) (*Client, *dialRecorder)
 	}
 	client := newMigrationClient(t, func(id int64, dc int, body bin.Encoder) (bin.Encoder, error) {
 		if _, ok := body.(*tg.UploadGetFileRequest); ok {
+			if fileDC != 0 && dc != fileDC {
+				return nil, tgerr.New(303, fmt.Sprintf("FILE_MIGRATE_%d", fileDC))
+			}
 			return &tg.UploadFile{Type: &tg.StorageFileUnknown{}, Bytes: []byte{byte(dc)}}, nil
 		}
 		return s.handle(id, dc, body)
@@ -79,7 +89,13 @@ func newMediaTestClient(t *testing.T, regularOnly bool) (*Client, *dialRecorder)
 		if dial != nil {
 			_, _ = dial(context.Background())
 		}
-		return create(dial, mode, appID, opts, connOpts)
+		conn := create(dial, mode, appID, opts, connOpts)
+		if c, ok := conn.(*migrateTestConn); ok {
+			// Test connections store their config on init: keep the
+			// addresses listed below.
+			c.cfg = client.cfg.Load()
+		}
+		return conn
 	}
 	client.filePools.media = !regularOnly
 
@@ -112,7 +128,7 @@ func TestClientFileDCMediaOnly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	client, rec := newMediaTestClient(t, false)
+	client, rec := newMediaTestClient(t, false, 0)
 	for _, dc := range []int{3, 4, 5} {
 		getFileVia(ctx, t, client, dc)
 	}
@@ -125,13 +141,13 @@ func TestClientFileDCRegularOnly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	client, rec := newMediaTestClient(t, true)
+	client, rec := newMediaTestClient(t, true, 0)
 	getFileVia(ctx, t, client, 4)
 	require.Equal(t, []string{"primary"}, rec.of(4))
 }
 
 func TestClientMediaOnlyNoAddresses(t *testing.T) {
-	client, _ := newMediaTestClient(t, false)
+	client, _ := newMediaTestClient(t, false, 0)
 
 	_, err := client.MediaOnly(context.Background(), 3, 1)
 	require.ErrorIs(t, err, ErrNoMediaOnly)
@@ -139,4 +155,49 @@ func TestClientMediaOnlyNoAddresses(t *testing.T) {
 	inv, err := client.MediaOnly(context.Background(), 4, 1)
 	require.NoError(t, err)
 	require.NoError(t, inv.Close())
+}
+
+// downloadVia downloads a one-byte file with client.Download and returns it.
+func downloadVia(ctx context.Context, t *testing.T, client *Client) []byte {
+	t.Helper()
+	var raw crypto.Key
+	raw[0] = 42
+	client.session.Store(pool.Session{DC: 2, AuthKey: raw.WithID()})
+
+	var buf bytes.Buffer
+	_, err := client.Download(&tg.InputDocumentFileLocation{ID: 1}).Stream(ctx, &buf)
+	require.NoError(t, err)
+	return buf.Bytes()
+}
+
+// withHomeMedia lists a media-only address of the home DC 2.
+func withHomeMedia(client *Client) {
+	cfg := client.cfg.Load()
+	cfg.DCOptions = append(cfg.DCOptions, tg.DCOption{ID: 2, IPAddress: "2m", MediaOnly: true})
+	client.cfg.Store(cfg)
+}
+
+func TestClientDownloadMediaOnly(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	t.Run("Home", func(t *testing.T) {
+		client, rec := newMediaTestClient(t, false, 0)
+		withHomeMedia(client)
+		require.Equal(t, []byte{2}, downloadVia(ctx, t, client))
+		require.Equal(t, []string{"media"}, rec.of(2))
+	})
+	t.Run("Migrate", func(t *testing.T) {
+		client, rec := newMediaTestClient(t, false, 4)
+		withHomeMedia(client)
+		require.Equal(t, []byte{4}, downloadVia(ctx, t, client))
+		require.Equal(t, []string{"media"}, rec.of(4), "FILE_MIGRATE to a DC with media-only addresses")
+	})
+	t.Run("RegularOnly", func(t *testing.T) {
+		client, rec := newMediaTestClient(t, true, 0)
+		client.fileRegularOnly = true
+		withHomeMedia(client)
+		require.Equal(t, []byte{2}, downloadVia(ctx, t, client))
+		require.Empty(t, rec.of(2), "primary connection, no file pool")
+	})
 }

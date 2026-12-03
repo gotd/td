@@ -87,6 +87,9 @@ func newTestClient(h testHandler) *Client {
 		cancel:        func() {},
 		updateHandler: UpdateHandlerFunc(func(ctx context.Context, u tg.UpdatesClass) error { return nil }),
 		onTransfer:    noopOnTransfer,
+		// Only the primary connection is faked: file parts of
+		// client.Download go through it, not through FileDC.
+		fileRegularOnly: true,
 	}
 	client.init()
 
