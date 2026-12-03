@@ -19,7 +19,8 @@ import (
 // CDN pools of the client.
 type downloadClient struct {
 	client *Client
-	// raw is the invoker for master DC requests; nil means client.API().
+	// raw is the invoker for master DC requests; nil means client.API(),
+	// and Client.FileDC for file parts (see files).
 	raw *tg.Client
 }
 
@@ -30,11 +31,36 @@ func (d downloadClient) api() *tg.Client {
 	return d.client.API()
 }
 
+// files returns the client for file parts. Without an explicit invoker these
+// go to Client.FileDC of the home DC, which follows FILE_MIGRATE to the DC of
+// the file: its pools use media-only addresses, where Telegram doesn't limit
+// downloads as through the regular ones. With Options.FileDCRegularOnly, or
+// if the pool can't be created, they go through the primary connection.
+func (d downloadClient) files(ctx context.Context) *tg.Client {
+	if d.raw != nil {
+		return d.raw
+	}
+	c := d.client
+	if c.fileRegularOnly || c.filePools == nil || c.session == nil {
+		return c.API()
+	}
+	dc := c.session.Load().DC
+	inv, err := c.FileDC(ctx, dc)
+	if err != nil {
+		c.log.Debug(ctx, "File pool unavailable, downloading through the primary connection",
+			log.Int("dc_id", dc),
+			log.Error(err),
+		)
+		return c.API()
+	}
+	return tg.NewClient(inv)
+}
+
 func (d downloadClient) UploadGetFile(
 	ctx context.Context,
 	request *tg.UploadGetFileRequest,
 ) (tg.UploadFileClass, error) {
-	resp, err := d.api().UploadGetFile(ctx, request)
+	resp, err := d.files(ctx).UploadGetFile(ctx, request)
 
 	return resp, err
 }
@@ -43,7 +69,7 @@ func (d downloadClient) UploadGetFileHashes(
 	ctx context.Context,
 	request *tg.UploadGetFileHashesRequest,
 ) ([]tg.FileHash, error) {
-	resp, err := d.api().UploadGetFileHashes(ctx, request)
+	resp, err := d.files(ctx).UploadGetFileHashes(ctx, request)
 
 	return resp, err
 }
@@ -231,8 +257,22 @@ func (c *Client) CDNProvider() downloader.CDNProvider {
 }
 
 // Download creates Builder for plain file downloads.
+//
+// File parts go through Client.FileDC of the home DC, which follows
+// FILE_MIGRATE to the DC of the file and connects to its media-only
+// addresses where the config lists them: Telegram limits downloads through
+// the regular addresses to about 5 MiB/s per account. Options.FileDCRegularOnly
+// sends them through the primary connection, as before.
+//
+// Parallel and ToPath keep Options.FilePoolSize parts in flight by default,
+// a part per connection of the pool, and one part through the primary
+// connection; Builder.WithThreads sets it. Stream downloads one part at a time.
 func (c *Client) Download(location tg.InputFileLocationClass) *downloader.Builder {
-	return c.homeDownloader().Download(downloadClient{client: c}, location)
+	b := c.homeDownloader().Download(downloadClient{client: c}, location)
+	if !c.fileRegularOnly && c.filePoolSize > 1 {
+		b = b.WithThreads(int(c.filePoolSize))
+	}
+	return b
 }
 
 // DownloadVia creates Builder for plain file downloads, sending requests to
