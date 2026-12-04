@@ -59,7 +59,8 @@ type Config struct {
 	// channelDifferenceTooLong are passed in gap.Messages, not to Handler:
 	// they may include messages delivered before the gap. Messages between
 	// the last known message and gap.Messages should be fetched manually,
-	// e.g. via messages.getHistory.
+	// e.g. via messages.getHistory: gaprecovery.Recoverer does it, pass its
+	// OnChannelGap here.
 	//
 	// Called after OnChannelTooLong.
 	OnChannelGap func(gap ChannelGap)
