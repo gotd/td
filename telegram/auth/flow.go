@@ -65,6 +65,9 @@ func (f Flow) Run(ctx context.Context, client FlowClient) error {
 	switch s := sentCode.(type) {
 	case *tg.AuthSentCode:
 		hash := s.PhoneCodeHash
+		if err := f.firebaseSMS(ctx, client, phone, s); err != nil {
+			return err
+		}
 		code, err := f.Auth.Code(ctx, s)
 		if err != nil {
 			return errors.Wrap(err, "get code")
@@ -111,6 +114,44 @@ type FlowClient interface {
 	SendCode(ctx context.Context, phone string, options SendCodeOptions) (tg.AuthSentCodeClass, error)
 	Password(ctx context.Context, password string) (*tg.AuthAuthorization, error)
 	SignUp(ctx context.Context, s SignUp) (*tg.AuthAuthorization, error)
+}
+
+// FirebaseSMSProvider is an optional UserAuthenticator extension. When the
+// code is to be sent by Firebase SMS (tg.AuthSentCodeTypeFirebaseSms) and
+// the authenticator implements it, Flow asks it for the proof and calls
+// auth.requestFirebaseSms before asking for the code. A zero FirebaseSMS
+// skips the request. Set SendCodeOptions.Settings.AllowFirebase to be
+// offered it.
+type FirebaseSMSProvider interface {
+	FirebaseSMS(ctx context.Context, phone string, t *tg.AuthSentCodeTypeFirebaseSMS) (FirebaseSMS, error)
+}
+
+// firebaseClient is implemented by Client; FlowClient does not require it.
+type firebaseClient interface {
+	RequestFirebaseSMS(ctx context.Context, phone, hash string, f FirebaseSMS) error
+}
+
+func (f Flow) firebaseSMS(ctx context.Context, client FlowClient, phone string, s *tg.AuthSentCode) error {
+	t, ok := s.Type.(*tg.AuthSentCodeTypeFirebaseSMS)
+	if !ok {
+		return nil
+	}
+	p, ok := f.Auth.(FirebaseSMSProvider)
+	if !ok {
+		return nil
+	}
+	fc, ok := client.(firebaseClient)
+	if !ok {
+		return errors.Errorf("client %T cannot request firebase sms", client)
+	}
+	proof, err := p.FirebaseSMS(ctx, phone, t)
+	if err != nil {
+		return errors.Wrap(err, "get firebase sms proof")
+	}
+	if proof.IsZero() {
+		return nil
+	}
+	return fc.RequestFirebaseSMS(ctx, phone, s.PhoneCodeHash, proof)
 }
 
 // PasswordHashProvider is an optional UserAuthenticator extension. When an

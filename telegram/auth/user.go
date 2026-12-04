@@ -88,6 +88,11 @@ type SendCodeOptions struct {
 	// If a token that will be included in eventually sent SMSs is required:
 	// required in newer versions of android, to use the android SMS receiver APIs.
 	AllowAppHash bool
+	// Settings are sent as code_settings, for the fields the options above
+	// don't cover: allow_firebase (with FirebaseSMSProvider), logout_tokens,
+	// token and app_sandbox, allow_missed_call, unknown_number. The options
+	// above set their flags on top of it.
+	Settings tg.CodeSettings
 }
 
 // SendCode requests code for provided phone number, returning code hash
@@ -95,7 +100,7 @@ type SendCodeOptions struct {
 //
 // This method should be called first in user authentication flow.
 func (c *Client) SendCode(ctx context.Context, phone string, options SendCodeOptions) (tg.AuthSentCodeClass, error) {
-	var settings tg.CodeSettings
+	settings := options.Settings
 	if options.AllowAppHash {
 		settings.SetAllowAppHash(true)
 	}
@@ -116,6 +121,43 @@ func (c *Client) SendCode(ctx context.Context, phone string, options SendCodeOpt
 		return nil, errors.Wrap(err, "send code")
 	}
 	return sentCode, nil
+}
+
+// FirebaseSMS is the proof sent with auth.requestFirebaseSms: one of the
+// fields, obtained by the application, e.g. a Play Integrity token for the
+// nonce of tg.AuthSentCodeTypeFirebaseSms. gotd does not obtain it.
+type FirebaseSMS struct {
+	SafetyNetToken     string
+	PlayIntegrityToken string
+	IOSPushSecret      string
+}
+
+// IsZero reports whether no proof is set.
+func (f FirebaseSMS) IsZero() bool {
+	return f.SafetyNetToken == "" && f.PlayIntegrityToken == "" && f.IOSPushSecret == ""
+}
+
+// RequestFirebaseSMS asks the server to send the code by SMS after
+// auth.sendCode returned tg.AuthSentCodeTypeFirebaseSms, with proof f.
+func (c *Client) RequestFirebaseSMS(ctx context.Context, phone, hash string, f FirebaseSMS) error {
+	req := &tg.AuthRequestFirebaseSMSRequest{PhoneNumber: phone, PhoneCodeHash: hash}
+	if f.SafetyNetToken != "" {
+		req.SetSafetyNetToken(f.SafetyNetToken)
+	}
+	if f.PlayIntegrityToken != "" {
+		req.SetPlayIntegrityToken(f.PlayIntegrityToken)
+	}
+	if f.IOSPushSecret != "" {
+		req.SetIosPushSecret(f.IOSPushSecret)
+	}
+	ok, err := c.api.AuthRequestFirebaseSMS(ctx, req)
+	if err != nil {
+		return errors.Wrap(err, "request firebase sms")
+	}
+	if !ok {
+		return errors.New("request firebase sms: not accepted")
+	}
+	return nil
 }
 
 func (c *Client) ResendCode(ctx context.Context, phone string, hash string) (tg.AuthSentCodeClass, error) {
