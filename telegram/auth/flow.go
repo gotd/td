@@ -58,6 +58,10 @@ func (f Flow) Run(ctx context.Context, client FlowClient) error {
 		return errors.Wrap(err, "get phone")
 	}
 
+	if c, ok := client.(*Client); ok {
+		return f.runSession(ctx, c, phone)
+	}
+
 	sentCode, err := client.SendCode(ctx, phone, f.Options)
 	if err != nil {
 		return errors.Wrap(err, "send code")
