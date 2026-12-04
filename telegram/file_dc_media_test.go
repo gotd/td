@@ -269,7 +269,12 @@ func TestClientFileDCMediaRetry(t *testing.T) {
 		defer client.filePools.mux.Unlock()
 		return !client.filePools.upgrading[4]
 	}, 5*time.Second, 10*time.Millisecond)
-	require.Equal(t, []string{"media", "primary", "media"}, rec.of(4))
+	// The failing media-only pool may dial more than once before it closes.
+	retried := rec.of(4)
+	require.Equal(t, []string{"media", "primary", "media"}, retried[:3])
+	for _, k := range retried[3:] {
+		require.Equal(t, "media", k, "no new regular pool")
+	}
 	getFileVia(ctx, t, client, 4)
 
 	// Media-only back: the pool is replaced by a media-only one.
@@ -285,7 +290,8 @@ func TestClientFileDCMediaRetry(t *testing.T) {
 		_, fallback := client.filePools.fallback[4]
 		return client.filePools.conns[4] != old && !fallback
 	}, 5*time.Second, 10*time.Millisecond)
-	require.Equal(t, []string{"media", "primary", "media", "media"}, rec.of(4))
+	final := rec.of(4)
+	require.Equal(t, append(retried, "media"), final, "one media-only pool replaces the fallback")
 	getFileVia(ctx, t, client, 4)
 }
 
