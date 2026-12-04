@@ -79,3 +79,26 @@ func (s *PaymentsGetStarGiftActiveAuctions) computeHash(v *tg.PaymentsStarGiftAc
 
 	return h.Sum()
 }
+
+// computeHash hashes the categories and the selected ones. Telegram Desktop
+// always sends hash 0 here, so the algorithm of the server is not known: a
+// hash it doesn't recognize only gets the full list instead of
+// feed.interestCategoriesNotModified.
+func (s *FeedGetInterestCategories) computeHash(v *tg.FeedInterestCategories) int64 {
+	categories := v.Categories
+	sort.SliceStable(categories, func(i, j int) bool {
+		return categories[i].ID < categories[j].ID
+	})
+	selected := append([]int(nil), v.Selected...)
+	sort.Ints(selected)
+
+	h := hasher.Hasher{}
+	for _, category := range categories {
+		h.Update(uint32(category.ID))
+	}
+	for _, id := range selected {
+		h.Update(uint32(id))
+	}
+
+	return h.Sum()
+}
