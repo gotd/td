@@ -388,6 +388,7 @@ func (c *Client) init() {
 		c.uploadPoolSize = defaultUploadPoolSize
 	}
 	c.uploadPools = newDCPoolCache(c.uploadPoolSize, poolKindUpload)
+	c.uploadPools.media = !c.fileRegularOnly
 	c.fileInvokers = map[int]tg.Invoker{}
 	c.cdnPools = newCDNPoolManager()
 	// CDN key cache is cold-started and filled lazily on first CDN pool create.

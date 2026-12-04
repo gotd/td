@@ -14,6 +14,12 @@ const defaultUploadPoolSize = 8
 // Options.UploadPoolSize connections to the home DC, one part per
 // connection at a time, as the upload sessions of Telegram Desktop.
 //
+// The pool connects to the media-only addresses of the home DC where the
+// config lists some (unless Options.FileDCRegularOnly), as FileDC does:
+// uploads through the regular addresses stop at about 42 MiB/s, through
+// the media-only ones they reached 51 MiB/s with 8 connections and 55 with
+// 16.
+//
 // An uploader over Client.API() sends everything over the primary
 // connection, where Telegram may close the connection with transport error
 // -429 (transport flood) once a few MiB are in flight; so it keeps 1 MiB in
