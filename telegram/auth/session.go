@@ -30,6 +30,8 @@ type WaitCode struct {
 	NextType tg.AuthCodeTypeClass
 	// ResendAfter is when the code may be resent, zero if any time.
 	ResendAfter time.Time
+	// SentCode is the server's answer as is.
+	SentCode *tg.AuthSentCode
 }
 
 // WaitEmailAddress waits for an email to bind to the account before
@@ -192,7 +194,7 @@ func (s *Session) HandleSentCode(ctx context.Context, sc tg.AuthSentCodeClass) (
 			s.state = st
 			return s.state, nil
 		}
-		st := WaitCode{Type: sc.Type}
+		st := WaitCode{Type: sc.Type, SentCode: sc}
 		if next, ok := sc.GetNextType(); ok {
 			st.NextType = next
 		}
@@ -256,8 +258,8 @@ func (s *Session) Code(ctx context.Context, code string) (State, error) {
 	req := &tg.AuthSignInRequest{
 		PhoneNumber:   s.phone,
 		PhoneCodeHash: s.hash,
+		PhoneCode:     code,
 	}
-	req.SetPhoneCode(code)
 	a, err := s.c.api.AuthSignIn(ctx, req)
 	if err != nil {
 		return s.onError(ctx, err)

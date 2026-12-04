@@ -172,6 +172,7 @@ func TestSessionSentCodeVariants(t *testing.T) {
 	ctx := context.Background()
 	fb := &tg.AuthSentCodeTypeFirebaseSMS{Length: 5}
 	auth := &tg.AuthAuthorization{User: &tg.User{ID: 1}}
+	fbCode := &tg.AuthSentCode{Type: fb, PhoneCodeHash: "h"}
 	for _, tt := range []struct {
 		name string
 		sc   tg.AuthSentCodeClass
@@ -181,7 +182,7 @@ func TestSessionSentCodeVariants(t *testing.T) {
 		{"SuccessSignUp", &tg.AuthSentCodeSuccess{Authorization: &tg.AuthAuthorizationSignUpRequired{}}, WaitRegistration{}},
 		{"Payment", &tg.AuthSentCodePaymentRequired{PhoneCodeHash: "p", PremiumDays: 7},
 			WaitPayment{&tg.AuthSentCodePaymentRequired{PhoneCodeHash: "p", PremiumDays: 7}}},
-		{"Firebase", &tg.AuthSentCode{Type: fb, PhoneCodeHash: "h"}, WaitCode{Type: fb}},
+		{"Firebase", fbCode, WaitCode{Type: fb, SentCode: fbCode}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, _ := newTestSession(t, func(req bin.Encoder) (bin.Encoder, error) {
@@ -225,4 +226,44 @@ func TestSessionFirebase(t *testing.T) {
 	require.NotNil(t, got)
 	tok, _ := got.GetPlayIntegrityToken()
 	require.Equal(t, "it", tok)
+}
+
+type emailFlowAuth struct {
+	UserAuthenticator
+}
+
+func (emailFlowAuth) Email(context.Context, WaitEmailAddress) (string, error) { return "a@b.c", nil }
+func (emailFlowAuth) EmailCode(context.Context, WaitEmailCode) (string, error) {
+	return "777", nil
+}
+
+func TestFlowOverSessionEmail(t *testing.T) {
+	ctx := context.Background()
+	h := func(req bin.Encoder) (bin.Encoder, error) {
+		switch r := req.(type) {
+		case *tg.AuthSendCodeRequest:
+			require.True(t, r.Settings.CurrentNumber, "options are kept")
+			return &tg.AuthSentCode{Type: &tg.AuthSentCodeTypeSetUpEmailRequired{}, PhoneCodeHash: "h1"}, nil
+		case *tg.AccountSendVerifyEmailCodeRequest:
+			return &tg.AccountSentEmailCode{EmailPattern: "a*@b.c", Length: 3}, nil
+		case *tg.AccountVerifyEmailRequest:
+			return &tg.AccountEmailVerifiedLogin{Email: "a@b.c",
+				SentCode: &tg.AuthSentCode{Type: &tg.AuthSentCodeTypeSMS{Length: 5}, PhoneCodeHash: "h2"}}, nil
+		case *tg.AuthSignInRequest:
+			require.Equal(t, "h2", r.PhoneCodeHash)
+			require.Equal(t, "12345", r.PhoneCode)
+			return &tg.AuthAuthorization{User: &tg.User{ID: 1}}, nil
+		}
+		return nil, errors.Errorf("unexpected %T", req)
+	}
+	s, _ := newTestSession(t, h, SessionOptions{})
+	code := CodeAuthenticatorFunc(func(_ context.Context, sc *tg.AuthSentCode) (string, error) {
+		require.Equal(t, "h2", sc.PhoneCodeHash)
+		return "12345", nil
+	})
+	opts := SendCodeOptions{CurrentNumber: true}
+	require.NoError(t, NewFlow(emailFlowAuth{CodeOnly("+100", code)}, opts).Run(ctx, s.c))
+
+	s, _ = newTestSession(t, h, SessionOptions{})
+	require.ErrorIs(t, NewFlow(CodeOnly("+100", code), opts).Run(ctx, s.c), ErrEmailNotProvided)
 }
