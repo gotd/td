@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesSponsoredMessages represents TL type `messages.sponsoredMessages#ffda656d`.
+// MessagesSponsoredMessages represents TL type `messages.sponsoredMessages#9aa4ce9f`.
 // A set of sponsored messages associated to a channel
 //
 // See https://core.telegram.org/constructor/messages.sponsoredMessages for reference.
@@ -62,6 +62,10 @@ type MessagesSponsoredMessages struct {
 	//
 	// Use SetBetweenDelay and GetBetweenDelay helpers.
 	BetweenDelay int
+	// FirstAfterPosts field of MessagesSponsoredMessages.
+	//
+	// Use SetFirstAfterPosts and GetFirstAfterPosts helpers.
+	FirstAfterPosts int
 	// Sponsored messages
 	Messages []SponsoredMessage
 	// Chats mentioned in the sponsored messages
@@ -71,7 +75,7 @@ type MessagesSponsoredMessages struct {
 }
 
 // MessagesSponsoredMessagesTypeID is TL type id of MessagesSponsoredMessages.
-const MessagesSponsoredMessagesTypeID = 0xffda656d
+const MessagesSponsoredMessagesTypeID = 0x9aa4ce9f
 
 // construct implements constructor of MessagesSponsoredMessagesClass.
 func (s MessagesSponsoredMessages) construct() MessagesSponsoredMessagesClass { return &s }
@@ -102,6 +106,9 @@ func (s *MessagesSponsoredMessages) Zero() bool {
 	if !(s.BetweenDelay == 0) {
 		return false
 	}
+	if !(s.FirstAfterPosts == 0) {
+		return false
+	}
 	if !(s.Messages == nil) {
 		return false
 	}
@@ -129,6 +136,7 @@ func (s *MessagesSponsoredMessages) FillFrom(from interface {
 	GetPostsBetween() (value int, ok bool)
 	GetStartDelay() (value int, ok bool)
 	GetBetweenDelay() (value int, ok bool)
+	GetFirstAfterPosts() (value int, ok bool)
 	GetMessages() (value []SponsoredMessage)
 	GetChats() (value []ChatClass)
 	GetUsers() (value []UserClass)
@@ -143,6 +151,10 @@ func (s *MessagesSponsoredMessages) FillFrom(from interface {
 
 	if val, ok := from.GetBetweenDelay(); ok {
 		s.BetweenDelay = val
+	}
+
+	if val, ok := from.GetFirstAfterPosts(); ok {
+		s.FirstAfterPosts = val
 	}
 
 	s.Messages = from.GetMessages()
@@ -189,6 +201,11 @@ func (s *MessagesSponsoredMessages) TypeInfo() tdp.Type {
 			Null:       !s.Flags.Has(2),
 		},
 		{
+			Name:       "FirstAfterPosts",
+			SchemaName: "first_after_posts",
+			Null:       !s.Flags.Has(3),
+		},
+		{
 			Name:       "Messages",
 			SchemaName: "messages",
 		},
@@ -215,12 +232,15 @@ func (s *MessagesSponsoredMessages) SetFlags() {
 	if !(s.BetweenDelay == 0) {
 		s.Flags.Set(2)
 	}
+	if !(s.FirstAfterPosts == 0) {
+		s.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (s *MessagesSponsoredMessages) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode messages.sponsoredMessages#ffda656d as nil")
+		return fmt.Errorf("can't encode messages.sponsoredMessages#9aa4ce9f as nil")
 	}
 	b.PutID(MessagesSponsoredMessagesTypeID)
 	return s.EncodeBare(b)
@@ -229,11 +249,11 @@ func (s *MessagesSponsoredMessages) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *MessagesSponsoredMessages) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode messages.sponsoredMessages#ffda656d as nil")
+		return fmt.Errorf("can't encode messages.sponsoredMessages#9aa4ce9f as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field flags: %w", err)
 	}
 	if s.Flags.Has(0) {
 		b.PutInt(s.PostsBetween)
@@ -244,28 +264,31 @@ func (s *MessagesSponsoredMessages) EncodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(2) {
 		b.PutInt(s.BetweenDelay)
 	}
+	if s.Flags.Has(3) {
+		b.PutInt(s.FirstAfterPosts)
+	}
 	b.PutVectorHeader(len(s.Messages))
 	for idx, v := range s.Messages {
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field messages element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field messages element with index %d: %w", idx, err)
 		}
 	}
 	b.PutVectorHeader(len(s.Chats))
 	for idx, v := range s.Chats {
 		if v == nil {
-			return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field chats element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field chats element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field chats element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field chats element with index %d: %w", idx, err)
 		}
 	}
 	b.PutVectorHeader(len(s.Users))
 	for idx, v := range s.Users {
 		if v == nil {
-			return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field users element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field users element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sponsoredMessages#ffda656d: field users element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode messages.sponsoredMessages#9aa4ce9f: field users element with index %d: %w", idx, err)
 		}
 	}
 	return nil
@@ -274,10 +297,10 @@ func (s *MessagesSponsoredMessages) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (s *MessagesSponsoredMessages) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode messages.sponsoredMessages#ffda656d to nil")
+		return fmt.Errorf("can't decode messages.sponsoredMessages#9aa4ce9f to nil")
 	}
 	if err := b.ConsumeID(MessagesSponsoredMessagesTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: %w", err)
+		return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -285,38 +308,45 @@ func (s *MessagesSponsoredMessages) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode messages.sponsoredMessages#ffda656d to nil")
+		return fmt.Errorf("can't decode messages.sponsoredMessages#9aa4ce9f to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field flags: %w", err)
 		}
 	}
 	if s.Flags.Has(0) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field posts_between: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field posts_between: %w", err)
 		}
 		s.PostsBetween = value
 	}
 	if s.Flags.Has(1) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field start_delay: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field start_delay: %w", err)
 		}
 		s.StartDelay = value
 	}
 	if s.Flags.Has(2) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field between_delay: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field between_delay: %w", err)
 		}
 		s.BetweenDelay = value
+	}
+	if s.Flags.Has(3) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field first_after_posts: %w", err)
+		}
+		s.FirstAfterPosts = value
 	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field messages: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field messages: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -325,7 +355,7 @@ func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			var value SponsoredMessage
 			if err := value.Decode(b); err != nil {
-				return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field messages: %w", err)
+				return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field messages: %w", err)
 			}
 			s.Messages = append(s.Messages, value)
 		}
@@ -333,7 +363,7 @@ func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field chats: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field chats: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -342,7 +372,7 @@ func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeChat(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field chats: %w", err)
+				return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field chats: %w", err)
 			}
 			s.Chats = append(s.Chats, value)
 		}
@@ -350,7 +380,7 @@ func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field users: %w", err)
+			return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field users: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -359,7 +389,7 @@ func (s *MessagesSponsoredMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeUser(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.sponsoredMessages#ffda656d: field users: %w", err)
+				return fmt.Errorf("unable to decode messages.sponsoredMessages#9aa4ce9f: field users: %w", err)
 			}
 			s.Users = append(s.Users, value)
 		}
@@ -419,6 +449,24 @@ func (s *MessagesSponsoredMessages) GetBetweenDelay() (value int, ok bool) {
 		return value, false
 	}
 	return s.BetweenDelay, true
+}
+
+// SetFirstAfterPosts sets value of FirstAfterPosts conditional field.
+func (s *MessagesSponsoredMessages) SetFirstAfterPosts(value int) {
+	s.Flags.Set(3)
+	s.FirstAfterPosts = value
+}
+
+// GetFirstAfterPosts returns value of FirstAfterPosts conditional field and
+// boolean which is true if field was set.
+func (s *MessagesSponsoredMessages) GetFirstAfterPosts() (value int, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(3) {
+		return value, false
+	}
+	return s.FirstAfterPosts, true
 }
 
 // GetMessages returns value of Messages field.
@@ -575,7 +623,7 @@ const MessagesSponsoredMessagesClassName = "messages.SponsoredMessages"
 //	    panic(err)
 //	}
 //	switch v := g.(type) {
-//	case *tg.MessagesSponsoredMessages: // messages.sponsoredMessages#ffda656d
+//	case *tg.MessagesSponsoredMessages: // messages.sponsoredMessages#9aa4ce9f
 //	case *tg.MessagesSponsoredMessagesEmpty: // messages.sponsoredMessagesEmpty#1839490f
 //	default: panic(v)
 //	}
@@ -619,7 +667,7 @@ func DecodeMessagesSponsoredMessages(buf *bin.Buffer) (MessagesSponsoredMessages
 	}
 	switch id {
 	case MessagesSponsoredMessagesTypeID:
-		// Decoding messages.sponsoredMessages#ffda656d.
+		// Decoding messages.sponsoredMessages#9aa4ce9f.
 		v := MessagesSponsoredMessages{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessagesSponsoredMessagesClass: %w", err)

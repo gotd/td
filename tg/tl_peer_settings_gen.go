@@ -90,6 +90,8 @@ type PeerSettings struct {
 	//  1) https://core.telegram.org/api/bots/connected-business-bots
 	//  2) https://core.telegram.org/api/bots/connected-business-bots
 	BusinessBotCanReply bool
+	// Spam field of PeerSettings.
+	Spam bool
 	// Distance in meters between us and this peer
 	//
 	// Use SetGeoDistance and GetGeoDistance helpers.
@@ -212,6 +214,9 @@ func (p *PeerSettings) Zero() bool {
 	if !(p.BusinessBotCanReply == false) {
 		return false
 	}
+	if !(p.Spam == false) {
+		return false
+	}
 	if !(p.GeoDistance == 0) {
 		return false
 	}
@@ -274,6 +279,7 @@ func (p *PeerSettings) FillFrom(from interface {
 	GetRequestChatBroadcast() (value bool)
 	GetBusinessBotPaused() (value bool)
 	GetBusinessBotCanReply() (value bool)
+	GetSpam() (value bool)
 	GetGeoDistance() (value int, ok bool)
 	GetRequestChatTitle() (value string, ok bool)
 	GetRequestChatDate() (value int, ok bool)
@@ -298,6 +304,7 @@ func (p *PeerSettings) FillFrom(from interface {
 	p.RequestChatBroadcast = from.GetRequestChatBroadcast()
 	p.BusinessBotPaused = from.GetBusinessBotPaused()
 	p.BusinessBotCanReply = from.GetBusinessBotCanReply()
+	p.Spam = from.GetSpam()
 	if val, ok := from.GetGeoDistance(); ok {
 		p.GeoDistance = val
 	}
@@ -427,6 +434,11 @@ func (p *PeerSettings) TypeInfo() tdp.Type {
 			Null:       !p.Flags.Has(12),
 		},
 		{
+			Name:       "Spam",
+			SchemaName: "spam",
+			Null:       !p.Flags.Has(21),
+		},
+		{
 			Name:       "GeoDistance",
 			SchemaName: "geo_distance",
 			Null:       !p.Flags.Has(6),
@@ -524,6 +536,9 @@ func (p *PeerSettings) SetFlags() {
 	}
 	if !(p.BusinessBotCanReply == false) {
 		p.Flags.Set(12)
+	}
+	if !(p.Spam == false) {
+		p.Flags.Set(21)
 	}
 	if !(p.GeoDistance == 0) {
 		p.Flags.Set(6)
@@ -652,6 +667,7 @@ func (p *PeerSettings) DecodeBare(b *bin.Buffer) error {
 	p.RequestChatBroadcast = p.Flags.Has(10)
 	p.BusinessBotPaused = p.Flags.Has(11)
 	p.BusinessBotCanReply = p.Flags.Has(12)
+	p.Spam = p.Flags.Has(21)
 	if p.Flags.Has(6) {
 		value, err := b.Int()
 		if err != nil {
@@ -946,6 +962,25 @@ func (p *PeerSettings) GetBusinessBotCanReply() (value bool) {
 		return
 	}
 	return p.Flags.Has(12)
+}
+
+// SetSpam sets value of Spam conditional field.
+func (p *PeerSettings) SetSpam(value bool) {
+	if value {
+		p.Flags.Set(21)
+		p.Spam = true
+	} else {
+		p.Flags.Unset(21)
+		p.Spam = false
+	}
+}
+
+// GetSpam returns value of Spam conditional field.
+func (p *PeerSettings) GetSpam() (value bool) {
+	if p == nil {
+		return
+	}
+	return p.Flags.Has(21)
 }
 
 // SetGeoDistance sets value of GeoDistance conditional field.

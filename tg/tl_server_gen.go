@@ -8555,6 +8555,65 @@ func (s *ServerDispatcher) OnMessagesGetTranscriptionModels(f func(ctx context.C
 	s.handlers[MessagesGetTranscriptionModelsRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnMessagesReportFeedEvents(f func(ctx context.Context, events []InputFeedEvent) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request MessagesReportFeedEventsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Events)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[MessagesReportFeedEventsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnMessagesReportNotSpam(f func(ctx context.Context, peer InputPeerClass) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request MessagesReportNotSpamRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Peer)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[MessagesReportNotSpamRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnMessagesGetVoipModels(f func(ctx context.Context, version int) ([]VoipModel, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request MessagesGetVoipModelsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Version)
+		if err != nil {
+			return nil, err
+		}
+		return &VoipModelVector{Elems: response}, nil
+	}
+
+	s.handlers[MessagesGetVoipModelsRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnUpdatesGetState(f func(ctx context.Context) (*UpdatesState, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request UpdatesGetStateRequest
@@ -9534,14 +9593,14 @@ func (s *ServerDispatcher) OnChannelsUpdateUsername(f func(ctx context.Context, 
 	s.handlers[ChannelsUpdateUsernameRequestTypeID] = handler
 }
 
-func (s *ServerDispatcher) OnChannelsJoinChannel(f func(ctx context.Context, channel InputChannelClass) (MessagesChatInviteJoinResultClass, error)) {
+func (s *ServerDispatcher) OnChannelsJoinChannel(f func(ctx context.Context, request *ChannelsJoinChannelRequest) (MessagesChatInviteJoinResultClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request ChannelsJoinChannelRequest
 		if err := request.Decode(b); err != nil {
 			return nil, err
 		}
 
-		response, err := f(ctx, request.Channel)
+		response, err := f(ctx, &request)
 		if err != nil {
 			return nil, err
 		}
@@ -10322,6 +10381,23 @@ func (s *ServerDispatcher) OnChannelsSetMainProfileTab(f func(ctx context.Contex
 	s.handlers[ChannelsSetMainProfileTabRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnChannelsEditChannelNews(f func(ctx context.Context, request *ChannelsEditChannelNewsRequest) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request ChannelsEditChannelNewsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[ChannelsEditChannelNewsRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnBotsSendCustomRequest(f func(ctx context.Context, request *BotsSendCustomRequestRequest) (*DataJSON, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request BotsSendCustomRequestRequest
@@ -11084,6 +11160,99 @@ func (s *ServerDispatcher) OnBotsRemoveUsername(f func(ctx context.Context, requ
 	}
 
 	s.handlers[BotsRemoveUsernameRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnBotsSetBotSettings(f func(ctx context.Context, request *BotsSetBotSettingsRequest) (UserClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request BotsSetBotSettingsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UserBox{User: response}, nil
+	}
+
+	s.handlers[BotsSetBotSettingsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnBotsGetProfileWidgetQueryAnswer(f func(ctx context.Context, request *BotsGetProfileWidgetQueryAnswerRequest) (*MessagesBotWidgetQueryAnswer, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request BotsGetProfileWidgetQueryAnswerRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[BotsGetProfileWidgetQueryAnswerRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnBotsEditProfileWidgetData(f func(ctx context.Context, request *BotsEditProfileWidgetDataRequest) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request BotsEditProfileWidgetDataRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[BotsEditProfileWidgetDataRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnBotsEditProfileWidgetChatData(f func(ctx context.Context, request *BotsEditProfileWidgetChatDataRequest) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request BotsEditProfileWidgetChatDataRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[BotsEditProfileWidgetChatDataRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnBotsGetProfileWidgetPublicData(f func(ctx context.Context, request *BotsGetProfileWidgetPublicDataRequest) (MessagesWidgetPublicDataClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request BotsGetProfileWidgetPublicDataRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &MessagesWidgetPublicDataBox{WidgetPublicData: response}, nil
+	}
+
+	s.handlers[BotsGetProfileWidgetPublicDataRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnPaymentsGetPaymentForm(f func(ctx context.Context, request *PaymentsGetPaymentFormRequest) (PaymentsPaymentFormClass, error)) {
@@ -12572,6 +12741,23 @@ func (s *ServerDispatcher) OnPaymentsCancelStarGiftOnchainOffer(f func(ctx conte
 	}
 
 	s.handlers[PaymentsCancelStarGiftOnchainOfferRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnPaymentsGetResaleStarGiftsMerged(f func(ctx context.Context, request *PaymentsGetResaleStarGiftsMergedRequest) (*PaymentsResaleStarGifts, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request PaymentsGetResaleStarGiftsMergedRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[PaymentsGetResaleStarGiftsMergedRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnStickersCreateStickerSet(f func(ctx context.Context, request *StickersCreateStickerSetRequest) (MessagesStickerSetClass, error)) {
@@ -15738,6 +15924,205 @@ func (s *ServerDispatcher) OnWalletSetCardStickers(f func(ctx context.Context, r
 	}
 
 	s.handlers[WalletSetCardStickersRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnWalletGetStakingInfo(f func(ctx context.Context) (*WalletStakingInfo, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request WalletGetStakingInfoRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[WalletGetStakingInfoRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnWalletStake(f func(ctx context.Context, request *WalletStakeRequest) (*WalletStakingPrepared, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request WalletStakeRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[WalletStakeRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnWalletUnstake(f func(ctx context.Context, request *WalletUnstakeRequest) (*WalletStakingPrepared, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request WalletUnstakeRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[WalletUnstakeRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetFeed(f func(ctx context.Context, request *FeedGetFeedRequest) (FeedFeedMessagesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetFeedRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &FeedFeedMessagesBox{FeedMessages: response}, nil
+	}
+
+	s.handlers[FeedGetFeedRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedReadFeed(f func(ctx context.Context, request *FeedReadFeedRequest) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedReadFeedRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[FeedReadFeedRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetForYou(f func(ctx context.Context, request *FeedGetForYouRequest) (*FeedForYouFeed, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetForYouRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedGetForYouRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetInterestCategories(f func(ctx context.Context, hash int64) (FeedInterestCategoriesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetInterestCategoriesRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Hash)
+		if err != nil {
+			return nil, err
+		}
+		return &FeedInterestCategoriesBox{InterestCategories: response}, nil
+	}
+
+	s.handlers[FeedGetInterestCategoriesRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedSetInterestCategories(f func(ctx context.Context, categoryids []int) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedSetInterestCategoriesRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.CategoryIDs)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[FeedSetInterestCategoriesRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedLikePost(f func(ctx context.Context, request *FeedLikePostRequest) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedLikePostRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[FeedLikePostRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedDislikePost(f func(ctx context.Context, request *FeedDislikePostRequest) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedDislikePostRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[FeedDislikePostRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetSponsoredMessages(f func(ctx context.Context, request *FeedGetSponsoredMessagesRequest) (MessagesSponsoredMessagesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetSponsoredMessagesRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &MessagesSponsoredMessagesBox{SponsoredMessages: response}, nil
+	}
+
+	s.handlers[FeedGetSponsoredMessagesRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnTestUseError(f func(ctx context.Context) (*Error, error)) {

@@ -2170,6 +2170,58 @@ func (s UpdateClassArray) AsUpdateTranscribedAudioFile() (to UpdateTranscribedAu
 	return to
 }
 
+// AsUpdateBotProfileWidgetQuery returns copy with only UpdateBotProfileWidgetQuery constructors.
+func (s UpdateClassArray) AsUpdateBotProfileWidgetQuery() (to UpdateBotProfileWidgetQueryArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateBotProfileWidgetQuery)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsUpdateBotProfileWidgetData returns copy with only UpdateBotProfileWidgetData constructors.
+func (s UpdateClassArray) AsUpdateBotProfileWidgetData() (to UpdateBotProfileWidgetDataArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateBotProfileWidgetData)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsUpdateBotProfileWidget returns copy with only UpdateBotProfileWidget constructors.
+func (s UpdateClassArray) AsUpdateBotProfileWidget() (to UpdateBotProfileWidgetArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateBotProfileWidget)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsUpdateReadFeed returns copy with only UpdateReadFeed constructors.
+func (s UpdateClassArray) AsUpdateReadFeed() (to UpdateReadFeedArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateReadFeed)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
 // UpdateNewMessageArray is adapter for slice of UpdateNewMessage.
 type UpdateNewMessageArray []UpdateNewMessage
 
@@ -15380,6 +15432,334 @@ func (s *UpdateTranscribedAudioFileArray) PopFirst() (v UpdateTranscribedAudioFi
 
 // Pop returns last element of slice (if exists) and deletes it.
 func (s *UpdateTranscribedAudioFileArray) Pop() (v UpdateTranscribedAudioFile, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateBotProfileWidgetQueryArray is adapter for slice of UpdateBotProfileWidgetQuery.
+type UpdateBotProfileWidgetQueryArray []UpdateBotProfileWidgetQuery
+
+// Sort sorts slice of UpdateBotProfileWidgetQuery.
+func (s UpdateBotProfileWidgetQueryArray) Sort(less func(a, b UpdateBotProfileWidgetQuery) bool) UpdateBotProfileWidgetQueryArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateBotProfileWidgetQuery.
+func (s UpdateBotProfileWidgetQueryArray) SortStable(less func(a, b UpdateBotProfileWidgetQuery) bool) UpdateBotProfileWidgetQueryArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateBotProfileWidgetQuery.
+func (s UpdateBotProfileWidgetQueryArray) Retain(keep func(x UpdateBotProfileWidgetQuery) bool) UpdateBotProfileWidgetQueryArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateBotProfileWidgetQueryArray) First() (v UpdateBotProfileWidgetQuery, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateBotProfileWidgetQueryArray) Last() (v UpdateBotProfileWidgetQuery, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetQueryArray) PopFirst() (v UpdateBotProfileWidgetQuery, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateBotProfileWidgetQuery
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetQueryArray) Pop() (v UpdateBotProfileWidgetQuery, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateBotProfileWidgetDataArray is adapter for slice of UpdateBotProfileWidgetData.
+type UpdateBotProfileWidgetDataArray []UpdateBotProfileWidgetData
+
+// Sort sorts slice of UpdateBotProfileWidgetData.
+func (s UpdateBotProfileWidgetDataArray) Sort(less func(a, b UpdateBotProfileWidgetData) bool) UpdateBotProfileWidgetDataArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateBotProfileWidgetData.
+func (s UpdateBotProfileWidgetDataArray) SortStable(less func(a, b UpdateBotProfileWidgetData) bool) UpdateBotProfileWidgetDataArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateBotProfileWidgetData.
+func (s UpdateBotProfileWidgetDataArray) Retain(keep func(x UpdateBotProfileWidgetData) bool) UpdateBotProfileWidgetDataArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateBotProfileWidgetDataArray) First() (v UpdateBotProfileWidgetData, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateBotProfileWidgetDataArray) Last() (v UpdateBotProfileWidgetData, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetDataArray) PopFirst() (v UpdateBotProfileWidgetData, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateBotProfileWidgetData
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetDataArray) Pop() (v UpdateBotProfileWidgetData, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateBotProfileWidgetArray is adapter for slice of UpdateBotProfileWidget.
+type UpdateBotProfileWidgetArray []UpdateBotProfileWidget
+
+// Sort sorts slice of UpdateBotProfileWidget.
+func (s UpdateBotProfileWidgetArray) Sort(less func(a, b UpdateBotProfileWidget) bool) UpdateBotProfileWidgetArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateBotProfileWidget.
+func (s UpdateBotProfileWidgetArray) SortStable(less func(a, b UpdateBotProfileWidget) bool) UpdateBotProfileWidgetArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateBotProfileWidget.
+func (s UpdateBotProfileWidgetArray) Retain(keep func(x UpdateBotProfileWidget) bool) UpdateBotProfileWidgetArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateBotProfileWidgetArray) First() (v UpdateBotProfileWidget, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateBotProfileWidgetArray) Last() (v UpdateBotProfileWidget, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetArray) PopFirst() (v UpdateBotProfileWidget, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateBotProfileWidget
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateBotProfileWidgetArray) Pop() (v UpdateBotProfileWidget, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateReadFeedArray is adapter for slice of UpdateReadFeed.
+type UpdateReadFeedArray []UpdateReadFeed
+
+// Sort sorts slice of UpdateReadFeed.
+func (s UpdateReadFeedArray) Sort(less func(a, b UpdateReadFeed) bool) UpdateReadFeedArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateReadFeed.
+func (s UpdateReadFeedArray) SortStable(less func(a, b UpdateReadFeed) bool) UpdateReadFeedArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateReadFeed.
+func (s UpdateReadFeedArray) Retain(keep func(x UpdateReadFeed) bool) UpdateReadFeedArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateReadFeedArray) First() (v UpdateReadFeed, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateReadFeedArray) Last() (v UpdateReadFeed, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateReadFeedArray) PopFirst() (v UpdateReadFeed, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateReadFeed
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateReadFeedArray) Pop() (v UpdateReadFeed, ok bool) {
 	if s == nil || len(*s) < 1 {
 		return
 	}

@@ -263,7 +263,7 @@ func (s *Sender) joinChannel(
 	ctx context.Context,
 	input tg.InputChannelClass,
 ) (tg.UpdatesClass, error) {
-	r, err := s.raw.ChannelsJoinChannel(ctx, input)
+	r, err := s.raw.ChannelsJoinChannel(ctx, &tg.ChannelsJoinChannelRequest{Channel: input})
 	if err != nil {
 		return nil, err
 	}

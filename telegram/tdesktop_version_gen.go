@@ -4,7 +4,7 @@ package telegram
 
 // tdesktopAppVersion is the version of Telegram Desktop that speaks
 // tdesktopLayer, sent in initConnection by DeviceTDesktopWindows.
-const tdesktopAppVersion = "7.4.7"
+const tdesktopAppVersion = "7.5.1"
 
 // tdesktopLayer is the layer of api.tl of that version.
-const tdesktopLayer = 234
+const tdesktopLayer = 236

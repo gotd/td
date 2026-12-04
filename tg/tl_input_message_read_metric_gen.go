@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// InputMessageReadMetric represents TL type `inputMessageReadMetric#402b4495`.
+// InputMessageReadMetric represents TL type `inputMessageReadMetric#ea8fc40d`.
 // Read metric for a single message exposure, describing how long the message was visible
 // in the chat viewport.
 //
@@ -52,10 +52,32 @@ type InputMessageReadMetric struct {
 	// round(max_seen_vertical_range * 1000 / max_message_height), clamped to the 0–1000
 	// range
 	SeenRangeRatioPermille int
+	// Flags field of InputMessageReadMetric.
+	Flags bin.Fields
+	// RecommendationID field of InputMessageReadMetric.
+	//
+	// Use SetRecommendationID and GetRecommendationID helpers.
+	RecommendationID int64
+	// RecommendationRank field of InputMessageReadMetric.
+	//
+	// Use SetRecommendationRank and GetRecommendationRank helpers.
+	RecommendationRank int
+	// RecommendationRole field of InputMessageReadMetric.
+	//
+	// Use SetRecommendationRole and GetRecommendationRole helpers.
+	RecommendationRole string
+	// Surface field of InputMessageReadMetric.
+	//
+	// Use SetSurface and GetSurface helpers.
+	Surface string
+	// EventTime field of InputMessageReadMetric.
+	//
+	// Use SetEventTime and GetEventTime helpers.
+	EventTime int
 }
 
 // InputMessageReadMetricTypeID is TL type id of InputMessageReadMetric.
-const InputMessageReadMetricTypeID = 0x402b4495
+const InputMessageReadMetricTypeID = 0xea8fc40d
 
 // Ensuring interfaces in compile-time for InputMessageReadMetric.
 var (
@@ -87,6 +109,24 @@ func (i *InputMessageReadMetric) Zero() bool {
 	if !(i.SeenRangeRatioPermille == 0) {
 		return false
 	}
+	if !(i.Flags.Zero()) {
+		return false
+	}
+	if !(i.RecommendationID == 0) {
+		return false
+	}
+	if !(i.RecommendationRank == 0) {
+		return false
+	}
+	if !(i.RecommendationRole == "") {
+		return false
+	}
+	if !(i.Surface == "") {
+		return false
+	}
+	if !(i.EventTime == 0) {
+		return false
+	}
 
 	return true
 }
@@ -108,6 +148,11 @@ func (i *InputMessageReadMetric) FillFrom(from interface {
 	GetActiveTimeInViewMs() (value int)
 	GetHeightToViewportRatioPermille() (value int)
 	GetSeenRangeRatioPermille() (value int)
+	GetRecommendationID() (value int64, ok bool)
+	GetRecommendationRank() (value int, ok bool)
+	GetRecommendationRole() (value string, ok bool)
+	GetSurface() (value string, ok bool)
+	GetEventTime() (value int, ok bool)
 }) {
 	i.MsgID = from.GetMsgID()
 	i.ViewID = from.GetViewID()
@@ -115,6 +160,26 @@ func (i *InputMessageReadMetric) FillFrom(from interface {
 	i.ActiveTimeInViewMs = from.GetActiveTimeInViewMs()
 	i.HeightToViewportRatioPermille = from.GetHeightToViewportRatioPermille()
 	i.SeenRangeRatioPermille = from.GetSeenRangeRatioPermille()
+	if val, ok := from.GetRecommendationID(); ok {
+		i.RecommendationID = val
+	}
+
+	if val, ok := from.GetRecommendationRank(); ok {
+		i.RecommendationRank = val
+	}
+
+	if val, ok := from.GetRecommendationRole(); ok {
+		i.RecommendationRole = val
+	}
+
+	if val, ok := from.GetSurface(); ok {
+		i.Surface = val
+	}
+
+	if val, ok := from.GetEventTime(); ok {
+		i.EventTime = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -164,14 +229,58 @@ func (i *InputMessageReadMetric) TypeInfo() tdp.Type {
 			Name:       "SeenRangeRatioPermille",
 			SchemaName: "seen_range_ratio_permille",
 		},
+		{
+			Name:       "RecommendationID",
+			SchemaName: "recommendation_id",
+			Null:       !i.Flags.Has(0),
+		},
+		{
+			Name:       "RecommendationRank",
+			SchemaName: "recommendation_rank",
+			Null:       !i.Flags.Has(1),
+		},
+		{
+			Name:       "RecommendationRole",
+			SchemaName: "recommendation_role",
+			Null:       !i.Flags.Has(2),
+		},
+		{
+			Name:       "Surface",
+			SchemaName: "surface",
+			Null:       !i.Flags.Has(3),
+		},
+		{
+			Name:       "EventTime",
+			SchemaName: "event_time",
+			Null:       !i.Flags.Has(4),
+		},
 	}
 	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (i *InputMessageReadMetric) SetFlags() {
+	if !(i.RecommendationID == 0) {
+		i.Flags.Set(0)
+	}
+	if !(i.RecommendationRank == 0) {
+		i.Flags.Set(1)
+	}
+	if !(i.RecommendationRole == "") {
+		i.Flags.Set(2)
+	}
+	if !(i.Surface == "") {
+		i.Flags.Set(3)
+	}
+	if !(i.EventTime == 0) {
+		i.Flags.Set(4)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (i *InputMessageReadMetric) Encode(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't encode inputMessageReadMetric#402b4495 as nil")
+		return fmt.Errorf("can't encode inputMessageReadMetric#ea8fc40d as nil")
 	}
 	b.PutID(InputMessageReadMetricTypeID)
 	return i.EncodeBare(b)
@@ -180,24 +289,43 @@ func (i *InputMessageReadMetric) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (i *InputMessageReadMetric) EncodeBare(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't encode inputMessageReadMetric#402b4495 as nil")
+		return fmt.Errorf("can't encode inputMessageReadMetric#ea8fc40d as nil")
 	}
+	i.SetFlags()
 	b.PutInt(i.MsgID)
 	b.PutLong(i.ViewID)
 	b.PutInt(i.TimeInViewMs)
 	b.PutInt(i.ActiveTimeInViewMs)
 	b.PutInt(i.HeightToViewportRatioPermille)
 	b.PutInt(i.SeenRangeRatioPermille)
+	if err := i.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode inputMessageReadMetric#ea8fc40d: field flags: %w", err)
+	}
+	if i.Flags.Has(0) {
+		b.PutLong(i.RecommendationID)
+	}
+	if i.Flags.Has(1) {
+		b.PutInt(i.RecommendationRank)
+	}
+	if i.Flags.Has(2) {
+		b.PutString(i.RecommendationRole)
+	}
+	if i.Flags.Has(3) {
+		b.PutString(i.Surface)
+	}
+	if i.Flags.Has(4) {
+		b.PutInt(i.EventTime)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (i *InputMessageReadMetric) Decode(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't decode inputMessageReadMetric#402b4495 to nil")
+		return fmt.Errorf("can't decode inputMessageReadMetric#ea8fc40d to nil")
 	}
 	if err := b.ConsumeID(InputMessageReadMetricTypeID); err != nil {
-		return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: %w", err)
+		return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: %w", err)
 	}
 	return i.DecodeBare(b)
 }
@@ -205,49 +333,89 @@ func (i *InputMessageReadMetric) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (i *InputMessageReadMetric) DecodeBare(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't decode inputMessageReadMetric#402b4495 to nil")
+		return fmt.Errorf("can't decode inputMessageReadMetric#ea8fc40d to nil")
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field msg_id: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field msg_id: %w", err)
 		}
 		i.MsgID = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field view_id: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field view_id: %w", err)
 		}
 		i.ViewID = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field time_in_view_ms: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field time_in_view_ms: %w", err)
 		}
 		i.TimeInViewMs = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field active_time_in_view_ms: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field active_time_in_view_ms: %w", err)
 		}
 		i.ActiveTimeInViewMs = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field height_to_viewport_ratio_permille: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field height_to_viewport_ratio_permille: %w", err)
 		}
 		i.HeightToViewportRatioPermille = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputMessageReadMetric#402b4495: field seen_range_ratio_permille: %w", err)
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field seen_range_ratio_permille: %w", err)
 		}
 		i.SeenRangeRatioPermille = value
+	}
+	{
+		if err := i.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field flags: %w", err)
+		}
+	}
+	if i.Flags.Has(0) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field recommendation_id: %w", err)
+		}
+		i.RecommendationID = value
+	}
+	if i.Flags.Has(1) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field recommendation_rank: %w", err)
+		}
+		i.RecommendationRank = value
+	}
+	if i.Flags.Has(2) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field recommendation_role: %w", err)
+		}
+		i.RecommendationRole = value
+	}
+	if i.Flags.Has(3) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field surface: %w", err)
+		}
+		i.Surface = value
+	}
+	if i.Flags.Has(4) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputMessageReadMetric#ea8fc40d: field event_time: %w", err)
+		}
+		i.EventTime = value
 	}
 	return nil
 }
@@ -298,4 +466,94 @@ func (i *InputMessageReadMetric) GetSeenRangeRatioPermille() (value int) {
 		return
 	}
 	return i.SeenRangeRatioPermille
+}
+
+// SetRecommendationID sets value of RecommendationID conditional field.
+func (i *InputMessageReadMetric) SetRecommendationID(value int64) {
+	i.Flags.Set(0)
+	i.RecommendationID = value
+}
+
+// GetRecommendationID returns value of RecommendationID conditional field and
+// boolean which is true if field was set.
+func (i *InputMessageReadMetric) GetRecommendationID() (value int64, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(0) {
+		return value, false
+	}
+	return i.RecommendationID, true
+}
+
+// SetRecommendationRank sets value of RecommendationRank conditional field.
+func (i *InputMessageReadMetric) SetRecommendationRank(value int) {
+	i.Flags.Set(1)
+	i.RecommendationRank = value
+}
+
+// GetRecommendationRank returns value of RecommendationRank conditional field and
+// boolean which is true if field was set.
+func (i *InputMessageReadMetric) GetRecommendationRank() (value int, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(1) {
+		return value, false
+	}
+	return i.RecommendationRank, true
+}
+
+// SetRecommendationRole sets value of RecommendationRole conditional field.
+func (i *InputMessageReadMetric) SetRecommendationRole(value string) {
+	i.Flags.Set(2)
+	i.RecommendationRole = value
+}
+
+// GetRecommendationRole returns value of RecommendationRole conditional field and
+// boolean which is true if field was set.
+func (i *InputMessageReadMetric) GetRecommendationRole() (value string, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(2) {
+		return value, false
+	}
+	return i.RecommendationRole, true
+}
+
+// SetSurface sets value of Surface conditional field.
+func (i *InputMessageReadMetric) SetSurface(value string) {
+	i.Flags.Set(3)
+	i.Surface = value
+}
+
+// GetSurface returns value of Surface conditional field and
+// boolean which is true if field was set.
+func (i *InputMessageReadMetric) GetSurface() (value string, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(3) {
+		return value, false
+	}
+	return i.Surface, true
+}
+
+// SetEventTime sets value of EventTime conditional field.
+func (i *InputMessageReadMetric) SetEventTime(value int) {
+	i.Flags.Set(4)
+	i.EventTime = value
+}
+
+// GetEventTime returns value of EventTime conditional field and
+// boolean which is true if field was set.
+func (i *InputMessageReadMetric) GetEventTime() (value int, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(4) {
+		return value, false
+	}
+	return i.EventTime, true
 }

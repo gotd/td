@@ -1278,6 +1278,94 @@ func (s *AicomposeGetTones) Fetch(ctx context.Context) (bool, error) {
 	}
 }
 
+type innerBotsGetProfileWidgetPublicData struct {
+	// Last received hash.
+	hash int64
+	// Last received result.
+	value *tg.MessagesWidgetPublicData
+}
+
+type BotsGetProfileWidgetPublicData struct {
+	// Query to send.
+	req *tg.BotsGetProfileWidgetPublicDataRequest
+	// Result state.
+	last atomic.Value
+
+	// Reference to RPC client to make requests.
+	raw *tg.Client
+}
+
+// NewBotsGetProfileWidgetPublicData creates new BotsGetProfileWidgetPublicData.
+func NewBotsGetProfileWidgetPublicData(raw *tg.Client, initial *tg.BotsGetProfileWidgetPublicDataRequest) *BotsGetProfileWidgetPublicData {
+	q := &BotsGetProfileWidgetPublicData{
+		req: initial,
+		raw: raw,
+	}
+
+	return q
+}
+
+func (s *BotsGetProfileWidgetPublicData) store(v innerBotsGetProfileWidgetPublicData) {
+	s.last.Store(v)
+}
+
+func (s *BotsGetProfileWidgetPublicData) load() (innerBotsGetProfileWidgetPublicData, bool) {
+	v, ok := s.last.Load().(innerBotsGetProfileWidgetPublicData)
+	return v, ok
+}
+
+// Value returns last received result.
+// NB: May be nil. Returned MessagesWidgetPublicData must not be mutated.
+func (s *BotsGetProfileWidgetPublicData) Value() *tg.MessagesWidgetPublicData {
+	inner, _ := s.load()
+	return inner.value
+}
+
+// Hash returns last received hash.
+func (s *BotsGetProfileWidgetPublicData) Hash() int64 {
+	inner, _ := s.load()
+	return inner.hash
+}
+
+// Get updates data if needed and returns it.
+func (s *BotsGetProfileWidgetPublicData) Get(ctx context.Context) (*tg.MessagesWidgetPublicData, error) {
+	if _, err := s.Fetch(ctx); err != nil {
+		return nil, err
+	}
+
+	return s.Value(), nil
+}
+
+// Fetch updates data if needed and returns true if data was modified.
+func (s *BotsGetProfileWidgetPublicData) Fetch(ctx context.Context) (bool, error) {
+	lastHash := s.Hash()
+
+	req := s.req
+	req.Hash = lastHash
+	result, err := s.raw.BotsGetProfileWidgetPublicData(ctx, req)
+	if err != nil {
+		return false, errors.Wrap(err, "execute BotsGetProfileWidgetPublicData")
+	}
+
+	switch variant := result.(type) {
+	case *tg.MessagesWidgetPublicData:
+		hash := variant.Hash
+
+		s.store(innerBotsGetProfileWidgetPublicData{
+			hash:  hash,
+			value: variant,
+		})
+		return true, nil
+	case *tg.MessagesWidgetPublicDataNotModified:
+		if lastHash == 0 {
+			return false, errors.Errorf("got unexpected %T result", result)
+		}
+		return false, nil
+	default:
+		return false, errors.Errorf("unexpected type %T", result)
+	}
+}
+
 type innerContactsGetContacts struct {
 	// Last received hash.
 	hash int64
@@ -1441,6 +1529,90 @@ func (s *EphemeralGetWelcomeMessages) Fetch(ctx context.Context) (bool, error) {
 		})
 		return true, nil
 	case *tg.EphemeralWelcomeMessagesNotModified:
+		if lastHash == 0 {
+			return false, errors.Errorf("got unexpected %T result", result)
+		}
+		return false, nil
+	default:
+		return false, errors.Errorf("unexpected type %T", result)
+	}
+}
+
+type innerFeedGetInterestCategories struct {
+	// Last received hash.
+	hash int64
+	// Last received result.
+	value *tg.FeedInterestCategories
+}
+
+type FeedGetInterestCategories struct {
+	// Result state.
+	last atomic.Value
+
+	// Reference to RPC client to make requests.
+	raw *tg.Client
+}
+
+// NewFeedGetInterestCategories creates new FeedGetInterestCategories.
+func NewFeedGetInterestCategories(raw *tg.Client) *FeedGetInterestCategories {
+	q := &FeedGetInterestCategories{
+		raw: raw,
+	}
+
+	return q
+}
+
+func (s *FeedGetInterestCategories) store(v innerFeedGetInterestCategories) {
+	s.last.Store(v)
+}
+
+func (s *FeedGetInterestCategories) load() (innerFeedGetInterestCategories, bool) {
+	v, ok := s.last.Load().(innerFeedGetInterestCategories)
+	return v, ok
+}
+
+// Value returns last received result.
+// NB: May be nil. Returned FeedInterestCategories must not be mutated.
+func (s *FeedGetInterestCategories) Value() *tg.FeedInterestCategories {
+	inner, _ := s.load()
+	return inner.value
+}
+
+// Hash returns last received hash.
+func (s *FeedGetInterestCategories) Hash() int64 {
+	inner, _ := s.load()
+	return inner.hash
+}
+
+// Get updates data if needed and returns it.
+func (s *FeedGetInterestCategories) Get(ctx context.Context) (*tg.FeedInterestCategories, error) {
+	if _, err := s.Fetch(ctx); err != nil {
+		return nil, err
+	}
+
+	return s.Value(), nil
+}
+
+// Fetch updates data if needed and returns true if data was modified.
+func (s *FeedGetInterestCategories) Fetch(ctx context.Context) (bool, error) {
+	lastHash := s.Hash()
+
+	req := lastHash
+	result, err := s.raw.FeedGetInterestCategories(ctx, req)
+	if err != nil {
+		return false, errors.Wrap(err, "execute FeedGetInterestCategories")
+	}
+
+	switch variant := result.(type) {
+	case *tg.FeedInterestCategories:
+		hash := s.computeHash(variant)
+
+		s.store(innerFeedGetInterestCategories{
+			hash:  hash,
+			value: variant,
+		})
+		return true, nil
+	case *tg.FeedInterestCategoriesNotModified:
 		if lastHash == 0 {
 			return false, errors.Errorf("got unexpected %T result", result)
 		}

@@ -1312,6 +1312,145 @@ func (w *WalletTransactionPeerOnchainGift) GetAction() (value WalletOnchainGiftA
 	return w.Action
 }
 
+// WalletTransactionPeerStaking represents TL type `walletTransactionPeerStaking#9f7783f7`.
+//
+// See https://core.telegram.org/constructor/walletTransactionPeerStaking for reference.
+type WalletTransactionPeerStaking struct {
+	// Action field of WalletTransactionPeerStaking.
+	Action WalletStakingActionClass
+}
+
+// WalletTransactionPeerStakingTypeID is TL type id of WalletTransactionPeerStaking.
+const WalletTransactionPeerStakingTypeID = 0x9f7783f7
+
+// construct implements constructor of WalletTransactionPeerClass.
+func (w WalletTransactionPeerStaking) construct() WalletTransactionPeerClass { return &w }
+
+// Ensuring interfaces in compile-time for WalletTransactionPeerStaking.
+var (
+	_ bin.Encoder     = &WalletTransactionPeerStaking{}
+	_ bin.Decoder     = &WalletTransactionPeerStaking{}
+	_ bin.BareEncoder = &WalletTransactionPeerStaking{}
+	_ bin.BareDecoder = &WalletTransactionPeerStaking{}
+
+	_ WalletTransactionPeerClass = &WalletTransactionPeerStaking{}
+)
+
+func (w *WalletTransactionPeerStaking) Zero() bool {
+	if w == nil {
+		return true
+	}
+	if !(w.Action == nil) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (w *WalletTransactionPeerStaking) String() string {
+	if w == nil {
+		return "WalletTransactionPeerStaking(nil)"
+	}
+	type Alias WalletTransactionPeerStaking
+	return fmt.Sprintf("WalletTransactionPeerStaking%+v", Alias(*w))
+}
+
+// FillFrom fills WalletTransactionPeerStaking from given interface.
+func (w *WalletTransactionPeerStaking) FillFrom(from interface {
+	GetAction() (value WalletStakingActionClass)
+}) {
+	w.Action = from.GetAction()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*WalletTransactionPeerStaking) TypeID() uint32 {
+	return WalletTransactionPeerStakingTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*WalletTransactionPeerStaking) TypeName() string {
+	return "walletTransactionPeerStaking"
+}
+
+// TypeInfo returns info about TL type.
+func (w *WalletTransactionPeerStaking) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "walletTransactionPeerStaking",
+		ID:   WalletTransactionPeerStakingTypeID,
+	}
+	if w == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Action",
+			SchemaName: "action",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (w *WalletTransactionPeerStaking) Encode(b *bin.Buffer) error {
+	if w == nil {
+		return fmt.Errorf("can't encode walletTransactionPeerStaking#9f7783f7 as nil")
+	}
+	b.PutID(WalletTransactionPeerStakingTypeID)
+	return w.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (w *WalletTransactionPeerStaking) EncodeBare(b *bin.Buffer) error {
+	if w == nil {
+		return fmt.Errorf("can't encode walletTransactionPeerStaking#9f7783f7 as nil")
+	}
+	if w.Action == nil {
+		return fmt.Errorf("unable to encode walletTransactionPeerStaking#9f7783f7: field action is nil")
+	}
+	if err := w.Action.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode walletTransactionPeerStaking#9f7783f7: field action: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (w *WalletTransactionPeerStaking) Decode(b *bin.Buffer) error {
+	if w == nil {
+		return fmt.Errorf("can't decode walletTransactionPeerStaking#9f7783f7 to nil")
+	}
+	if err := b.ConsumeID(WalletTransactionPeerStakingTypeID); err != nil {
+		return fmt.Errorf("unable to decode walletTransactionPeerStaking#9f7783f7: %w", err)
+	}
+	return w.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (w *WalletTransactionPeerStaking) DecodeBare(b *bin.Buffer) error {
+	if w == nil {
+		return fmt.Errorf("can't decode walletTransactionPeerStaking#9f7783f7 to nil")
+	}
+	{
+		value, err := DecodeWalletStakingAction(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode walletTransactionPeerStaking#9f7783f7: field action: %w", err)
+		}
+		w.Action = value
+	}
+	return nil
+}
+
+// GetAction returns value of Action field.
+func (w *WalletTransactionPeerStaking) GetAction() (value WalletStakingActionClass) {
+	if w == nil {
+		return
+	}
+	return w.Action
+}
+
 // WalletTransactionPeerClassName is schema name of WalletTransactionPeerClass.
 const WalletTransactionPeerClassName = "WalletTransactionPeer"
 
@@ -1327,6 +1466,7 @@ const WalletTransactionPeerClassName = "WalletTransactionPeer"
 //   - [WalletTransactionPeerChannel]
 //   - [WalletTransactionPeerTelegramGift]
 //   - [WalletTransactionPeerOnchainGift]
+//   - [WalletTransactionPeerStaking]
 //
 // Example:
 //
@@ -1342,6 +1482,7 @@ const WalletTransactionPeerClassName = "WalletTransactionPeer"
 //	case *tg.WalletTransactionPeerChannel: // walletTransactionPeerChannel#54e70c31
 //	case *tg.WalletTransactionPeerTelegramGift: // walletTransactionPeerTelegramGift#f4729499
 //	case *tg.WalletTransactionPeerOnchainGift: // walletTransactionPeerOnchainGift#4af4aff8
+//	case *tg.WalletTransactionPeerStaking: // walletTransactionPeerStaking#9f7783f7
 //	default: panic(v)
 //	}
 type WalletTransactionPeerClass interface {
@@ -1415,6 +1556,13 @@ func DecodeWalletTransactionPeer(buf *bin.Buffer) (WalletTransactionPeerClass, e
 	case WalletTransactionPeerOnchainGiftTypeID:
 		// Decoding walletTransactionPeerOnchainGift#4af4aff8.
 		v := WalletTransactionPeerOnchainGift{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode WalletTransactionPeerClass: %w", err)
+		}
+		return &v, nil
+	case WalletTransactionPeerStakingTypeID:
+		// Decoding walletTransactionPeerStaking#9f7783f7.
+		v := WalletTransactionPeerStaking{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode WalletTransactionPeerClass: %w", err)
 		}

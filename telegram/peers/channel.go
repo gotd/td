@@ -246,7 +246,7 @@ func (c Channel) ParticipantsCount() int {
 
 // Join joins this channel.
 func (c Channel) Join(ctx context.Context) error {
-	if _, err := c.m.api.ChannelsJoinChannel(ctx, c.InputChannel()); err != nil {
+	if _, err := c.m.api.ChannelsJoinChannel(ctx, &tg.ChannelsJoinChannelRequest{Channel: c.InputChannel()}); err != nil {
 		return errors.Wrap(err, "join channel")
 	}
 	return nil
