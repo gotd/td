@@ -74,6 +74,9 @@ func (m modules) current() (ver, dir string, _ error) {
 		}
 	}
 	if err := goJSON(m.mod, &mod, "list", "-m", "-json", gotdModule); err != nil {
+		if strings.Contains(err.Error(), "not a known dependency") {
+			return "", "", errors.Errorf("the module in %s does not use %s: point -mod at the one that does", m.mod, gotdModule)
+		}
 		return "", "", err
 	}
 	ver, dir = mod.Version, mod.Dir
@@ -188,7 +191,7 @@ func runCheck(args []string, w io.Writer) (int, error) {
 	for _, p := range set.Args() {
 		v, err := tdesktop.ReadAppVersion(os.DirFS(p))
 		if err != nil {
-			return 1, errors.Wrap(err, p)
+			return 1, errors.Errorf("%s is not a Telegram Desktop tdata directory: %v", p, err)
 		}
 		sessions = append(sessions, session{Path: p, Version: fromAppVersion(v)})
 	}
@@ -228,8 +231,11 @@ func runCheck(args []string, w io.Writer) (int, error) {
 		if r, ok := d.find(s.Version); ok {
 			layer = strconv.Itoa(r.Layer)
 		} else if s.Version.compare(d[len(d)-1].Parts) > 0 {
-			return 1, errors.Errorf("%s: Telegram Desktop %s is newer than the tdesktop checkout (%s): git fetch --tags",
-				s.Path, s.Version, d[len(d)-1].Version)
+			return 1, errors.Errorf(`%s was last run by Telegram Desktop %s,
+but the tdesktop checkout %s knows releases up to %s only.
+Fetch the new releases and run again:
+
+	git -C %s fetch --tags`, s.Path, s.Version, *dir, d[len(d)-1].Version, *dir)
 		}
 		state := "ok"
 		if s.Version.compare(reported.Parts) > 0 {

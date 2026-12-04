@@ -50,7 +50,7 @@ func main() {
 		usage()
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "layermap: %+v\n", err)
+		fmt.Fprintf(os.Stderr, "layermap: %v\n", err)
 		os.Exit(1)
 	}
 	os.Exit(code)
