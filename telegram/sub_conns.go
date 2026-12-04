@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/go-faster/errors"
 	"go.opentelemetry.io/otel/attribute"
@@ -34,14 +35,31 @@ type dcPoolCache struct {
 	// media connects pools to the media-only addresses of a DC where the
 	// config lists some, else to the regular ones.
 	media bool
+	// fallback holds DCs whose media-only addresses failed, with the time
+	// they may be tried again; meanwhile their pools use the regular ones.
+	fallback map[int]time.Time
+	// upgrading holds DCs whose fallback pool is being replaced by one to
+	// the media-only addresses.
+	upgrading map[int]bool
 }
+
+const (
+	// mediaOnlyRetry is how long a DC whose media-only addresses failed
+	// uses the regular ones before media-only are tried again.
+	mediaOnlyRetry = 5 * time.Minute
+	// retiredPoolGrace is how long a replaced pool is kept open for the
+	// requests in flight on it.
+	retiredPoolGrace = time.Minute
+)
 
 func newDCPoolCache(max int64, kind string) *dcPoolCache {
 	return &dcPoolCache{
-		conns:   map[int]CloseInvoker{},
-		pending: map[int]*subConnCall{},
-		max:     max,
-		kind:    kind,
+		conns:     map[int]CloseInvoker{},
+		pending:   map[int]*subConnCall{},
+		max:       max,
+		kind:      kind,
+		fallback:  map[int]time.Time{},
+		upgrading: map[int]bool{},
 	}
 }
 
@@ -138,6 +156,10 @@ func (c *Client) cachedDC(ctx context.Context, cache *dcPoolCache, dc int) (Clos
 	}
 	cache.mux.Lock()
 	if conn, ok := cache.conns[dc]; ok {
+		if retry, ok := cache.fallback[dc]; ok && !c.now().Before(retry) && !cache.upgrading[dc] {
+			cache.upgrading[dc] = true
+			go c.upgradeCachedDC(ctx, cache, dc, conn)
+		}
 		cache.mux.Unlock()
 		return conn, nil
 	}
@@ -157,35 +179,121 @@ func (c *Client) cachedDC(ctx context.Context, cache *dcPoolCache, dc int) (Clos
 	}
 }
 
-func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int, call *subConnCall) {
+// dialCachedDC creates a pool of cache to dc, to its media-only addresses if
+// media is set, else to the regular ones.
+func (c *Client) dialCachedDC(ctx context.Context, cache *dcPoolCache, dc int, media bool) (CloseInvoker, error) {
 	// Keep caller values (tracing, logging), but not its cancellation:
 	// creation is shared by all callers waiting for this DC.
-	clientCtx := c.ctx
 	cctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
-	stop := context.AfterFunc(clientCtx, cancel)
+	stop := context.AfterFunc(c.ctx, cancel)
 	defer stop()
 	if c.migrationTimeout > 0 {
 		var cancelTimeout context.CancelFunc
 		cctx, cancelTimeout = context.WithTimeout(cctx, c.migrationTimeout)
 		defer cancelTimeout()
 	}
-
-	start := c.now()
-	media := cache.media && c.hasMediaOnly(dc)
 	dialer := c.primaryDC(dc)
 	if media {
 		dialer = c.mediaOnlyDC(dc)
 	}
 	conn, err := c.dc(cctx, dc, cache.max, dialer, manager.ConnModeData)
+	if err != nil {
+		// Not a typed nil in the interface.
+		return nil, err
+	}
+	return conn, nil
+}
+
+// upgradeCachedDC replaces old, the pool of dc to the regular addresses
+// after its media-only ones failed, by a pool to the media-only addresses,
+// or puts the next attempt off by mediaOnlyRetry. The old pool is closed
+// after retiredPoolGrace, for the requests in flight on it.
+func (c *Client) upgradeCachedDC(ctx context.Context, cache *dcPoolCache, dc int, old CloseInvoker) {
+	conn, err := c.dialCachedDC(ctx, cache, dc, true)
+	cache.mux.Lock()
+	delete(cache.upgrading, dc)
+	replaced := err == nil && c.ctx.Err() == nil && cache.conns[dc] == old
+	switch {
+	case replaced:
+		cache.conns[dc] = conn
+		delete(cache.fallback, dc)
+	case err != nil:
+		cache.fallback[dc] = c.now().Add(mediaOnlyRetry)
+	}
+	cache.mux.Unlock()
+
+	result := "ok"
+	switch {
+	case err != nil:
+		result = "error"
+	case !replaced:
+		result = "canceled"
+	}
+	c.meters().poolCreated.Add(ctx, 1, dcAttrs(dc,
+		attribute.String("kind", cache.kind),
+		attribute.String("result", result),
+		attribute.Bool("media_only", true),
+	))
+	switch {
+	case err != nil:
+		if c.ctx.Err() == nil {
+			c.log.Warn(ctx, "Media-only addresses still fail, keeping regular ones",
+				log.Int("dc_id", dc),
+				log.String("kind", cache.kind),
+				log.Duration("retry_in", mediaOnlyRetry),
+				log.Error(err),
+			)
+		}
+	case !replaced:
+		// The pool was evicted or the client is closing meanwhile.
+		_ = conn.Close()
+	default:
+		c.log.Info(ctx, "Back to media-only addresses",
+			log.Int("dc_id", dc),
+			log.String("kind", cache.kind),
+		)
+		c.retirePool(old)
+	}
+}
+
+// retirePool closes conn after retiredPoolGrace, or when the client stops.
+func (c *Client) retirePool(conn CloseInvoker) {
+	var once sync.Once
+	closePool := func() { once.Do(func() { _ = conn.Close() }) }
+	timer := time.AfterFunc(retiredPoolGrace, closePool)
+	context.AfterFunc(c.ctx, func() {
+		timer.Stop()
+		closePool()
+	})
+}
+
+func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int, call *subConnCall) {
+	clientCtx := c.ctx
+	start := c.now()
+	cache.mux.Lock()
+	retry, inFallback := cache.fallback[dc]
+	cache.mux.Unlock()
+	// Within mediaOnlyRetry of a failure, don't wait for media-only again.
+	media := cache.media && c.hasMediaOnly(dc) && (!inFallback || !start.Before(retry))
+	conn, err := c.dialCachedDC(ctx, cache, dc, media)
 	if err != nil && media && clientCtx.Err() == nil {
 		c.log.Warn(ctx, "Media-only pool creation failed, using regular addresses",
 			log.Int("dc_id", dc),
 			log.String("kind", cache.kind),
+			log.Duration("retry_in", mediaOnlyRetry),
 			log.Error(err),
 		)
+		cache.mux.Lock()
+		cache.fallback[dc] = c.now().Add(mediaOnlyRetry)
+		cache.mux.Unlock()
 		media = false
-		conn, err = c.dc(cctx, dc, cache.max, c.primaryDC(dc), manager.ConnModeData)
+		conn, err = c.dialCachedDC(ctx, cache, dc, false)
+	}
+	if err == nil && media {
+		cache.mux.Lock()
+		delete(cache.fallback, dc)
+		cache.mux.Unlock()
 	}
 	if err != nil && clientCtx.Err() != nil {
 		err = errors.Wrap(clientCtx.Err(), "client closed")
