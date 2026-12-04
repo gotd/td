@@ -1949,6 +1949,46 @@ func (u UpdateDispatcher) OnTranscribedAudioFile(handler TranscribedAudioFileHan
 	})
 }
 
+// BotProfileWidgetQueryHandler is a BotProfileWidgetQuery event handler.
+type BotProfileWidgetQueryHandler func(ctx context.Context, e Entities, update *UpdateBotProfileWidgetQuery) error
+
+// OnBotProfileWidgetQuery sets BotProfileWidgetQuery handler.
+func (u UpdateDispatcher) OnBotProfileWidgetQuery(handler BotProfileWidgetQueryHandler) {
+	u.state.set(UpdateBotProfileWidgetQueryTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateBotProfileWidgetQuery))
+	})
+}
+
+// BotProfileWidgetDataHandler is a BotProfileWidgetData event handler.
+type BotProfileWidgetDataHandler func(ctx context.Context, e Entities, update *UpdateBotProfileWidgetData) error
+
+// OnBotProfileWidgetData sets BotProfileWidgetData handler.
+func (u UpdateDispatcher) OnBotProfileWidgetData(handler BotProfileWidgetDataHandler) {
+	u.state.set(UpdateBotProfileWidgetDataTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateBotProfileWidgetData))
+	})
+}
+
+// BotProfileWidgetHandler is a BotProfileWidget event handler.
+type BotProfileWidgetHandler func(ctx context.Context, e Entities, update *UpdateBotProfileWidget) error
+
+// OnBotProfileWidget sets BotProfileWidget handler.
+func (u UpdateDispatcher) OnBotProfileWidget(handler BotProfileWidgetHandler) {
+	u.state.set(UpdateBotProfileWidgetTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateBotProfileWidget))
+	})
+}
+
+// ReadFeedHandler is a ReadFeed event handler.
+type ReadFeedHandler func(ctx context.Context, e Entities, update *UpdateReadFeed) error
+
+// OnReadFeed sets ReadFeed handler.
+func (u UpdateDispatcher) OnReadFeed(handler ReadFeedHandler) {
+	u.state.set(UpdateReadFeedTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateReadFeed))
+	})
+}
+
 // OnFallback sets fallback handler, called for updates without handler.
 func (u UpdateDispatcher) OnFallback(handler Handler) {
 	u.state.setFallback(handler)

@@ -31,17 +31,21 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// ChannelsJoinChannelRequest represents TL type `channels.joinChannel#7f6a1e22`.
+// ChannelsJoinChannelRequest represents TL type `channels.joinChannel#416cb50c`.
 // Join a channel/supergroup
 //
 // See https://core.telegram.org/method/channels.joinChannel for reference.
 type ChannelsJoinChannelRequest struct {
+	// Flags field of ChannelsJoinChannelRequest.
+	Flags bin.Fields
+	// ForNews field of ChannelsJoinChannelRequest.
+	ForNews bool
 	// Channel/supergroup to join
 	Channel InputChannelClass
 }
 
 // ChannelsJoinChannelRequestTypeID is TL type id of ChannelsJoinChannelRequest.
-const ChannelsJoinChannelRequestTypeID = 0x7f6a1e22
+const ChannelsJoinChannelRequestTypeID = 0x416cb50c
 
 // Ensuring interfaces in compile-time for ChannelsJoinChannelRequest.
 var (
@@ -54,6 +58,12 @@ var (
 func (j *ChannelsJoinChannelRequest) Zero() bool {
 	if j == nil {
 		return true
+	}
+	if !(j.Flags.Zero()) {
+		return false
+	}
+	if !(j.ForNews == false) {
+		return false
 	}
 	if !(j.Channel == nil) {
 		return false
@@ -73,8 +83,10 @@ func (j *ChannelsJoinChannelRequest) String() string {
 
 // FillFrom fills ChannelsJoinChannelRequest from given interface.
 func (j *ChannelsJoinChannelRequest) FillFrom(from interface {
+	GetForNews() (value bool)
 	GetChannel() (value InputChannelClass)
 }) {
+	j.ForNews = from.GetForNews()
 	j.Channel = from.GetChannel()
 }
 
@@ -102,6 +114,11 @@ func (j *ChannelsJoinChannelRequest) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "ForNews",
+			SchemaName: "for_news",
+			Null:       !j.Flags.Has(0),
+		},
+		{
 			Name:       "Channel",
 			SchemaName: "channel",
 		},
@@ -109,10 +126,17 @@ func (j *ChannelsJoinChannelRequest) TypeInfo() tdp.Type {
 	return typ
 }
 
+// SetFlags sets flags for non-zero fields.
+func (j *ChannelsJoinChannelRequest) SetFlags() {
+	if !(j.ForNews == false) {
+		j.Flags.Set(0)
+	}
+}
+
 // Encode implements bin.Encoder.
 func (j *ChannelsJoinChannelRequest) Encode(b *bin.Buffer) error {
 	if j == nil {
-		return fmt.Errorf("can't encode channels.joinChannel#7f6a1e22 as nil")
+		return fmt.Errorf("can't encode channels.joinChannel#416cb50c as nil")
 	}
 	b.PutID(ChannelsJoinChannelRequestTypeID)
 	return j.EncodeBare(b)
@@ -121,13 +145,17 @@ func (j *ChannelsJoinChannelRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (j *ChannelsJoinChannelRequest) EncodeBare(b *bin.Buffer) error {
 	if j == nil {
-		return fmt.Errorf("can't encode channels.joinChannel#7f6a1e22 as nil")
+		return fmt.Errorf("can't encode channels.joinChannel#416cb50c as nil")
+	}
+	j.SetFlags()
+	if err := j.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode channels.joinChannel#416cb50c: field flags: %w", err)
 	}
 	if j.Channel == nil {
-		return fmt.Errorf("unable to encode channels.joinChannel#7f6a1e22: field channel is nil")
+		return fmt.Errorf("unable to encode channels.joinChannel#416cb50c: field channel is nil")
 	}
 	if err := j.Channel.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode channels.joinChannel#7f6a1e22: field channel: %w", err)
+		return fmt.Errorf("unable to encode channels.joinChannel#416cb50c: field channel: %w", err)
 	}
 	return nil
 }
@@ -135,10 +163,10 @@ func (j *ChannelsJoinChannelRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (j *ChannelsJoinChannelRequest) Decode(b *bin.Buffer) error {
 	if j == nil {
-		return fmt.Errorf("can't decode channels.joinChannel#7f6a1e22 to nil")
+		return fmt.Errorf("can't decode channels.joinChannel#416cb50c to nil")
 	}
 	if err := b.ConsumeID(ChannelsJoinChannelRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode channels.joinChannel#7f6a1e22: %w", err)
+		return fmt.Errorf("unable to decode channels.joinChannel#416cb50c: %w", err)
 	}
 	return j.DecodeBare(b)
 }
@@ -146,16 +174,41 @@ func (j *ChannelsJoinChannelRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (j *ChannelsJoinChannelRequest) DecodeBare(b *bin.Buffer) error {
 	if j == nil {
-		return fmt.Errorf("can't decode channels.joinChannel#7f6a1e22 to nil")
+		return fmt.Errorf("can't decode channels.joinChannel#416cb50c to nil")
 	}
+	{
+		if err := j.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode channels.joinChannel#416cb50c: field flags: %w", err)
+		}
+	}
+	j.ForNews = j.Flags.Has(0)
 	{
 		value, err := DecodeInputChannel(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode channels.joinChannel#7f6a1e22: field channel: %w", err)
+			return fmt.Errorf("unable to decode channels.joinChannel#416cb50c: field channel: %w", err)
 		}
 		j.Channel = value
 	}
 	return nil
+}
+
+// SetForNews sets value of ForNews conditional field.
+func (j *ChannelsJoinChannelRequest) SetForNews(value bool) {
+	if value {
+		j.Flags.Set(0)
+		j.ForNews = true
+	} else {
+		j.Flags.Unset(0)
+		j.ForNews = false
+	}
+}
+
+// GetForNews returns value of ForNews conditional field.
+func (j *ChannelsJoinChannelRequest) GetForNews() (value bool) {
+	if j == nil {
+		return
+	}
+	return j.Flags.Has(0)
 }
 
 // GetChannel returns value of Channel field.
@@ -171,7 +224,7 @@ func (j *ChannelsJoinChannelRequest) GetChannelAsNotEmpty() (NotEmptyInputChanne
 	return j.Channel.AsNotEmpty()
 }
 
-// ChannelsJoinChannel invokes method channels.joinChannel#7f6a1e22 returning error if any.
+// ChannelsJoinChannel invokes method channels.joinChannel#416cb50c returning error if any.
 // Join a channel/supergroup
 //
 // Possible errors:
@@ -194,12 +247,9 @@ func (j *ChannelsJoinChannelRequest) GetChannelAsNotEmpty() (NotEmptyInputChanne
 //	400 USER_CHANNELS_TOO_MUCH: One of the users you tried to add is already in too many channels/supergroups.
 //
 // See https://core.telegram.org/method/channels.joinChannel for reference.
-func (c *Client) ChannelsJoinChannel(ctx context.Context, channel InputChannelClass) (MessagesChatInviteJoinResultClass, error) {
+func (c *Client) ChannelsJoinChannel(ctx context.Context, request *ChannelsJoinChannelRequest) (MessagesChatInviteJoinResultClass, error) {
 	var result MessagesChatInviteJoinResultBox
 
-	request := &ChannelsJoinChannelRequest{
-		Channel: channel,
-	}
 	if err := c.rpc.Invoke(ctx, request, &result); err != nil {
 		return nil, err
 	}
