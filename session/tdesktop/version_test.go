@@ -39,3 +39,34 @@ func TestReadAppVersion(t *testing.T) {
 	_, err = ReadAppVersion(fstest.MapFS{"a.json": {Data: []byte("{}")}})
 	require.Error(t, err)
 }
+
+func TestParseAppVersion(t *testing.T) {
+	for s, want := range map[string]AppVersion{
+		"7.4.7":     7004007,
+		"7.4.7 x64": 7004007,
+		"7.4":       7004000,
+		"1.10.12":   1010012,
+	} {
+		v, err := ParseAppVersion(s)
+		require.NoError(t, err, s)
+		require.Equal(t, want, v, s)
+	}
+	for _, s := range []string{"", "7", "7.4.7.1", "7.x.1", "7.1000.0", "x64"} {
+		_, err := ParseAppVersion(s)
+		require.Error(t, err, s)
+	}
+}
+
+func TestCheckAppVersion(t *testing.T) {
+	require.NoError(t, CheckAppVersion(7004006, "7.4.7 x64"))
+	require.NoError(t, CheckAppVersion(7004007, "7.4.7"))
+
+	err := CheckAppVersion(7005000, "7.4.7 x64")
+	var downgrade *DowngradeError
+	require.ErrorAs(t, err, &downgrade)
+	require.Equal(t, AppVersion(7005000), downgrade.Session)
+	require.Equal(t, AppVersion(7004007), downgrade.Client)
+	require.Contains(t, err.Error(), "Telegram Desktop 7.5.0, newer than the 7.4.7")
+
+	require.Error(t, CheckAppVersion(7004007, "dev"))
+}

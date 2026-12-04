@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/go-faster/errors"
@@ -104,4 +105,66 @@ func ReadAppVersion(root fs.FS) (AppVersion, error) {
 		return 0, errors.New("no Telegram Desktop storage files found")
 	}
 	return newest, nil
+}
+
+// ParseAppVersion parses a version as a client reports it in the
+// app_version of initConnection, such as "7.4.7" or "7.4.7 x64".
+func ParseAppVersion(s string) (AppVersion, error) {
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return 0, errors.New("empty app version")
+	}
+	parts := strings.Split(fields[0], ".")
+	if len(parts) < 2 || len(parts) > 3 {
+		return 0, errors.Errorf("app version %q is not like 7.4.7", s)
+	}
+	var v AppVersion
+	for i, mul := range []AppVersion{1000000, 1000, 1} {
+		if i >= len(parts) {
+			break
+		}
+		n, err := strconv.ParseUint(parts[i], 10, 32)
+		if err != nil || n > 999 {
+			return 0, errors.Errorf("app version %q is not like 7.4.7", s)
+		}
+		v += AppVersion(n) * mul
+	}
+	return v, nil
+}
+
+// DowngradeError is returned by CheckAppVersion when a client would run a
+// session with an older Telegram Desktop version than the one that last ran
+// it, which no real client does.
+type DowngradeError struct {
+	// Session is the version that last ran the session.
+	Session AppVersion
+	// Client is the version the client reports.
+	Client AppVersion
+}
+
+func (e *DowngradeError) Error() string {
+	return fmt.Sprintf("session was last run by Telegram Desktop %s, newer than the %s this client reports: "+
+		"running it would downgrade the app version; "+
+		"update gotd to a layer of Telegram Desktop %s or newer (go run github.com/gotd/td/cmd/layermap check tells which release)",
+		e.Session, e.Client, e.Session)
+}
+
+// CheckAppVersion returns *DowngradeError if a client that reports the
+// app version would run a session last run by a newer Telegram Desktop.
+//
+// Call it before the session is used, with the version given to
+// telegram.DeviceConfig.AppVersion:
+//
+//	if err := tdesktop.CheckAppVersion(account.AppVersion, device.AppVersion); err != nil {
+//		return err // don't run the session
+//	}
+func CheckAppVersion(session AppVersion, reported string) error {
+	client, err := ParseAppVersion(reported)
+	if err != nil {
+		return err
+	}
+	if session > client {
+		return &DowngradeError{Session: session, Client: client}
+	}
+	return nil
 }
