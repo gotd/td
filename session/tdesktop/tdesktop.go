@@ -18,6 +18,9 @@ type Account struct {
 	Authorization MTPAuthorization
 	// Config contains Telegram config.
 	Config MTPConfig
+	// AppVersion is the newest Telegram Desktop version that wrote the
+	// account's files.
+	AppVersion AppVersion
 }
 
 // Read reads accounts info from given Telegram Desktop tdata root.
@@ -63,6 +66,7 @@ func ReadFS(root fs.FS, passcode []byte) ([]Account, error) {
 		a := Account{
 			IDx:           account,
 			Authorization: mtpData,
+			AppVersion:    AppVersion(max(keyDataFile.version, mtpDataFile.version)),
 		}
 		mtpConfigFile, err := open(root, path.Join(keyFile, "config"))
 		if err == nil {
@@ -70,6 +74,7 @@ func ReadFS(root fs.FS, passcode []byte) ([]Account, error) {
 			// HACK: ignoring error, because config is optional.
 			if err == nil {
 				a.Config = mtpConfig
+				a.AppVersion = max(a.AppVersion, AppVersion(mtpConfigFile.version))
 			}
 		}
 
