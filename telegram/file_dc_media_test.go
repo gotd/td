@@ -5,18 +5,21 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/stretchr/testify/require"
 
+	"github.com/gotd/neo"
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/mtproto"
 	"github.com/gotd/td/pool"
 	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/telegram/internal/manager"
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 	"github.com/gotd/td/transport"
@@ -67,6 +70,10 @@ func newMediaTestClient(t *testing.T, regularOnly bool, fileDC int) (*Client, *d
 		fail:    map[int]int{},
 	}
 	client := newMigrationClient(t, func(id int64, dc int, body bin.Encoder) (bin.Encoder, error) {
+		switch body.(type) {
+		case *tg.UploadSaveFilePartRequest, *tg.UploadSaveBigFilePartRequest:
+			return &tg.BoolTrue{}, nil
+		}
 		if _, ok := body.(*tg.UploadGetFileRequest); ok {
 			if fileDC != 0 && dc != fileDC {
 				return nil, tgerr.New(303, fmt.Sprintf("FILE_MIGRATE_%d", fileDC))
@@ -98,6 +105,7 @@ func newMediaTestClient(t *testing.T, regularOnly bool, fileDC int) (*Client, *d
 		return conn
 	}
 	client.filePools.media = !regularOnly
+	client.uploadPools.media = !regularOnly
 
 	cfg := client.cfg.Load()
 	cfg.DCOptions = append(cfg.DCOptions,
@@ -200,4 +208,110 @@ func TestClientDownloadMediaOnly(t *testing.T) {
 		require.Equal(t, []byte{2}, downloadVia(ctx, t, client))
 		require.Empty(t, rec.of(2), "primary connection, no file pool")
 	})
+}
+
+// failRunConn is a connection that fails at once, as one to unreachable
+// addresses.
+type failRunConn struct{ *migrateTestConn }
+
+func (failRunConn) Run(context.Context) error { return errors.New("unreachable") }
+
+func (failRunConn) Invoke(context.Context, bin.Encoder, bin.Decoder) error {
+	return errors.New("unreachable")
+}
+
+// After the media-only addresses of a DC fail, its pool uses the regular
+// ones; once mediaOnlyRetry has passed, media-only are tried again and the
+// pool is replaced when they work.
+func TestClientFileDCMediaRetry(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	client, rec := newMediaTestClient(t, false, 0)
+	client.migrationTimeout = time.Second
+	now := time.Unix(1000, 0)
+	clk := neo.NewTime(now)
+	client.clock = clk
+
+	var mediaDown atomic.Bool
+	mediaDown.Store(true)
+	create := client.create
+	client.create = func(
+		dial mtproto.Dialer,
+		mode manager.ConnMode,
+		appID int,
+		opts mtproto.Options,
+		connOpts manager.ConnOptions,
+	) pool.Conn {
+		conn := create(dial, mode, appID, opts, connOpts)
+		kinds := rec.of(4)
+		if c, ok := conn.(*migrateTestConn); ok && mediaDown.Load() &&
+			len(kinds) > 0 && kinds[len(kinds)-1] == "media" && c.dc == 4 {
+			return failRunConn{c}
+		}
+		return conn
+	}
+
+	getFileVia(ctx, t, client, 4)
+	require.Equal(t, []string{"media", "primary"}, rec.of(4), "falls back to regular addresses")
+
+	// Within mediaOnlyRetry: the fallback pool is used, no new dial.
+	clk.Travel(mediaOnlyRetry / 2)
+	getFileVia(ctx, t, client, 4)
+	require.Equal(t, []string{"media", "primary"}, rec.of(4))
+
+	// Media-only still down after mediaOnlyRetry: tried again in the
+	// background, the fallback pool is kept.
+	clk.Travel(mediaOnlyRetry)
+	getFileVia(ctx, t, client, 4)
+	require.Eventually(t, func() bool {
+		client.filePools.mux.Lock()
+		defer client.filePools.mux.Unlock()
+		return !client.filePools.upgrading[4]
+	}, 5*time.Second, 10*time.Millisecond)
+	require.Equal(t, []string{"media", "primary", "media"}, rec.of(4))
+	getFileVia(ctx, t, client, 4)
+
+	// Media-only back: the pool is replaced by a media-only one.
+	mediaDown.Store(false)
+	clk.Travel(mediaOnlyRetry)
+	client.filePools.mux.Lock()
+	old := client.filePools.conns[4]
+	client.filePools.mux.Unlock()
+	getFileVia(ctx, t, client, 4)
+	require.Eventually(t, func() bool {
+		client.filePools.mux.Lock()
+		defer client.filePools.mux.Unlock()
+		_, fallback := client.filePools.fallback[4]
+		return client.filePools.conns[4] != old && !fallback
+	}, 5*time.Second, 10*time.Millisecond)
+	require.Equal(t, []string{"media", "primary", "media", "media"}, rec.of(4))
+	getFileVia(ctx, t, client, 4)
+}
+
+// Client.Uploader sends parts through the media-only addresses of the home
+// DC, unless FileDCRegularOnly.
+func TestClientUploaderMediaOnly(t *testing.T) {
+	for _, regularOnly := range []bool{false, true} {
+		t.Run(fmt.Sprintf("RegularOnly=%v", regularOnly), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+
+			client, rec := newMediaTestClient(t, regularOnly, 0)
+			withHomeMedia(client)
+			data := make([]byte, 3*1024*1024)
+			_, err := client.Uploader().Upload(ctx,
+				uploader.NewUpload("a.bin", bytes.NewReader(data), int64(len(data))))
+			require.NoError(t, err)
+			want := "media"
+			if regularOnly {
+				want = "primary"
+			}
+			kinds := rec.of(2)
+			require.NotEmpty(t, kinds)
+			for _, k := range kinds {
+				require.Equal(t, want, k)
+			}
+		})
+	}
 }

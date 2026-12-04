@@ -101,8 +101,9 @@ type Options struct {
 	// Client.Uploader sends file parts through, one part per connection.
 	// Defaults to 8, as the upload sessions of Telegram Desktop.
 	UploadPoolSize int64
-	// FileDCRegularOnly makes Client.FileDC connect to the regular addresses
-	// of a DC even where help.getConfig lists media-only ones.
+	// FileDCRegularOnly makes Client.FileDC and Client.Uploader connect to
+	// the regular addresses of a DC even where help.getConfig lists
+	// media-only ones.
 	//
 	// By default FileDC uses the media-only addresses where the config of
 	// the client has them, as Telegram Desktop, Android and tdlib do for
