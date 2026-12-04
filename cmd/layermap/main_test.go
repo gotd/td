@@ -3,6 +3,8 @@ package main
 import (
 	"go/parser"
 	"go/token"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -81,51 +83,83 @@ func testDesktop(t *testing.T) desktop {
 	return d
 }
 
-func TestCovers(t *testing.T) {
+func TestReadClient(t *testing.T) {
 	d := testDesktop(t)
-	r, ok := covers(d, 234, version{7, 4, 6})
-	require.True(t, ok)
-	require.Equal(t, "7.4.7", r.Version)
-	// A beta newer than the stable releases of its layer needs the next one.
-	_, ok = covers(d, 233, version{7, 4, 5})
-	require.False(t, ok)
-	_, ok = covers(d, 234, version{7, 4, 5})
-	require.True(t, ok)
-	_, ok = covers(d, 235, version{7, 4, 0})
-	require.False(t, ok, "no Desktop on the layer")
+	write := func(t *testing.T, files map[string]string) string {
+		t.Helper()
+		dir := t.TempDir()
+		for name, data := range files {
+			p := filepath.Join(dir, name)
+			require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o700))
+			require.NoError(t, os.WriteFile(p, []byte(data), 0o600))
+		}
+		return dir
+	}
+	const registry = "package tg\n\nconst Layer = 234\n"
+
+	// The version DeviceTDesktopWindows sends, even if not a stable release.
+	c, err := readClient(write(t, map[string]string{
+		"tg/tl_registry_gen.go":            registry,
+		"telegram/tdesktop_version_gen.go": "package telegram\n\nconst tdesktopAppVersion = \"7.4.8\"\n",
+	}), d)
+	require.NoError(t, err)
+	require.Equal(t, client{Layer: 234, Version: version{7, 4, 8}, From: "DeviceTDesktopWindows"}, c)
+
+	// Releases before it: the newest stable Desktop of the layer.
+	c, err = readClient(write(t, map[string]string{"tg/tl_registry_gen.go": registry}), d)
+	require.NoError(t, err)
+	require.Equal(t, version{7, 4, 7}, c.Version)
+
+	// A layer no Desktop had reports nothing.
+	c, err = readClient(write(t, map[string]string{"tg/tl_registry_gen.go": "const Layer = 235\n"}), d)
+	require.NoError(t, err)
+	require.False(t, covers(c, version{7, 0, 0}))
+}
+
+func TestCovers(t *testing.T) {
+	c := client{Layer: 234, Version: version{7, 4, 7}}
+	require.True(t, covers(c, version{7, 4, 6}))
+	require.True(t, covers(c, version{7, 4, 7}))
+	require.False(t, covers(c, version{7, 5, 0}))
+	require.False(t, covers(client{Layer: 235}, version{7, 0, 0}))
 }
 
 func TestPick(t *testing.T) {
-	d := testDesktop(t)
-	layers := map[string]int{"v0.166.0": 233, "v0.167.0": 234, "v0.167.3": 234, "v0.168.0": 236, "v0.169.0": 236}
+	clients := map[string]client{
+		"v0.166.0": {Layer: 233, Version: version{7, 4, 4}},
+		"v0.167.0": {Layer: 234, Version: version{7, 4, 7}},
+		"v0.167.3": {Layer: 234, Version: version{7, 4, 7}},
+		"v0.168.0": {Layer: 236, Version: version{7, 5, 0}},
+		"v0.169.0": {Layer: 236, Version: version{7, 5, 1}},
+	}
 	var asked []string
-	layer := func(v string) (int, error) {
+	read := func(v string) (client, error) {
 		asked = append(asked, v)
-		return layers[v], nil
+		return clients[v], nil
 	}
 	all := []string{"v0.166.0", "v0.167.0", "v0.167.3", "v0.168.0", "v0.169.0"}
 
 	// The oldest release that covers the sessions.
-	v, r, ok, err := pick(d, all, "v0.166.0", version{7, 4, 7}, layer)
+	v, c, ok, err := pick(all, "v0.166.0", version{7, 4, 7}, read)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, "v0.167.0", v)
-	require.Equal(t, "7.4.7", r.Version)
+	require.Equal(t, version{7, 4, 7}, c.Version)
 
-	v, _, ok, err = pick(d, all, "v0.167.3", version{7, 5, 0}, layer)
+	v, _, ok, err = pick(all, "v0.167.3", version{7, 5, 0}, read)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, "v0.168.0", v)
 
 	// Nothing covers a newer Desktop yet: only the latest is downloaded.
 	asked = nil
-	_, _, ok, err = pick(d, all[:3], "v0.166.0", version{7, 5, 0}, layer)
+	_, _, ok, err = pick(all[:3], "v0.166.0", version{7, 5, 0}, read)
 	require.NoError(t, err)
 	require.False(t, ok)
 	require.Equal(t, []string{"v0.167.3"}, asked)
 
 	// Already on the latest.
-	_, _, ok, err = pick(d, all, "v0.169.0", version{7, 6, 0}, layer)
+	_, _, ok, err = pick(all, "v0.169.0", version{7, 6, 0}, read)
 	require.NoError(t, err)
 	require.False(t, ok)
 }

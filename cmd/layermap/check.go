@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,27 +106,76 @@ func (m modules) versions() ([]string, error) {
 	return out, nil
 }
 
-// layer downloads a gotd release and returns its tg.Layer.
-func (m modules) layer(ver string) (int, error) {
+// client is what a gotd release speaks and reports.
+type client struct {
+	Layer int
+	// Version is the Telegram Desktop version the release reports, zero if
+	// it has none.
+	Version version
+	// From tells where Version comes from.
+	From string
+}
+
+func (c client) String() string {
+	if c.Version == (version{}) {
+		return fmt.Sprintf("layer %d, no Telegram Desktop version", c.Layer)
+	}
+	return fmt.Sprintf("layer %d, reports Telegram Desktop %s (%s)", c.Layer, c.Version, c.From)
+}
+
+var tdesktopVersionRe = regexp.MustCompile(`(?m)^const tdesktopAppVersion = "([^"]+)"$`)
+
+// readClient reads a gotd source tree. The version is the one
+// DeviceTDesktopWindows sends, from telegram/tdesktop_version_gen.go;
+// releases before it get the newest stable Desktop of their layer.
+func readClient(dir string, d desktop) (client, error) {
+	layer, err := gotdLayer(dir)
+	if err != nil {
+		return client{}, err
+	}
+	c := client{Layer: layer}
+	b, err := os.ReadFile(filepath.Join(dir, "telegram", "tdesktop_version_gen.go"))
+	switch {
+	case err == nil:
+		m := tdesktopVersionRe.FindSubmatch(b)
+		if m == nil {
+			return client{}, errors.New("no tdesktopAppVersion in telegram/tdesktop_version_gen.go")
+		}
+		r, ok := parseTag("v" + string(m[1]))
+		if !ok {
+			return client{}, errors.Errorf("tdesktopAppVersion %q is not like 7.4.7", m[1])
+		}
+		c.Version, c.From = r.Parts, "DeviceTDesktopWindows"
+	case errors.Is(err, fs.ErrNotExist):
+		if r, ok := d.newest(layer); ok {
+			c.Version, c.From = r.Parts, "newest stable Desktop of the layer"
+		}
+	default:
+		return client{}, errors.Wrap(err, "read tdesktop version")
+	}
+	return c, nil
+}
+
+// client downloads a gotd release and reads it.
+func (m modules) client(ver string, d desktop) (client, error) {
 	var mod struct{ Dir string }
 	if err := goJSON(m.tmp, &mod, "mod", "download", "-json", gotdModule+"@"+ver); err != nil {
-		return 0, err
+		return client{}, err
 	}
-	return gotdLayer(mod.Dir)
+	return readClient(mod.Dir, d)
 }
 
-// covers reports the Desktop release a client on a layer reports and
-// whether it is not older than need: a session that ran on need may go on
-// with a newer version, as after an update of Desktop, but not an older one.
-func covers(d desktop, layer int, need version) (release, bool) {
-	r, ok := d.newest(layer)
-	return r, ok && r.Parts.compare(need) >= 0
+// covers reports whether a client reports a version not older than need: a
+// session that ran on need may go on with a newer version, as after an
+// update of Desktop, but not with an older one.
+func covers(c client, need version) bool {
+	return c.Version != (version{}) && c.Version.compare(need) >= 0
 }
 
-// pick returns the oldest of the gotd versions after current whose layer
-// covers need, false if none does. It asks for the layer of the latest
-// first, so that waiting costs one download.
-func pick(d desktop, versions []string, current string, need version, layer func(string) (int, error)) (string, release, bool, error) {
+// pick returns the oldest of the gotd versions after current that covers
+// need, false if none does. It reads the latest first, so that waiting
+// costs one download.
+func pick(versions []string, current string, need version, read func(string) (client, error)) (string, client, bool, error) {
 	var newer []string
 	for _, v := range versions {
 		if current == "" || semver.Compare(v, current) > 0 {
@@ -133,25 +183,25 @@ func pick(d desktop, versions []string, current string, need version, layer func
 		}
 	}
 	if len(newer) == 0 {
-		return "", release{}, false, nil
+		return "", client{}, false, nil
 	}
-	l, err := layer(newer[len(newer)-1])
+	c, err := read(newer[len(newer)-1])
 	if err != nil {
-		return "", release{}, false, err
+		return "", client{}, false, err
 	}
-	if _, ok := covers(d, l, need); !ok {
-		return "", release{}, false, nil
+	if !covers(c, need) {
+		return "", client{}, false, nil
 	}
 	for _, v := range newer {
-		l, err := layer(v)
+		c, err := read(v)
 		if err != nil {
-			return "", release{}, false, err
+			return "", client{}, false, err
 		}
-		if r, ok := covers(d, l, need); ok {
-			return v, r, true, nil
+		if covers(c, need) {
+			return v, c, true, nil
 		}
 	}
-	return "", release{}, false, nil
+	return "", client{}, false, nil
 }
 
 // session is a tdata root and the Desktop version that ran it.
@@ -212,15 +262,15 @@ func runCheck(args []string, w io.Writer) (int, error) {
 	if err != nil {
 		return 1, err
 	}
-	curLayer, err := gotdLayer(curDir)
+	reported, err := readClient(curDir, d)
 	if err != nil {
 		return 1, err
 	}
-	reported, ok := d.newest(curLayer)
-	if !ok {
-		return 1, errors.Errorf("gotd %s is on layer %d, which no stable Telegram Desktop has: it can't report a Desktop version", cur, curLayer)
+	label := cur
+	if label == "" {
+		label = "=> " + curDir
 	}
-	fmt.Fprintf(w, "gotd %s: layer %d, reports Telegram Desktop %s\n", cur, curLayer, reported.Version)
+	fmt.Fprintf(w, "gotd %s: %s\n", label, reported)
 
 	var (
 		need  version
@@ -238,8 +288,8 @@ Fetch the new releases and run again:
 	git -C %s fetch --tags`, s.Path, s.Version, *dir, d[len(d)-1].Version, *dir)
 		}
 		state := "ok"
-		if s.Version.compare(reported.Parts) > 0 {
-			state = "newer than " + reported.Version
+		if !covers(reported, s.Version) {
+			state = "newer than gotd reports"
 			ahead = append(ahead, s)
 		}
 		fmt.Fprintf(w, "%s: Telegram Desktop %s (layer %s): %s\n", s.Path, s.Version, layer, state)
@@ -255,12 +305,12 @@ Fetch the new releases and run again:
 	if err != nil {
 		return 1, err
 	}
-	v, r, ok, err := pick(d, versions, cur, need, m.layer)
+	v, c, ok, err := pick(versions, cur, need, func(v string) (client, error) { return m.client(v, d) })
 	if err != nil {
 		return 1, err
 	}
 	if ok {
-		fmt.Fprintf(w, "\nUpdate gotd: it will report Telegram Desktop %s (layer %d)\n\n\tgo get %s@%s\n", r.Version, r.Layer, gotdModule, v)
+		fmt.Fprintf(w, "\nUpdate gotd to %s: %s\n\n\tgo get %s@%s\n", v, c, gotdModule, v)
 		return exitUpdate, nil
 	}
 	fmt.Fprintf(w, "\nWait for a gotd release on a newer layer: none reports Telegram Desktop %s or newer yet.\n", need)
