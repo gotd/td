@@ -120,3 +120,14 @@ groups:
         annotations:
           summary: "gotd accounts stand out from the fleet by {{ $labels.signal }} ({{ $labels.instance }})"
           description: "{{ $value }} accounts have several times the fleet's median of {{ $labels.signal }} for 30 minutes; gotd.fleet.worst names them."
+
+      - alert: GotdFleetGroupDown
+        expr: >-
+          ({"gotd.fleet.group.connected"} < 0.5)
+          and on (group, instance) ({"gotd.fleet.group.accounts"} >= 3)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd accounts of group {{ $labels.group }} are not connected ({{ $labels.instance }})"
+          description: "Only {{ $value | humanizePercentage }} of the accounts of the group are connected for 10 minutes: its proxy or network, rather than the accounts."

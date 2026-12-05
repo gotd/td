@@ -9,6 +9,7 @@ import (
 	"github.com/cenkalti/backoff/v4"
 	"github.com/go-faster/errors"
 
+	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 )
 
@@ -55,6 +56,14 @@ type ManagerOptions struct {
 	// Backoff returns the delays between restarts of an account. Defaults to
 	// exponential from 1 s to 5 min.
 	Backoff func() backoff.BackOff
+	// Check is the health check of a running account. Defaults to
+	// DefaultCheck.
+	Check Check
+	// CheckInterval is how often a running account is checked. Defaults to
+	// 15 minutes; negative disables the periodic checks.
+	CheckInterval time.Duration
+	// CheckTimeout bounds a check. Defaults to 30 s.
+	CheckTimeout time.Duration
 	// OnStop is called when an account stops for good: err is nil when it
 	// was stopped or Run returned nil, the reason otherwise (a lost
 	// authorization or a ban, see IsFinal).
@@ -86,6 +95,15 @@ func (o *ManagerOptions) setDefaults() error {
 			<-ctx.Done()
 			return nil
 		}
+	}
+	if o.Check == nil {
+		o.Check = DefaultCheck
+	}
+	if o.CheckInterval == 0 {
+		o.CheckInterval = 15 * time.Minute
+	}
+	if o.CheckTimeout <= 0 {
+		o.CheckTimeout = 30 * time.Second
 	}
 	if o.Backoff == nil {
 		o.Backoff = func() backoff.BackOff {
@@ -153,8 +171,13 @@ func (m *Manager) Run(ctx context.Context) error {
 		return errors.New("already running")
 	}
 	m.ctx = ctx
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		_ = m.opt.Fleet.Run(ctx)
+	}()
 	for _, s := range specs {
-		m.opt.Fleet.Account(s.Name)
+		m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
 		if !s.Paused {
 			m.startLocked(s)
 		}
@@ -177,13 +200,36 @@ func (m *Manager) Add(ctx context.Context, s Spec) error {
 	if err := m.opt.Store.Save(ctx, s); err != nil {
 		return errors.Wrap(err, "save")
 	}
-	m.opt.Fleet.Account(s.Name)
+	m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
 	if !s.Paused {
 		m.mux.Lock()
 		m.startLocked(s)
 		m.mux.Unlock()
 	}
 	return nil
+}
+
+// Import adds an account with a session from elsewhere: Telegram Desktop
+// (session.TDesktopSession), Telethon, Pyrogram, GramJS or gogram strings
+// (session.StringSession). The session is stored before the account is
+// saved and started; the client signs in with it, with no code.
+func (m *Manager) Import(ctx context.Context, s Spec, data *session.Data) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	if data == nil || len(data.AuthKey) != 256 {
+		return errors.New("session without an auth key")
+	}
+	if _, err := m.opt.Store.Account(ctx, s.Name); err == nil {
+		return errors.Errorf("account %q exists", s.Name)
+	} else if !errors.Is(err, ErrNotFound) {
+		return errors.Wrap(err, "check")
+	}
+	loader := session.Loader{Storage: m.opt.Store.Session(s.Name)}
+	if err := loader.Save(ctx, data); err != nil {
+		return errors.Wrap(err, "save session")
+	}
+	return m.Add(ctx, s)
 }
 
 // Remove stops an account and deletes it with its session from the Store.
@@ -353,12 +399,16 @@ func (m *Manager) runOnce(ctx context.Context, s Spec, r *runner) error {
 		opts.OnAuthLost = func(context.Context, error) error { return errAuthLost }
 	}
 	acc := m.opt.Fleet.Account(s.Name)
+	acc.SetGroup(s.Group)
 	acc.Apply(&opts)
 	member := &Member{Spec: s, Account: acc, Client: m.opt.NewClient(s, opts)}
 	m.mux.Lock()
 	r.member = member
 	m.mux.Unlock()
 	return member.Client.Run(ctx, func(ctx context.Context) error {
+		checkCtx, stopChecks := context.WithCancel(ctx)
+		defer stopChecks()
+		go m.checkLoop(checkCtx, member)
 		return m.opt.Run(ctx, member)
 	})
 }

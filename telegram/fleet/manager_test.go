@@ -230,3 +230,27 @@ func TestDirStore(t *testing.T) {
 	_, err = os.Stat(filepath.Join(store.Dir, "alice"))
 	require.True(t, os.IsNotExist(err))
 }
+
+func TestManagerImport(t *testing.T) {
+	ctx := context.Background()
+	store := NewMemoryStore()
+	tm := newTestManager(t, store)
+	tm.start(t)
+
+	key := make([]byte, 256)
+	key[0] = 1
+	data := &session.Data{DC: 2, Addr: "149.154.167.41:443", AuthKey: key, AuthKeyID: make([]byte, 8), UserID: 42}
+	require.NoError(t, tm.Import(ctx, Spec{Name: "imported", Group: "proxy-1"}, data))
+	tm.waitState(t, "imported", StateReady)
+
+	got, err := (&session.Loader{Storage: tm.clients.session["imported"]}).Load(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 2, got.DC)
+	require.Equal(t, key, got.AuthKey)
+	require.Equal(t, int64(42), got.UserID)
+
+	require.Error(t, tm.Import(ctx, Spec{Name: "imported"}, data), "exists")
+	require.Error(t, tm.Import(ctx, Spec{Name: "nokey"}, &session.Data{DC: 2}))
+	_, err = store.Account(ctx, "nokey")
+	require.ErrorIs(t, err, ErrNotFound)
+}

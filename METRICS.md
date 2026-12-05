@@ -64,6 +64,9 @@ and _count).
 | Name | Kind | Unit | Prometheus | Description |
 | --- | --- | --- | --- | --- |
 | `gotd.fleet.accounts` | gauge | {account} | `gotd.fleet.accounts` | Accounts of the fleet by state: idle, ready, flood_wait, connecting, disconnected, frozen, auth_lost, banned. |
+| `gotd.fleet.check.duration` | histogram | s | `gotd.fleet.check.duration_seconds` | Health checks of accounts by a Manager, by result: ok, error. |
+| `gotd.fleet.group.accounts` | gauge | {account} | `gotd.fleet.group.accounts` | Accounts of a group that are not idle. |
+| `gotd.fleet.group.connected` | gauge | {unit} | `gotd.fleet.group.connected` | Share of the accounts of a group (Spec.Group: a proxy, an IP) that are connected, of those not idle, with the number of accounts as accounts. A group at 0 while others are fine points to its proxy or network. |
 | `gotd.fleet.outliers` | gauge | {account} | `gotd.fleet.outliers` | Accounts with several times more of a signal (errors, flood_wait seconds, disconnects over the window) than the median of the fleet. |
 | `gotd.fleet.signal.median` | gauge | {unit} | `gotd.fleet.signal.median` | Median over the accounts of a signal summed over the window: requests, errors, flood_wait seconds, disconnects. |
 | `gotd.fleet.transitions` | counter | {transition} | `gotd.fleet.transitions_total` | State changes of accounts, by the states they left and got to. A rise of to="auth_lost", "frozen" or "banned" is accounts being lost. |

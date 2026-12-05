@@ -10,6 +10,7 @@ import (
 
 type metrics struct {
 	transitions metric.Int64Counter
+	checks      metric.Float64Histogram
 	reg         metric.Registration
 }
 
@@ -23,6 +24,13 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 			"A rise of to=\"auth_lost\", \"frozen\" or \"banned\" is accounts being lost."),
 	); err != nil {
 		return nil, errors.Wrap(err, "transitions")
+	}
+	if m.checks, err = meter.Float64Histogram("gotd.fleet.check.duration",
+		metric.WithUnit("s"),
+		metric.WithDescription("Health checks of accounts by a Manager, by result: ok, error."),
+		metric.WithExplicitBucketBoundaries(0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
+	); err != nil {
+		return nil, errors.Wrap(err, "checks")
 	}
 	accounts, err := meter.Int64ObservableGauge("gotd.fleet.accounts",
 		metric.WithUnit("{account}"),
@@ -48,7 +56,23 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "median")
 	}
-	instruments := []metric.Observable{accounts, outliers, median}
+	groupConnected, err := meter.Float64ObservableGauge("gotd.fleet.group.connected",
+		metric.WithUnit("{unit}"),
+		metric.WithDescription("Share of the accounts of a group (Spec.Group: a proxy, an IP) that are "+
+			"connected, of those not idle, with the number of accounts as accounts. A group at 0 "+
+			"while others are fine points to its proxy or network."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "group connected")
+	}
+	groupAccounts, err := meter.Int64ObservableGauge("gotd.fleet.group.accounts",
+		metric.WithUnit("{account}"),
+		metric.WithDescription("Accounts of a group that are not idle."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "group accounts")
+	}
+	instruments := []metric.Observable{accounts, outliers, median, groupConnected, groupAccounts}
 	var worstGauge metric.Float64ObservableGauge
 	if f.opt.Top > 0 {
 		if worstGauge, err = meter.Float64ObservableGauge("gotd.fleet.worst",
@@ -62,6 +86,14 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 	}
 
 	m.reg, err = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		for _, g := range f.Groups() {
+			if g.Group == "" {
+				continue
+			}
+			attr := metric.WithAttributes(attribute.String("group", g.Group))
+			o.ObserveFloat64(groupConnected, g.Connected(), attr)
+			o.ObserveInt64(groupAccounts, int64(g.Accounts-g.States[StateIdle]), attr)
+		}
 		all := f.Statuses()
 		var counts [stateCount]int64
 		for _, s := range all {
@@ -101,6 +133,14 @@ func (m *metrics) transition(ctx context.Context, from, to State) {
 		attribute.String("from", from.String()),
 		attribute.String("to", to.String()),
 	))
+}
+
+func (m *metrics) check(ctx context.Context, h Health) {
+	result := "ok"
+	if h.Err != "" {
+		result = "error"
+	}
+	m.checks.Record(ctx, h.Took.Seconds(), metric.WithAttributes(attribute.String("result", result)))
 }
 
 func (m *metrics) close() error {
