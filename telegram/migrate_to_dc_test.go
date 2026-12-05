@@ -125,6 +125,7 @@ func newMigrationClient(t *testing.T, h migrationTestHandler) *Client {
 	// ends, as Run does.
 	t.Cleanup(func() {
 		conns := append(client.subConns.drain(), client.filePools.drain()...)
+		conns = append(conns, client.retired.drain()...)
 		for _, conn := range append(conns, client.uploadPools.drain()...) {
 			_ = conn.Close()
 		}

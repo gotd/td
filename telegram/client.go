@@ -150,6 +150,8 @@ type Client struct {
 	subConns *dcPoolCache
 	// filePools are pools returned by FileDC.
 	filePools *dcPoolCache
+	// retired are pools replaced by others, closed after a grace period.
+	retired retiredPools
 	// uploadPools are pools of Client.Uploader, to the regular addresses.
 	uploadPools *dcPoolCache
 	// fileInvokers are FileDC invokers wrapped with middlewares.
