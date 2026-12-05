@@ -9,6 +9,7 @@ import (
 	"github.com/cenkalti/backoff/v4"
 	"github.com/go-faster/errors"
 
+	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 )
 
@@ -206,6 +207,29 @@ func (m *Manager) Add(ctx context.Context, s Spec) error {
 		m.mux.Unlock()
 	}
 	return nil
+}
+
+// Import adds an account with a session from elsewhere: Telegram Desktop
+// (session.TDesktopSession), Telethon, Pyrogram, GramJS or gogram strings
+// (session.StringSession). The session is stored before the account is
+// saved and started; the client signs in with it, with no code.
+func (m *Manager) Import(ctx context.Context, s Spec, data *session.Data) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	if data == nil || len(data.AuthKey) != 256 {
+		return errors.New("session without an auth key")
+	}
+	if _, err := m.opt.Store.Account(ctx, s.Name); err == nil {
+		return errors.Errorf("account %q exists", s.Name)
+	} else if !errors.Is(err, ErrNotFound) {
+		return errors.Wrap(err, "check")
+	}
+	loader := session.Loader{Storage: m.opt.Store.Session(s.Name)}
+	if err := loader.Save(ctx, data); err != nil {
+		return errors.Wrap(err, "save session")
+	}
+	return m.Add(ctx, s)
 }
 
 // Remove stops an account and deletes it with its session from the Store.
