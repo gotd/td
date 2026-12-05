@@ -33,6 +33,7 @@ type Account struct {
 	banned     bool
 	frozenAt   time.Time
 	floodUntil time.Time
+	health     Health
 
 	// Signals by bucket of the window; bucket is the index of the current
 	// one and epoch its number since the zero time.
@@ -198,6 +199,12 @@ func (a *Account) Stopped() {
 	})
 }
 
+func (a *Account) setHealth(h Health) {
+	a.mux.Lock()
+	a.health = h
+	a.mux.Unlock()
+}
+
 // Status returns the account now.
 func (a *Account) Status() Status {
 	return a.status(a.fleet.opt.Now())
@@ -207,7 +214,7 @@ func (a *Account) status(now time.Time) Status {
 	a.mux.Lock()
 	defer a.mux.Unlock()
 	a.rotate(now)
-	s := Status{Account: a.name, State: a.derive(now), Since: a.since, DC: a.dc}
+	s := Status{Account: a.name, State: a.derive(now), Since: a.since, DC: a.dc, Health: a.health}
 	if s.State != a.state {
 		// A flood wait or a freeze ran out: nothing happened at that
 		// moment to notice it by.

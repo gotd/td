@@ -55,6 +55,14 @@ type ManagerOptions struct {
 	// Backoff returns the delays between restarts of an account. Defaults to
 	// exponential from 1 s to 5 min.
 	Backoff func() backoff.BackOff
+	// Check is the health check of a running account. Defaults to
+	// DefaultCheck.
+	Check Check
+	// CheckInterval is how often a running account is checked. Defaults to
+	// 15 minutes; negative disables the periodic checks.
+	CheckInterval time.Duration
+	// CheckTimeout bounds a check. Defaults to 30 s.
+	CheckTimeout time.Duration
 	// OnStop is called when an account stops for good: err is nil when it
 	// was stopped or Run returned nil, the reason otherwise (a lost
 	// authorization or a ban, see IsFinal).
@@ -86,6 +94,15 @@ func (o *ManagerOptions) setDefaults() error {
 			<-ctx.Done()
 			return nil
 		}
+	}
+	if o.Check == nil {
+		o.Check = DefaultCheck
+	}
+	if o.CheckInterval == 0 {
+		o.CheckInterval = 15 * time.Minute
+	}
+	if o.CheckTimeout <= 0 {
+		o.CheckTimeout = 30 * time.Second
 	}
 	if o.Backoff == nil {
 		o.Backoff = func() backoff.BackOff {
@@ -359,6 +376,9 @@ func (m *Manager) runOnce(ctx context.Context, s Spec, r *runner) error {
 	r.member = member
 	m.mux.Unlock()
 	return member.Client.Run(ctx, func(ctx context.Context) error {
+		checkCtx, stopChecks := context.WithCancel(ctx)
+		defer stopChecks()
+		go m.checkLoop(checkCtx, member)
 		return m.opt.Run(ctx, member)
 	})
 }
