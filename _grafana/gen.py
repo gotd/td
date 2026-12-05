@@ -291,6 +291,14 @@ ts("Worst accounts", "The accounts with the most errors, flood wait seconds and 
    [target("max by (signal, account) (%s)" % M("gotd.fleet.worst", acc=False), "{{account}} {{signal}}")],
    "short", 8, w=16)
 advance(8)
+ts("Health checks", "Checks of running accounts by a fleet.Manager, by result.",
+   [target(increase("gotd.fleet.check.duration_seconds_count", "result", acc=False), "{{result}}")],
+   "short", 0, bars=True, stack=True)
+ts("Health check duration", "p50 and p95 of a check: users.getUsers(self) through the account's middlewares.",
+   [target(q(0.5, "gotd.fleet.check.duration_seconds_bucket", "le", acc=False).replace("sum by (le, le)", "sum by (le)"), "p50"),
+    target(q(0.95, "gotd.fleet.check.duration_seconds_bucket", "le", acc=False).replace("sum by (le, le)", "sum by (le)"), "p95", "B")],
+   "s", 8)
+advance(8)
 
 dashboard = {
     "uid": "gotd",

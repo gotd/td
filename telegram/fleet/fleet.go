@@ -301,6 +301,8 @@ type Status struct {
 	DC int
 	// Signals are summed over Options.Window, indexed by Signal.
 	Signals [signalCount]float64
+	// Health is the last health check, of a Manager.
+	Health Health
 }
 
 // Signal returns the value of a signal.

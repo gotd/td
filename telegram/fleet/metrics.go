@@ -10,6 +10,7 @@ import (
 
 type metrics struct {
 	transitions metric.Int64Counter
+	checks      metric.Float64Histogram
 	reg         metric.Registration
 }
 
@@ -23,6 +24,13 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 			"A rise of to=\"auth_lost\", \"frozen\" or \"banned\" is accounts being lost."),
 	); err != nil {
 		return nil, errors.Wrap(err, "transitions")
+	}
+	if m.checks, err = meter.Float64Histogram("gotd.fleet.check.duration",
+		metric.WithUnit("s"),
+		metric.WithDescription("Health checks of accounts by a Manager, by result: ok, error."),
+		metric.WithExplicitBucketBoundaries(0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
+	); err != nil {
+		return nil, errors.Wrap(err, "checks")
 	}
 	accounts, err := meter.Int64ObservableGauge("gotd.fleet.accounts",
 		metric.WithUnit("{account}"),
@@ -101,6 +109,14 @@ func (m *metrics) transition(ctx context.Context, from, to State) {
 		attribute.String("from", from.String()),
 		attribute.String("to", to.String()),
 	))
+}
+
+func (m *metrics) check(ctx context.Context, h Health) {
+	result := "ok"
+	if h.Err != "" {
+		result = "error"
+	}
+	m.checks.Record(ctx, h.Took.Seconds(), metric.WithAttributes(attribute.String("result", result)))
 }
 
 func (m *metrics) close() error {
