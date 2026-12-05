@@ -31,9 +31,11 @@ func (d *dialTimes) conn() (transport.Conn, error) {
 	return nil, nil
 }
 
-func (d *dialTimes) Primary(context.Context, int, dcs.List) (transport.Conn, error)   { return d.conn() }
-func (d *dialTimes) MediaOnly(context.Context, int, dcs.List) (transport.Conn, error) { return d.conn() }
-func (d *dialTimes) CDN(context.Context, int, dcs.List) (transport.Conn, error)       { return d.conn() }
+func (d *dialTimes) Primary(context.Context, int, dcs.List) (transport.Conn, error) { return d.conn() }
+func (d *dialTimes) MediaOnly(context.Context, int, dcs.List) (transport.Conn, error) {
+	return d.conn()
+}
+func (d *dialTimes) CDN(context.Context, int, dcs.List) (transport.Conn, error) { return d.conn() }
 
 func (d *dialTimes) spread() time.Duration {
 	d.mux.Lock()
