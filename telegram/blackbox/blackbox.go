@@ -76,7 +76,7 @@ type Entry struct {
 	Kind Kind
 	// Method is the TL name of the method of a request.
 	Method string
-	// Took is the duration of a request, with the retries of the client.
+	// Took is the duration of a request.
 	Took time.Duration
 	// Error is the RPC error type ("FLOOD_WAIT", "PEER_ID_INVALID"), or
 	// "timeout", "canceled" or "error" for other failures. Empty on success.
@@ -292,12 +292,13 @@ func New(opt Options) *Recorder {
 	}
 }
 
-// Apply makes the client of opt record to r: it adds the middleware first
-// in the chain, so every request of the application is recorded once, with
-// the waits and retries of the other middlewares in its duration, and wraps
-// OnConnectionStateEvent and OnConnDead, keeping the callbacks set before.
+// Apply makes the client of opt record to r: it adds the middleware last in
+// the chain, next to the client, so every request sent to the server is
+// recorded, also the retries and the FLOOD_WAIT answers that a middleware
+// before it handles, and wraps OnConnectionStateEvent and OnConnDead, keeping
+// the callbacks set before. Call it after the other middlewares are set.
 func (r *Recorder) Apply(opt *telegram.Options) {
-	opt.Middlewares = append([]telegram.Middleware{r.Middleware()}, opt.Middlewares...)
+	opt.Middlewares = append(opt.Middlewares[:len(opt.Middlewares):len(opt.Middlewares)], r.Middleware())
 
 	onState := opt.OnConnectionStateEvent
 	opt.OnConnectionStateEvent = func(e telegram.ConnectionStateEvent) {
