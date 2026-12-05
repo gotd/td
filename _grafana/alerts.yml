@@ -1,0 +1,90 @@
+# Prometheus alerting rules for gotd's metrics (METRICS.md).
+#
+# Thresholds come from a production deployment (tglog: five user accounts,
+# channels with gaps every hour), backtested over a week: GotdDisconnects
+# fired for two network outages, GotdAccountRestricted for a frozen account,
+# nothing else. Series keep their own labels (job, instance, the
+# label that tells your clients apart), so an alert names the client.
+#
+# Metric names keep their dots (Prometheus 3, UTF-8 names over OTLP).
+groups:
+  - name: gotd
+    rules:
+      - alert: GotdAuthLost
+        expr: sum without (reason, kind) (increase({"gotd.client.auth.lost_total"}[10m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "gotd client lost its authorization ({{ $labels.instance }})"
+          description: "The session was terminated, revoked or the account is gone (OnAuthLost); the client must log in again."
+
+      - alert: GotdAccountRestricted
+        expr: sum without (reason) (increase({"gotd.client.account.restricted_total"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd account is restricted ({{ $labels.instance }})"
+          description: "Requests fail with FROZEN_METHOD_INVALID, FROZEN_PARTICIPANT_MISSING or PHONE_NUMBER_BANNED: a frozen account or a banned number. See Client.FreezeState."
+
+      - alert: GotdChannelGapsLost
+        expr: sum without (result) (increase({"gotd.updates.gap_recovery.gaps_total", result=~"error|dropped"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd could not recover channel gaps ({{ $labels.instance }})"
+          description: "gaprecovery failed or dropped gaps (queue full): messages of those channels are missing."
+
+      - alert: GotdUpdatesBeforeRunDropped
+        expr: sum without (action) (increase({"gotd.updates.before_run_total", action="dropped"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd dropped updates received before the manager ran ({{ $labels.instance }})"
+          description: "updates.Config.BeforeRun is BeforeRunDrop or its buffer overflowed: those updates were lost."
+
+      - alert: GotdUpdatesDelayed
+        expr: |
+          histogram_quantile(0.5, sum without (kind) (rate({"gotd.client.updates.receive.delay_seconds_bucket"}[15m]))) > 30
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd receives updates late ({{ $labels.instance }})"
+          description: "The median delivery delay above the fastest seen is {{ $value | humanizeDuration }} for 15 minutes: network, a proxy or a stuck connection. The median, not p95: after a reconnect the server pushes the updates it kept, which lifts p95 for one window."
+
+      - alert: GotdDisconnects
+        expr: sum without (dc, state) (increase({"gotd.client.connection.state_total", state="disconnected"}[30m])) > 20
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd primary connection keeps dropping ({{ $labels.instance }})"
+          description: "{{ $value }} disconnects in 30 minutes, for 30 minutes (usually 0 to 2 an hour)."
+
+      - alert: GotdFloodWaits
+        expr: |
+          sum without (result, code) (rate({"gotd.client.invoke.duration_seconds_count", code="420"}[30m]))
+            / sum without (result, code) (rate({"gotd.client.invoke.duration_seconds_count"}[30m])) > 0.2
+          and sum without (result, code) (rate({"gotd.client.invoke.duration_seconds_count"}[30m])) > 0.05
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd requests hit flood waits ({{ $labels.instance }})"
+          description: "{{ $value | humanizePercentage }} of requests end in FLOOD_WAIT for 30 minutes: slow down or spread the load."
+
+      - alert: GotdRequestTimeouts
+        expr: sum without (method, result) (increase({"gotd.client.request.timeouts_total", result="failed"}[30m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd requests fail without a response ({{ $labels.instance }})"
+          description: "Requests missed Options.RequestTimeout and were not resent."
+
+      - alert: GotdDownloadsCorrupt
+        expr: sum without (kind) (increase({"gotd.downloader.hash.mismatches_total"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd downloaded parts failed hash verification ({{ $labels.instance }})"
+          description: "Parts did not match the server's hashes (CDN or Builder.Verify)."

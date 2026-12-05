@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -194,5 +195,25 @@ func TestDashboard(t *testing.T) {
 		// Histograms are queried by _bucket or _count.
 		require.Contains(t, dashboard, `\"`+promName(in),
 			"%s has no panel: add one to _grafana/gen.py and run python3 _grafana/gen.py > _grafana/gotd.json", in.Name)
+	}
+}
+
+// TestAlerts checks that the alerting rules (_grafana/alerts.yml) use only
+// metrics that exist, so a renamed metric can't silence an alert.
+func TestAlerts(t *testing.T) {
+	data, err := os.ReadFile("../../../_grafana/alerts.yml")
+	require.NoError(t, err)
+	known := map[string]bool{}
+	for _, in := range collect(t) {
+		name := promName(in)
+		known[name] = true
+		for _, s := range []string{"_bucket", "_count", "_sum"} {
+			known[name+s] = true
+		}
+	}
+	used := regexp.MustCompile(`"(gotd\.[a-z_.]+)"`).FindAllStringSubmatch(string(data), -1)
+	require.NotEmpty(t, used)
+	for _, m := range used {
+		require.True(t, known[m[1]], "alerts.yml uses unknown metric %s", m[1])
 	}
 }
