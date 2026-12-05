@@ -31,6 +31,25 @@
 //		f.Account(name).Apply(&opts) // after the middlewares of opts are set
 //		clients[name] = telegram.NewClient(appID, appHash, opts)
 //	}
+//
+// A Manager runs the clients too: it keeps the accounts and their sessions
+// in a Store, starts them, restarts them after errors with a backoff, stops
+// those that lost their authorization or are banned, and pauses and resumes
+// them at the operator's request:
+//
+//	m, err := fleet.NewManager(fleet.ManagerOptions{
+//		Store:   fleet.DirStore{Dir: "accounts"},
+//		AppID:   appID,
+//		AppHash: appHash,
+//		Options: func(s fleet.Spec) (telegram.Options, error) {
+//			return telegram.Options{Resolver: proxies[s.Group]}, nil
+//		},
+//		Run: func(ctx context.Context, m *fleet.Member) error {
+//			return work(ctx, m.Telegram().API())
+//		},
+//	})
+//	go m.Run(ctx)
+//	err = m.Add(ctx, fleet.Spec{Name: "alice", Group: "proxy-1"})
 package fleet
 
 import (
