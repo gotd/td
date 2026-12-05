@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-faster/errors"
 	"go.opentelemetry.io/otel/attribute"
@@ -11,6 +12,7 @@ import (
 type metrics struct {
 	transitions metric.Int64Counter
 	checks      metric.Float64Histogram
+	waits       metric.Float64Histogram
 	reg         metric.Registration
 }
 
@@ -31,6 +33,15 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 		metric.WithExplicitBucketBoundaries(0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30),
 	); err != nil {
 		return nil, errors.Wrap(err, "checks")
+	}
+	if m.waits, err = meter.Float64Histogram("gotd.fleet.limit.wait",
+		metric.WithUnit("s"),
+		metric.WithDescription("Waits of the clients of a Manager for the budget of their group or of "+
+			"all accounts (ManagerOptions.Limits, Limit), by group and kind: connect, request. "+
+			"Only waits are recorded: a rise means the budget is what holds the fleet back."),
+		metric.WithExplicitBucketBoundaries(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60),
+	); err != nil {
+		return nil, errors.Wrap(err, "limit waits")
 	}
 	accounts, err := meter.Int64ObservableGauge("gotd.fleet.accounts",
 		metric.WithUnit("{account}"),
@@ -141,6 +152,13 @@ func (m *metrics) check(ctx context.Context, h Health) {
 		result = "error"
 	}
 	m.checks.Record(ctx, h.Took.Seconds(), metric.WithAttributes(attribute.String("result", result)))
+}
+
+func (m *metrics) limitWait(ctx context.Context, group, kind string, d time.Duration) {
+	m.waits.Record(ctx, d.Seconds(), metric.WithAttributes(
+		attribute.String("group", group),
+		attribute.String("kind", kind),
+	))
 }
 
 func (m *metrics) close() error {

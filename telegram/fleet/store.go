@@ -25,6 +25,11 @@ type Spec struct {
 	// Paused accounts are kept but not started; PauseReason tells why.
 	Paused      bool   `json:"paused,omitempty"`
 	PauseReason string `json:"pause_reason,omitempty"`
+	// Lazy accounts are not started with the others: Manager.Do starts one
+	// when it is needed, and the Manager stops it after
+	// ManagerOptions.IdleTimeout without a call. An idle account costs no
+	// connection and no goroutines; it is not checked while it is idle.
+	Lazy bool `json:"lazy,omitempty"`
 	// Labels are the application's own data, e.g. an owner or a role.
 	Labels map[string]string `json:"labels,omitempty"`
 }
