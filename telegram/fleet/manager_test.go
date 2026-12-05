@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -220,7 +221,9 @@ func TestDirStore(t *testing.T) {
 	require.Equal(t, []byte("data"), data)
 	info, err := os.Stat(filepath.Join(store.Dir, "carol", "session.json"))
 	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" {
+		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	require.NoError(t, store.Delete(ctx, "alice"))
 	require.NoError(t, store.Delete(ctx, "alice"), "again")
