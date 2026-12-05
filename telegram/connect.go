@@ -91,18 +91,13 @@ func (c *Client) runUntilRestart(ctx context.Context, dc *int) error {
 		})
 	}
 
-	g.Go(func(ctx context.Context) error {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-c.restart:
-			c.log.Debug(ctx, "Restart triggered")
-			// Should call cancel() to cancel group.
-			g.Cancel()
-
-			return nil
-		}
-	})
+	// Wait for a restart here rather than on a goroutine of its own.
+	select {
+	case <-g.Context().Done():
+	case <-c.restart:
+		c.log.Debug(ctx, "Restart triggered")
+		g.Cancel()
+	}
 
 	return g.Wait()
 }
@@ -318,31 +313,32 @@ func (c *Client) run(ctx context.Context, f func(ctx context.Context) error) (er
 			return err
 		}
 	})
-	g.Go(func(ctx context.Context) error {
+	// The client stops with c.ctx, e.g. canceled by Close (c.ctx is done
+	// with ctx too: it is its child).
+	defer context.AfterFunc(c.ctx, g.Cancel)()
+
+	// The callback runs on this goroutine: it would only wait otherwise.
+	cbErr := func() error {
+		gctx := g.Context()
 		select {
-		case <-ctx.Done():
-			c.cancel()
-			return ctx.Err()
-		case <-c.ctx.Done():
-			return c.ctx.Err()
-		}
-	})
-	g.Go(func(ctx context.Context) error {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-c.ready.Ready():
-			if err := f(ctx); err != nil {
-				return errors.Wrap(err, "callback")
-			}
-			// Should call cancel() to cancel ctx.
-			// This will terminate c.conn.Run().
-			c.log.Debug(ctx, "Callback returned, stopping")
-			g.Cancel()
+		case <-gctx.Done():
 			return nil
+		case <-c.ready.Ready():
 		}
-	})
-	if err := g.Wait(); !errors.Is(err, context.Canceled) {
+		if err := f(gctx); err != nil && gctx.Err() == nil {
+			// The group did not fail first: this is the error of Run.
+			return errors.Wrap(err, "callback")
+		}
+		c.log.Debug(ctx, "Callback returned, stopping")
+		return nil
+	}()
+	// Terminates c.conn.Run().
+	g.Cancel()
+	err = g.Wait()
+	if cbErr != nil {
+		return cbErr
+	}
+	if !errors.Is(err, context.Canceled) {
 		return err
 	}
 

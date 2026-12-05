@@ -257,9 +257,10 @@ func New(dialer Dialer, opt Options) *Conn {
 	return conn
 }
 
-// handleClose closes rpc engine and underlying connection on context done.
-func (c *Conn) handleClose(ctx context.Context) error {
-	<-ctx.Done()
+// closeConn closes rpc engine and underlying connection when the goroutines
+// of Run stop.
+func (c *Conn) closeConn() {
+	ctx := context.Background()
 	c.log.Debug(ctx, "Closing")
 
 	// Close RPC Engine.
@@ -268,7 +269,6 @@ func (c *Conn) handleClose(ctx context.Context) error {
 	if err := c.conn.Close(); err != nil {
 		c.log.Debug(ctx, "Failed to cleanup connection", log.Error(err))
 	}
-	return nil
 }
 
 // Run initializes MTProto connection to server and blocks until disconnection.
@@ -306,7 +306,23 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 	{
 		// All goroutines are bound to current call.
 		g := tdsync.NewLogGroup(ctx, c.log.Named("group").Logger())
-		g.Go("handleClose", c.handleClose)
+		// Closes the connection when the group stops, with no goroutine
+		// waiting for it.
+		closed := make(chan struct{})
+		stopClose := context.AfterFunc(g.Context(), func() {
+			defer close(closed)
+			c.closeConn()
+		})
+		defer func() {
+			if stopClose() {
+				// The group did not stop: a return before Wait.
+				g.Cancel()
+				c.closeConn()
+				return
+			}
+			// Closed by now, as when it was a goroutine of the group.
+			<-closed
+		}()
 		readStarted := make(chan struct{})
 		g.Go("readLoop", func(ctx context.Context) error {
 			close(readStarted)
@@ -331,14 +347,6 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 		}
 		g.Go("pingLoop", c.pingLoop)
 		g.Go("ackLoop", c.ackLoop)
-		g.Go("sessionFailed", func(ctx context.Context) error {
-			select {
-			case <-c.sessionFailed.Ready():
-				return errSessionFailed
-			case <-ctx.Done():
-				return nil
-			}
-		})
 		if c.saltFetchInterval > 0 {
 			g.Go("saltsLoop", c.saltLoop)
 		}
@@ -347,18 +355,31 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 		if c.pfs {
 			// Renewal loop requests reconnect before temp key expiry.
 			g.Go("tempKeyRenewal", c.tempKeyRenewalLoop)
-			g.Go("bindingLost", func(ctx context.Context) error {
-				select {
-				case <-ctx.Done():
-					return ctx.Err()
-				case <-c.pfsBindingLost.Ready():
-					return errors.Wrap(ErrPFSReconnectRequired, "temporary key binding lost")
-				}
-			})
 		}
 		g.Go("userCallback", f)
 
-		if err := g.Wait(); err != nil {
+		// This goroutine watches what stops the connection from outside
+		// the group, instead of a goroutine for each.
+		var bindingLost <-chan struct{}
+		if c.pfs {
+			bindingLost = c.pfsBindingLost.Ready()
+		}
+		var stopErr error
+		select {
+		case <-g.Context().Done():
+		case <-c.sessionFailed.Ready():
+			stopErr = errors.Wrap(errSessionFailed, "task sessionFailed")
+		case <-bindingLost:
+			stopErr = errors.Wrap(ErrPFSReconnectRequired, "task bindingLost: temporary key binding lost")
+		}
+		if stopErr != nil {
+			g.Cancel()
+		}
+		err := g.Wait()
+		if stopErr != nil && (err == nil || errors.Is(err, context.Canceled)) {
+			err = stopErr
+		}
+		if err != nil {
 			return errors.Wrap(err, "group")
 		}
 	}
