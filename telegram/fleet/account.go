@@ -11,6 +11,7 @@ import (
 	"github.com/gotd/td/bin"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/blackbox"
+	"github.com/gotd/td/telegram/headroom"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
@@ -25,6 +26,7 @@ type Account struct {
 	name  string
 	group atomic.Pointer[string]
 	box   *blackbox.Recorder
+	room  *headroom.Recorder // nil without Options.Headroom
 
 	mux        sync.Mutex
 	state      State
@@ -58,6 +60,15 @@ func (a *Account) Group() string {
 // SetGroup sets the group of the account; a Manager sets it from the Spec.
 func (a *Account) SetGroup(group string) { a.group.Store(&group) }
 
+// Headroom returns the headroom of the account to the server's limits by
+// class of requests, the least first; nil without Options.Headroom.
+func (a *Account) Headroom() []headroom.Headroom {
+	if a.room == nil {
+		return nil
+	}
+	return a.room.Headrooms()
+}
+
 // Blackbox returns the record of the account, nil if Options.BlackboxSize
 // is negative.
 func (a *Account) Blackbox() *blackbox.Recorder { return a.box }
@@ -70,6 +81,9 @@ func (a *Account) Blackbox() *blackbox.Recorder { return a.box }
 func (a *Account) Apply(opt *telegram.Options) {
 	n := len(opt.Middlewares)
 	opt.Middlewares = append(opt.Middlewares[:n:n], a.middleware())
+	if a.room != nil {
+		a.room.Apply(opt)
+	}
 	if a.box != nil {
 		// Inside the fleet's middleware: a failed request is in the record
 		// by the time the fleet dumps it.

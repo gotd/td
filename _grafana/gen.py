@@ -181,6 +181,11 @@ ts("Update handler", "p95 of the UpdateHandler call, and its errors.",
    [target(q(0.95, "gotd.client.updates.handle.duration_seconds_bucket", A), "{{%s}} p95" % A),
     target(increase("gotd.client.updates.handle.duration_seconds_count", A, 'result="error"'),
            "{{%s}} errors" % A, "B")], "s", 8)
+ts("Headroom to limits", "1 - requests/ceiling of a class of requests (a method by default) at its tightest "
+   "window, where the ceiling is the count that got a FLOOD_WAIT (telegram/headroom). 0 is at the ceiling, "
+   "below 0 past it. The lowest by class.",
+   [target("min by (%s, class) (%s)" % (A, M("gotd.client.headroom")), "{{%s}} {{class}}" % A)],
+   "percentunit", 16, minv=None)
 advance(8)
 
 # ---------------------------------------------------------------- Updates
@@ -314,6 +319,11 @@ ts("Budget wait time", "Seconds spent waiting for a budget per second, by group 
    [target("sum by (group, kind) (rate(%s[$__rate_interval]))" % M("gotd.fleet.limit.wait_seconds_sum", acc=False),
            "{{group}} {{kind}}")],
    "short", 0, w=16)
+ts("Headroom", "Headroom of the accounts to the server's limits by class of requests (fleet.Options.Headroom): "
+   "the least and the median over the accounts that use the class. 0 is at the count that got a FLOOD_WAIT.",
+   [target("min by (class) (%s)" % M("gotd.fleet.headroom", 'stat="min"', acc=False), "{{class}} min"),
+    target("min by (class) (%s)" % M("gotd.fleet.headroom", 'stat="median"', acc=False), "{{class}} median", "B")],
+   "percentunit", 16, minv=None)
 advance(8)
 
 dashboard = {
