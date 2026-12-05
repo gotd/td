@@ -63,6 +63,7 @@ import (
 	"go.opentelemetry.io/otel/metric/noop"
 
 	"github.com/gotd/td/telegram/blackbox"
+	"github.com/gotd/td/telegram/headroom"
 )
 
 // State is the state of an account, the worst of what is known about it.
@@ -217,6 +218,10 @@ type Options struct {
 	// BlackboxSize is the number of events recorded per account. Defaults
 	// to DefaultBlackboxSize; negative disables the records.
 	BlackboxSize int
+	// Headroom is the model of the server's limits shared by the accounts:
+	// each account counts its requests against it (package headroom), and
+	// a flood wait of one teaches all. Optional: nil disables the headroom.
+	Headroom *headroom.Model
 	// Now returns the current time. Defaults to time.Now.
 	Now func() time.Time
 }
@@ -287,6 +292,10 @@ func (f *Fleet) Account(name string) *Account {
 	a := &Account{fleet: f, name: name, since: f.opt.Now()}
 	if f.opt.BlackboxSize > 0 {
 		a.box = blackbox.New(blackbox.Options{Size: f.opt.BlackboxSize, Now: f.opt.Now})
+	}
+	if f.opt.Headroom != nil {
+		// No metric of its own: the fleet's gotd.fleet.headroom sums up.
+		a.room, _ = headroom.New(headroom.Options{Model: f.opt.Headroom, Now: f.opt.Now})
 	}
 	f.accounts[name] = a
 	return a
@@ -522,5 +531,58 @@ func (f *Fleet) Groups() []GroupStatus {
 		out = append(out, *g)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Group < out[j].Group })
+	return out
+}
+
+// ClassHeadroom is the headroom of a class of requests over the accounts.
+type ClassHeadroom struct {
+	Class string
+	// Accounts that sent requests of the class.
+	Accounts int
+	// Min and Median of the headroom of those accounts; Worst is the
+	// account with the least.
+	Min, Median float64
+	Worst       string
+}
+
+// Headroom returns the headroom of each class with a ceiling over the
+// accounts, the least first; nil without Options.Headroom.
+func (f *Fleet) Headroom() []ClassHeadroom {
+	if f.opt.Headroom == nil {
+		return nil
+	}
+	f.mux.RLock()
+	accounts := make([]*Account, 0, len(f.accounts))
+	for _, a := range f.accounts {
+		accounts = append(accounts, a)
+	}
+	f.mux.RUnlock()
+
+	type left struct {
+		account string
+		left    float64
+	}
+	byClass := map[string][]left{}
+	for _, a := range accounts {
+		for _, h := range a.room.Headrooms() {
+			if h.Count == 0 {
+				// Not used by the account now.
+				continue
+			}
+			byClass[h.Class] = append(byClass[h.Class], left{a.name, h.Left})
+		}
+	}
+	out := make([]ClassHeadroom, 0, len(byClass))
+	for class, list := range byClass {
+		sort.Slice(list, func(i, j int) bool { return list[i].left < list[j].left })
+		out = append(out, ClassHeadroom{
+			Class:    class,
+			Accounts: len(list),
+			Min:      list[0].left,
+			Median:   list[len(list)/2].left,
+			Worst:    list[0].account,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Min < out[j].Min })
 	return out
 }

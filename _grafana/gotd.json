@@ -1383,9 +1383,67 @@
    }
   },
   {
+   "type": "timeseries",
+   "title": "Headroom to limits",
+   "description": "1 - requests/ceiling of a class of requests (a method by default) at its tightest window, where the ceiling is the count that got a FLOOD_WAIT (telegram/headroom). 0 is at the ceiling, below 0 past it. The lowest by class.",
+   "id": 22,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 38
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "expr": "min by ($group, class) ({\"gotd.client.headroom\", job=~\"$job\", $group=~\"$client\"})",
+     "refId": "A",
+     "legendFormat": "{{$group}} {{class}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "showPoints": "never",
+      "spanNulls": true
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
    "type": "row",
    "title": "Updates manager",
-   "id": 22,
+   "id": 23,
    "collapsed": false,
    "description": "",
    "gridPos": {
@@ -1400,7 +1458,7 @@
    "type": "timeseries",
    "title": "Dispatched updates",
    "description": "Updates passed to the handler, live or from getDifference.",
-   "id": 23,
+   "id": 24,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1459,7 +1517,7 @@
    "type": "timeseries",
    "title": "Differences",
    "description": "getDifference (common) and getChannelDifference (channel) calls by result: empty, slice, full, too_long, error, inaccessible.",
-   "id": 24,
+   "id": 25,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1518,7 +1576,7 @@
    "type": "timeseries",
    "title": "Difference duration",
    "description": "p95 of difference calls.",
-   "id": 25,
+   "id": 26,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1577,7 +1635,7 @@
    "type": "timeseries",
    "title": "Why differences",
    "description": "What asked for a difference: startup, pts-gap-timeout, idle-timeout, channel-too-long, …",
-   "id": 26,
+   "id": 27,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1636,7 +1694,7 @@
    "type": "timeseries",
    "title": "Sequence gaps",
    "description": "pts, qts and seq gaps: detected, closed by waiting, closed by pending updates.",
-   "id": 27,
+   "id": 28,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1695,7 +1753,7 @@
    "type": "timeseries",
    "title": "Updates before Run",
    "description": "Batches received before the manager ran: passed, buffered, dropped, replayed.",
-   "id": 28,
+   "id": 29,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1754,7 +1812,7 @@
    "type": "timeseries",
    "title": "Channel gaps",
    "description": "channelDifferenceTooLong gaps by dialog (ok, stale, invalid), one per OnChannelGap call.",
-   "id": 29,
+   "id": 30,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1813,7 +1871,7 @@
    "type": "timeseries",
    "title": "Gap size and messages",
    "description": "p95 of RemotePts − LocalPts of a gap, and of messages returned with it (gaprecovery fetches the rest).",
-   "id": 30,
+   "id": 31,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1881,7 +1939,7 @@
    "type": "timeseries",
    "title": "Tracked channels",
    "description": "Channels the manager tracks now.",
-   "id": 31,
+   "id": 32,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1939,7 +1997,7 @@
    "type": "timeseries",
    "title": "Channels starting to be tracked",
    "description": "By source (stored state, api: TrackChannel, update, too_long) and result.",
-   "id": 32,
+   "id": 33,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -1998,7 +2056,7 @@
    "type": "timeseries",
    "title": "Inaccessible channels",
    "description": "Channels dropped after CHANNEL_PRIVATE.",
-   "id": 33,
+   "id": 34,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2057,7 +2115,7 @@
    "type": "timeseries",
    "title": "Calls after stop",
    "description": "Calls rejected with updates.ErrStopped, by operation; expected only around a restart.",
-   "id": 34,
+   "id": 35,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2116,7 +2174,7 @@
    "type": "timeseries",
    "title": "Gap recovery",
    "description": "Channel gaps read back from the history by gaprecovery, by result: complete, incomplete (limit, or the start of the gap unknown), error, dropped (queue full).",
-   "id": 35,
+   "id": 36,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2175,7 +2233,7 @@
    "type": "timeseries",
    "title": "Messages recovered",
    "description": "Messages delivered by gaprecovery, and gaps waiting.",
-   "id": 36,
+   "id": 37,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2243,7 +2301,7 @@
    "type": "timeseries",
    "title": "Gap recovery duration",
    "description": "p50 and p95 of the time to recover a gap.",
-   "id": 37,
+   "id": 38,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2310,7 +2368,7 @@
   {
    "type": "row",
    "title": "Downloader",
-   "id": 38,
+   "id": 39,
    "collapsed": false,
    "description": "A downloader is usually shared by the clients: not split by group.",
    "gridPos": {
@@ -2325,7 +2383,7 @@
    "type": "timeseries",
    "title": "Downloads",
    "description": "Finished downloads by result: ok, error, canceled; resumed ones (WithOffset).",
-   "id": 39,
+   "id": 40,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2393,7 +2451,7 @@
    "type": "timeseries",
    "title": "Part requests",
    "description": "Part requests per second by kind (master, cdn, web) and result (ok, flood_wait, timeout, canceled, error).",
-   "id": 40,
+   "id": 41,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2452,7 +2510,7 @@
    "type": "timeseries",
    "title": "Throughput",
    "description": "Bytes per second by kind.",
-   "id": 41,
+   "id": 42,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2511,7 +2569,7 @@
    "type": "timeseries",
    "title": "Part request duration",
    "description": "p50 and p95 of a part request, by kind.",
-   "id": 42,
+   "id": 43,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2579,7 +2637,7 @@
    "type": "timeseries",
    "title": "CDN",
    "description": "Files served from a CDN DC, and upload.reuploadCdnFile requests.",
-   "id": 43,
+   "id": 44,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2647,7 +2705,7 @@
    "type": "timeseries",
    "title": "Hash mismatches",
    "description": "Parts that failed hash verification, by kind (cdn, verify). Should stay at 0.",
-   "id": 44,
+   "id": 45,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2706,7 +2764,7 @@
    "type": "timeseries",
    "title": "File reference refreshes",
    "description": "WithRefresh attempts by result: ok, not_found, error, limit.",
-   "id": 45,
+   "id": 46,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2765,7 +2823,7 @@
    "type": "timeseries",
    "title": "Verify",
    "description": "Builder.Verify results against upload.getFileHashes: complete, partial, none, error.",
-   "id": 46,
+   "id": 47,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2824,7 +2882,7 @@
    "type": "timeseries",
    "title": "Retries",
    "description": "Retried part requests and those that ran out of retries, by operation.",
-   "id": 47,
+   "id": 48,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2892,7 +2950,7 @@
    "type": "timeseries",
    "title": "Scheduler window",
    "description": "The adaptive window per DC, requests in flight and waiting for a slot.",
-   "id": 48,
+   "id": 49,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -2969,7 +3027,7 @@
    "type": "timeseries",
    "title": "Scheduler backoffs",
    "description": "Backoffs reported to a scheduler (flood_wait, timeout) and window decreases.",
-   "id": 49,
+   "id": 50,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3036,7 +3094,7 @@
   {
    "type": "row",
    "title": "Fleet",
-   "id": 50,
+   "id": 51,
    "collapsed": false,
    "description": "telegram/fleet: many accounts as one. Not split by group; only the worst accounts are named.",
    "gridPos": {
@@ -3051,7 +3109,7 @@
    "type": "timeseries",
    "title": "Accounts by state",
    "description": "Accounts of the fleet by state: ready, flood_wait, connecting, disconnected, idle, and the lost ones: frozen, auth_lost, banned.",
-   "id": 51,
+   "id": 52,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3110,7 +3168,7 @@
    "type": "timeseries",
    "title": "State changes",
    "description": "Accounts moving between states. to=auth_lost, frozen or banned is accounts being lost.",
-   "id": 52,
+   "id": 53,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3169,7 +3227,7 @@
    "type": "timeseries",
    "title": "Outliers",
    "description": "Accounts with several times the fleet's median of a signal over the window.",
-   "id": 53,
+   "id": 54,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3228,7 +3286,7 @@
    "type": "timeseries",
    "title": "Median account",
    "description": "Median over the accounts of a signal summed over the window: what a usual account does.",
-   "id": 54,
+   "id": 55,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3287,7 +3345,7 @@
    "type": "timeseries",
    "title": "Worst accounts",
    "description": "The accounts with the most errors, flood wait seconds and disconnects over the window.",
-   "id": 55,
+   "id": 56,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3346,7 +3404,7 @@
    "type": "timeseries",
    "title": "Groups connected",
    "description": "Share of the connected accounts of each group (a proxy, an IP); 0 for a group is its proxy.",
-   "id": 56,
+   "id": 57,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3405,7 +3463,7 @@
    "type": "timeseries",
    "title": "Group sizes",
    "description": "Accounts of each group that are not idle.",
-   "id": 57,
+   "id": 58,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3464,7 +3522,7 @@
    "type": "timeseries",
    "title": "Health checks",
    "description": "Checks of running accounts by a fleet.Manager, by result.",
-   "id": 58,
+   "id": 59,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3523,7 +3581,7 @@
    "type": "timeseries",
    "title": "Health check duration",
    "description": "p50 and p95 of a check: users.getUsers(self) through the account's middlewares.",
-   "id": 59,
+   "id": 60,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3591,7 +3649,7 @@
    "type": "timeseries",
    "title": "Budget waits",
    "description": "Connections and requests of a fleet.Manager that waited for the budget of their group (ManagerOptions.Limits) or of all accounts (Total), by group and kind.",
-   "id": 60,
+   "id": 61,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3650,7 +3708,7 @@
    "type": "timeseries",
    "title": "Budget wait time",
    "description": "Seconds spent waiting for a budget per second, by group and kind: how much the budget holds the fleet back.",
-   "id": 61,
+   "id": 62,
    "datasource": {
     "type": "prometheus",
     "uid": "${datasource}"
@@ -3687,6 +3745,73 @@
       "spanNulls": true
      },
      "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Headroom",
+   "description": "Headroom of the accounts to the server's limits by class of requests (fleet.Options.Headroom): the least and the median over the accounts that use the class. 0 is at the count that got a FLOOD_WAIT.",
+   "id": 63,
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 8,
+    "x": 16,
+    "y": 153
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "expr": "min by (class) ({\"gotd.fleet.headroom\", job=~\"$job\", stat=\"min\"})",
+     "refId": "A",
+     "legendFormat": "{{class}} min"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "expr": "min by (class) ({\"gotd.fleet.headroom\", job=~\"$job\", stat=\"median\"})",
+     "refId": "B",
+     "legendFormat": "{{class}} median"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "custom": {
+      "drawStyle": "line",
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      },
+      "showPoints": "never",
+      "spanNulls": true
+     }
     },
     "overrides": []
    },

@@ -5,7 +5,8 @@
 gotd reports OpenTelemetry metrics when a MeterProvider is set:
 telegram.Options.MeterProvider (client, connections, requests, file pools),
 updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider,
-gaprecovery.Options.MeterProvider and fleet.Options.MeterProvider. Metrics
+gaprecovery.Options.MeterProvider, fleet.Options.MeterProvider and
+headroom.Options.MeterProvider. Metrics
 carry no account attribute: for a few accounts give each client its own
 provider, or add instrumentation attributes, to tell them apart; for
 hundreds share one provider and watch the accounts with package fleet.
@@ -67,11 +68,18 @@ and _count).
 | `gotd.fleet.check.duration` | histogram | s | `gotd.fleet.check.duration_seconds` | Health checks of accounts by a Manager, by result: ok, error. |
 | `gotd.fleet.group.accounts` | gauge | {account} | `gotd.fleet.group.accounts` | Accounts of a group that are not idle. |
 | `gotd.fleet.group.connected` | gauge | {unit} | `gotd.fleet.group.connected` | Share of the accounts of a group (Spec.Group: a proxy, an IP) that are connected, of those not idle, with the number of accounts as accounts. A group at 0 while others are fine points to its proxy or network. |
+| `gotd.fleet.headroom` | gauge | 1 | `gotd.fleet.headroom` | Headroom of the accounts to the server's limits by class of requests (Options.Headroom, package headroom), over the accounts that use the class: stat=min, median. 0 is at the count that got a FLOOD_WAIT, below 0 past it. |
 | `gotd.fleet.limit.wait` | histogram | s | `gotd.fleet.limit.wait_seconds` | Waits of the clients of a Manager for the budget of their group or of all accounts (ManagerOptions.Limits, Limit), by group and kind: connect, request. Only waits are recorded: a rise means the budget is what holds the fleet back. |
 | `gotd.fleet.outliers` | gauge | {account} | `gotd.fleet.outliers` | Accounts with several times more of a signal (errors, flood_wait seconds, disconnects over the window) than the median of the fleet. |
 | `gotd.fleet.signal.median` | gauge | {unit} | `gotd.fleet.signal.median` | Median over the accounts of a signal summed over the window: requests, errors, flood_wait seconds, disconnects. |
 | `gotd.fleet.transitions` | counter | {transition} | `gotd.fleet.transitions_total` | State changes of accounts, by the states they left and got to. A rise of to="auth_lost", "frozen" or "banned" is accounts being lost. |
 | `gotd.fleet.worst` | gauge | {unit} | `gotd.fleet.worst` | The accounts with the most of a signal over the window, by name: the only fleet metric with an account attribute, bounded by Options.Top per signal. |
+
+## github.com/gotd/td/telegram/headroom
+
+| Name | Kind | Unit | Prometheus | Description |
+| --- | --- | --- | --- | --- |
+| `gotd.client.headroom` | gauge | 1 | `gotd.client.headroom` | Headroom of a class of requests (a method by default) to the server's limit: 1 - requests/ceiling at the tightest window, where the ceiling is the count that got a FLOOD_WAIT. 1 is idle, 0 at the ceiling, below 0 past it. Only for classes with a ceiling. |
 
 ## github.com/gotd/td/telegram/updates
 

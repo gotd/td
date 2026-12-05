@@ -83,7 +83,16 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "group accounts")
 	}
-	instruments := []metric.Observable{accounts, outliers, median, groupConnected, groupAccounts}
+	room, err := meter.Float64ObservableGauge("gotd.fleet.headroom",
+		metric.WithUnit("1"),
+		metric.WithDescription("Headroom of the accounts to the server's limits by class of requests "+
+			"(Options.Headroom, package headroom), over the accounts that use the class: stat=min, median. "+
+			"0 is at the count that got a FLOOD_WAIT, below 0 past it."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "headroom")
+	}
+	instruments := []metric.Observable{accounts, outliers, median, groupConnected, groupAccounts, room}
 	var worstGauge metric.Float64ObservableGauge
 	if f.opt.Top > 0 {
 		if worstGauge, err = meter.Float64ObservableGauge("gotd.fleet.worst",
@@ -104,6 +113,11 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 			attr := metric.WithAttributes(attribute.String("group", g.Group))
 			o.ObserveFloat64(groupConnected, g.Connected(), attr)
 			o.ObserveInt64(groupAccounts, int64(g.Accounts-g.States[StateIdle]), attr)
+		}
+		for _, h := range f.Headroom() {
+			class := attribute.String("class", h.Class)
+			o.ObserveFloat64(room, h.Min, metric.WithAttributes(class, attribute.String("stat", "min")))
+			o.ObserveFloat64(room, h.Median, metric.WithAttributes(class, attribute.String("stat", "median")))
 		}
 		all := f.Statuses()
 		var counts [stateCount]int64

@@ -39,6 +39,7 @@ import (
 
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram/fleet"
+	"github.com/gotd/td/telegram/headroom"
 )
 
 // Options of the handler.
@@ -103,6 +104,9 @@ type Account struct {
 	Signals map[string]float64 `json:"signals"`
 	// Health is the last health check.
 	Health *fleet.Health `json:"health,omitempty"`
+	// Headroom to the server's limits by class of requests, the least
+	// first, with fleet.Options.Headroom.
+	Headroom []headroom.Headroom `json:"headroom,omitempty"`
 }
 
 func (h *handler) account(s fleet.Spec) Account {
@@ -121,6 +125,7 @@ func (h *handler) account(s fleet.Spec) Account {
 		hl := st.Health
 		out.Health = &hl
 	}
+	out.Headroom = a.Headroom()
 	return out
 }
 
@@ -167,6 +172,18 @@ type Fleet struct {
 	Outliers map[string][]string `json:"outliers"`
 	// Worst are the names of the accounts with the highest signal.
 	Worst map[string][]string `json:"worst"`
+	// Headroom by class of requests over the accounts, the least first,
+	// with fleet.Options.Headroom.
+	Headroom []ClassHeadroom `json:"headroom,omitempty"`
+}
+
+// ClassHeadroom is fleet.ClassHeadroom.
+type ClassHeadroom struct {
+	Class    string  `json:"class"`
+	Accounts int     `json:"accounts"`
+	Min      float64 `json:"min"`
+	Median   float64 `json:"median"`
+	Worst    string  `json:"worst"`
 }
 
 // Group of accounts of a Fleet.
@@ -197,6 +214,9 @@ func (h *handler) fleet(w http.ResponseWriter, _ *http.Request) {
 	for sig := fleet.Requests; sig <= fleet.Disconnects; sig++ {
 		out.Outliers[sig.String()] = names(f.Outliers(sig))
 		out.Worst[sig.String()] = names(f.Worst(sig, h.opt.Top))
+	}
+	for _, c := range f.Headroom() {
+		out.Headroom = append(out.Headroom, ClassHeadroom(c))
 	}
 	reply(w, http.StatusOK, out)
 }
