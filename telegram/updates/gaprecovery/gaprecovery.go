@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/go-faster/errors"
+	"go.opentelemetry.io/otel/metric"
 	"go.uber.org/zap"
 
 	"github.com/gotd/td/telegram/query/messages"
@@ -73,6 +74,9 @@ type Options struct {
 	// waiting replaces it. Default DefaultQueue.
 	Queue  int
 	Logger *zap.Logger
+	// MeterProvider for the gotd.updates.gap_recovery.* metrics: gaps by
+	// result, messages, duration and queue length. Default noop.
+	MeterProvider metric.MeterProvider
 }
 
 // Result of the recovery of a gap.
@@ -87,6 +91,8 @@ type Result struct {
 	Complete bool
 	Took     time.Duration
 	Err      error
+	// Dropped is set when the queue was full and the gap was not recovered.
+	Dropped bool
 }
 
 // Recoverer recovers channel gaps in the background.
@@ -95,6 +101,7 @@ type Recoverer struct {
 	opts Options
 	lg   *zap.Logger
 
+	m       recoveryMetrics
 	mux     sync.Mutex
 	pending map[int64]updates.ChannelGap
 	order   []int64
@@ -120,13 +127,15 @@ func New(api *tg.Client, opts Options) *Recoverer {
 	if lg == nil {
 		lg = zap.NewNop()
 	}
-	return &Recoverer{
+	r := &Recoverer{
 		api:     api,
 		opts:    opts,
 		lg:      lg,
 		pending: map[int64]updates.ChannelGap{},
 		wake:    make(chan struct{}, 1),
 	}
+	r.m = newMetrics(opts.MeterProvider, r, lg)
+	return r
 }
 
 // OnChannelGap queues the gap; it does not block. A gap of a channel already
@@ -138,7 +147,7 @@ func (r *Recoverer) OnChannelGap(gap updates.ChannelGap) {
 			r.mux.Unlock()
 			r.lg.Warn("Gap recovery queue is full, gap dropped",
 				zap.Int64("channel_id", gap.ChannelID), zap.Int("queue", r.opts.Queue))
-			r.result(Result{Gap: gap, Err: errors.New("queue is full")})
+			r.result(Result{Gap: gap, Err: errors.New("queue is full"), Dropped: true})
 			return
 		}
 		r.order = append(r.order, gap.ChannelID)
@@ -211,6 +220,7 @@ func (r *Recoverer) Run(ctx context.Context) error {
 }
 
 func (r *Recoverer) result(res Result) {
+	r.m.record(res)
 	if r.opts.OnResult != nil {
 		r.opts.OnResult(res)
 	}
