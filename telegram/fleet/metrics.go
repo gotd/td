@@ -1,0 +1,108 @@
+package fleet
+
+import (
+	"context"
+
+	"github.com/go-faster/errors"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+)
+
+type metrics struct {
+	transitions metric.Int64Counter
+	reg         metric.Registration
+}
+
+func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
+	meter := provider.Meter("github.com/gotd/td/telegram/fleet")
+	m := &metrics{}
+	var err error
+	if m.transitions, err = meter.Int64Counter("gotd.fleet.transitions",
+		metric.WithUnit("{transition}"),
+		metric.WithDescription("State changes of accounts, by the states they left and got to. "+
+			"A rise of to=\"auth_lost\", \"frozen\" or \"banned\" is accounts being lost."),
+	); err != nil {
+		return nil, errors.Wrap(err, "transitions")
+	}
+	accounts, err := meter.Int64ObservableGauge("gotd.fleet.accounts",
+		metric.WithUnit("{account}"),
+		metric.WithDescription("Accounts of the fleet by state: idle, ready, flood_wait, connecting, "+
+			"disconnected, frozen, auth_lost, banned."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "accounts")
+	}
+	outliers, err := meter.Int64ObservableGauge("gotd.fleet.outliers",
+		metric.WithUnit("{account}"),
+		metric.WithDescription("Accounts with several times more of a signal (errors, flood_wait seconds, "+
+			"disconnects over the window) than the median of the fleet."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "outliers")
+	}
+	median, err := meter.Float64ObservableGauge("gotd.fleet.signal.median",
+		metric.WithUnit("{unit}"),
+		metric.WithDescription("Median over the accounts of a signal summed over the window: "+
+			"requests, errors, flood_wait seconds, disconnects."),
+	)
+	if err != nil {
+		return nil, errors.Wrap(err, "median")
+	}
+	instruments := []metric.Observable{accounts, outliers, median}
+	var worstGauge metric.Float64ObservableGauge
+	if f.opt.Top > 0 {
+		if worstGauge, err = meter.Float64ObservableGauge("gotd.fleet.worst",
+			metric.WithUnit("{unit}"),
+			metric.WithDescription("The accounts with the most of a signal over the window, by name: "+
+				"the only fleet metric with an account attribute, bounded by Options.Top per signal."),
+		); err != nil {
+			return nil, errors.Wrap(err, "worst")
+		}
+		instruments = append(instruments, worstGauge)
+	}
+
+	m.reg, err = meter.RegisterCallback(func(_ context.Context, o metric.Observer) error {
+		all := f.Statuses()
+		var counts [stateCount]int64
+		for _, s := range all {
+			counts[s.State]++
+		}
+		for state, n := range counts {
+			o.ObserveInt64(accounts, n, metric.WithAttributes(
+				attribute.String("state", State(state).String()),
+			))
+		}
+		for i := 0; i < signalCount; i++ {
+			sig := Signal(i)
+			attr := attribute.String("signal", sig.String())
+			o.ObserveFloat64(median, medianOf(all, sig), metric.WithAttributes(attr))
+			if _, ok := f.opt.OutlierMin[sig]; ok {
+				o.ObserveInt64(outliers, int64(len(f.outliers(all, sig))), metric.WithAttributes(attr))
+			}
+			if worstGauge == nil || sig == Requests {
+				continue
+			}
+			for _, s := range worst(all, sig, f.opt.Top) {
+				o.ObserveFloat64(worstGauge, s.Signals[sig], metric.WithAttributes(
+					attr, attribute.String("account", s.Account),
+				))
+			}
+		}
+		return nil
+	}, instruments...)
+	if err != nil {
+		return nil, errors.Wrap(err, "register callback")
+	}
+	return m, nil
+}
+
+func (m *metrics) transition(ctx context.Context, from, to State) {
+	m.transitions.Add(ctx, 1, metric.WithAttributes(
+		attribute.String("from", from.String()),
+		attribute.String("to", to.String()),
+	))
+}
+
+func (m *metrics) close() error {
+	return m.reg.Unregister()
+}

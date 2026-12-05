@@ -88,3 +88,35 @@ groups:
         annotations:
           summary: "gotd downloaded parts failed hash verification ({{ $labels.instance }})"
           description: "Parts did not match the server's hashes (CDN or Builder.Verify)."
+
+      # Fleets (telegram/fleet): shares of the fleet, not accounts, so the
+      # same rules fit ten accounts and ten thousand.
+      - alert: GotdFleetAccountsLost
+        expr: >-
+          sum without (from, to) (increase({"gotd.fleet.transitions_total", to=~"auth_lost|frozen|banned"}[1h]))
+          / sum without (state) ({"gotd.fleet.accounts"}) > 0.01
+        labels:
+          severity: critical
+        annotations:
+          summary: "gotd fleet is losing accounts ({{ $labels.instance }})"
+          description: "{{ $value | humanizePercentage }} of the accounts lost their authorization or got restricted in an hour. The events (fleet.Options.OnEvent) carry what each account did before."
+
+      - alert: GotdFleetDisconnected
+        expr: >-
+          sum without (state) ({"gotd.fleet.accounts", state=~"disconnected|connecting"})
+          / sum without (state) ({"gotd.fleet.accounts"}) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd fleet is not connected ({{ $labels.instance }})"
+          description: "{{ $value | humanizePercentage }} of the accounts have no primary connection for 10 minutes: the network, a proxy or Telegram, rather than the accounts."
+
+      - alert: GotdFleetOutliers
+        expr: ({"gotd.fleet.outliers"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "gotd accounts stand out from the fleet by {{ $labels.signal }} ({{ $labels.instance }})"
+          description: "{{ $value }} accounts have several times the fleet's median of {{ $labels.signal }} for 30 minutes; gotd.fleet.worst names them."

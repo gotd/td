@@ -1,0 +1,375 @@
+// Package fleet observes many clients as one fleet: hundreds or thousands
+// of accounts in a process.
+//
+// A metric labelled by account does not scale: a thousand accounts times
+// methods, DCs and histogram buckets is millions of series, and a line per
+// account on a dashboard tells nothing. A fleet is watched differently:
+//
+//   - how many accounts are in each state (ready, connecting, in a flood
+//     wait, frozen, without authorization) and how they move between them;
+//   - which accounts stand out from the others: a flood wait, error or
+//     disconnect rate several times the median of the fleet;
+//   - the few worst accounts by name;
+//   - an event when an account loses its authorization or gets restricted,
+//     with the record of what it did before (package blackbox).
+//
+// The metrics of the clients themselves (gotd.client.*) stay as they are:
+// give all clients of a fleet one MeterProvider with no account attribute,
+// and they sum over the fleet.
+//
+//	f, err := fleet.New(fleet.Options{
+//		MeterProvider: meterProvider,
+//		OnEvent: func(e fleet.Event) {
+//			log.Info("account", zap.String("name", e.Account), zap.Stringer("state", e.To))
+//			if e.Dump != nil { // what it did before auth_lost, frozen or banned
+//				_ = e.Dump.WriteJSON(file(e.Account))
+//			}
+//		},
+//	})
+//	for _, name := range accounts {
+//		opts := telegram.Options{MeterProvider: meterProvider}
+//		f.Account(name).Apply(&opts) // after the middlewares of opts are set
+//		clients[name] = telegram.NewClient(appID, appHash, opts)
+//	}
+package fleet
+
+import (
+	"context"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/go-faster/errors"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
+
+	"github.com/gotd/td/telegram/blackbox"
+)
+
+// State is the state of an account, the worst of what is known about it.
+type State uint8
+
+// States, from the best to the worst.
+const (
+	// StateIdle: the client did not connect yet, or was stopped.
+	StateIdle State = iota
+	// StateReady: connected, nothing wrong.
+	StateReady
+	// StateFloodWait: connected, waiting out a FLOOD_WAIT.
+	StateFloodWait
+	// StateConnecting: the primary connection is being established.
+	StateConnecting
+	// StateDisconnected: the primary connection is lost.
+	StateDisconnected
+	// StateFrozen: the account is frozen, it can read but most methods fail.
+	StateFrozen
+	// StateAuthLost: the authorization is lost, the account must sign in.
+	StateAuthLost
+	// StateBanned: the phone number is banned or the account is deleted.
+	StateBanned
+
+	stateCount = int(StateBanned) + 1
+)
+
+// String implements fmt.Stringer.
+func (s State) String() string {
+	switch s {
+	case StateIdle:
+		return "idle"
+	case StateReady:
+		return "ready"
+	case StateFloodWait:
+		return "flood_wait"
+	case StateConnecting:
+		return "connecting"
+	case StateDisconnected:
+		return "disconnected"
+	case StateFrozen:
+		return "frozen"
+	case StateAuthLost:
+		return "auth_lost"
+	case StateBanned:
+		return "banned"
+	default:
+		return "unknown"
+	}
+}
+
+// Signal is what accounts are compared by, over Options.Window.
+type Signal uint8
+
+// Signals.
+const (
+	// Requests sent to the server.
+	Requests Signal = iota
+	// Errors: failed requests, FLOOD_WAIT included.
+	Errors
+	// FloodWait: seconds of FLOOD_WAIT answered by the server.
+	FloodWait
+	// Disconnects: lost primary connections.
+	Disconnects
+
+	signalCount = int(Disconnects) + 1
+)
+
+// String implements fmt.Stringer.
+func (s Signal) String() string {
+	switch s {
+	case Requests:
+		return "requests"
+	case Errors:
+		return "errors"
+	case FloodWait:
+		return "flood_wait"
+	case Disconnects:
+		return "disconnects"
+	default:
+		return "unknown"
+	}
+}
+
+// Event is a state change of an account.
+type Event struct {
+	Time    time.Time
+	Account string
+	From    State
+	To      State
+	// Reason is the RPC error type or the kind of the lost authorization
+	// that caused the change, if any.
+	Reason string
+	// Dump is the record of the account before it got to StateAuthLost,
+	// StateFrozen or StateBanned.
+	Dump *blackbox.Dump
+}
+
+// Defaults of Options.
+const (
+	DefaultWindow        = 10 * time.Minute
+	DefaultFrozenTTL     = 2 * time.Hour
+	DefaultOutlierFactor = 5
+	DefaultTop           = 5
+	// DefaultBlackboxSize is smaller than the default of package blackbox:
+	// 64 entries are about 8 KB an account.
+	DefaultBlackboxSize = 64
+)
+
+// Options of a Fleet.
+type Options struct {
+	// MeterProvider for the gotd.fleet.* metrics.
+	MeterProvider metric.MeterProvider
+	// OnEvent is called on every state change of an account, on the
+	// goroutine that caused it (a request, a connection): it must not block.
+	OnEvent func(Event)
+	// Window is the period the signals of an account are summed over, to
+	// compare accounts. Defaults to DefaultWindow.
+	Window time.Duration
+	// OutlierFactor: an account is an outlier by a signal when it has more
+	// than OutlierFactor times the median of the fleet, and more than the
+	// signal's floor (OutlierMin). Defaults to DefaultOutlierFactor.
+	OutlierFactor float64
+	// OutlierMin are the floors of the signals, below which an account is
+	// not an outlier whatever the median is: by default 10 errors, 60
+	// seconds of flood wait, 5 disconnects; requests are not checked.
+	OutlierMin map[Signal]float64
+	// Top is the number of the worst accounts reported by name in
+	// gotd.fleet.worst, per signal. Defaults to DefaultTop; negative
+	// disables the metric.
+	Top int
+	// FrozenTTL is how long an account stays in StateFrozen after the last
+	// sign of it: the client checks a freeze at most once an hour.
+	// Defaults to DefaultFrozenTTL.
+	FrozenTTL time.Duration
+	// BlackboxSize is the number of events recorded per account. Defaults
+	// to DefaultBlackboxSize; negative disables the records.
+	BlackboxSize int
+	// Now returns the current time. Defaults to time.Now.
+	Now func() time.Time
+}
+
+func (o *Options) setDefaults() {
+	if o.MeterProvider == nil {
+		o.MeterProvider = noop.NewMeterProvider()
+	}
+	if o.Window <= 0 {
+		o.Window = DefaultWindow
+	}
+	if o.OutlierFactor <= 0 {
+		o.OutlierFactor = DefaultOutlierFactor
+	}
+	floors := map[Signal]float64{Errors: 10, FloodWait: 60, Disconnects: 5}
+	for s, v := range o.OutlierMin {
+		floors[s] = v
+	}
+	o.OutlierMin = floors
+	if o.Top == 0 {
+		o.Top = DefaultTop
+	}
+	if o.FrozenTTL <= 0 {
+		o.FrozenTTL = DefaultFrozenTTL
+	}
+	if o.BlackboxSize == 0 {
+		o.BlackboxSize = DefaultBlackboxSize
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+}
+
+// Fleet observes the accounts of a process. Safe for concurrent use.
+type Fleet struct {
+	opt     Options
+	metrics *metrics
+
+	mux      sync.RWMutex
+	accounts map[string]*Account
+}
+
+// New creates a Fleet and registers its metrics. Close unregisters them.
+func New(opt Options) (*Fleet, error) {
+	opt.setDefaults()
+	f := &Fleet{opt: opt, accounts: map[string]*Account{}}
+	m, err := newMetrics(opt.MeterProvider, f)
+	if err != nil {
+		return nil, errors.Wrap(err, "metrics")
+	}
+	f.metrics = m
+	return f, nil
+}
+
+// Close unregisters the metrics of the fleet.
+func (f *Fleet) Close() error {
+	return f.metrics.close()
+}
+
+// Account returns the account of the name, adding it to the fleet if it is
+// new. The name is reported in events, statuses and gotd.fleet.worst.
+func (f *Fleet) Account(name string) *Account {
+	f.mux.Lock()
+	defer f.mux.Unlock()
+	if a, ok := f.accounts[name]; ok {
+		return a
+	}
+	a := &Account{fleet: f, name: name, since: f.opt.Now()}
+	if f.opt.BlackboxSize > 0 {
+		a.box = blackbox.New(blackbox.Options{Size: f.opt.BlackboxSize, Now: f.opt.Now})
+	}
+	f.accounts[name] = a
+	return a
+}
+
+// Remove takes the account out of the fleet, e.g. when it is deleted from
+// the application. Its client may go on; it is not observed anymore.
+func (f *Fleet) Remove(name string) {
+	f.mux.Lock()
+	delete(f.accounts, name)
+	f.mux.Unlock()
+}
+
+// Len returns the number of accounts.
+func (f *Fleet) Len() int {
+	f.mux.RLock()
+	defer f.mux.RUnlock()
+	return len(f.accounts)
+}
+
+// Status is an account at a moment.
+type Status struct {
+	Account string
+	State   State
+	// Since is when the account got to the state.
+	Since time.Time
+	// DC of the primary connection, 0 if unknown.
+	DC int
+	// Signals are summed over Options.Window, indexed by Signal.
+	Signals [signalCount]float64
+}
+
+// Signal returns the value of a signal.
+func (s Status) Signal(sig Signal) float64 { return s.Signals[sig] }
+
+// Statuses returns all accounts, sorted by name.
+func (f *Fleet) Statuses() []Status {
+	now := f.opt.Now()
+	f.mux.RLock()
+	out := make([]Status, 0, len(f.accounts))
+	for _, a := range f.accounts {
+		out = append(out, a.status(now))
+	}
+	f.mux.RUnlock()
+	sort.Slice(out, func(i, j int) bool { return out[i].Account < out[j].Account })
+	return out
+}
+
+// Counts returns the number of accounts by state.
+func (f *Fleet) Counts() map[State]int {
+	out := make(map[State]int, stateCount)
+	for _, s := range f.Statuses() {
+		out[s.State]++
+	}
+	return out
+}
+
+// Worst returns up to n accounts with the most of a signal over the window,
+// most first, without those that have none.
+func (f *Fleet) Worst(sig Signal, n int) []Status {
+	return worst(f.Statuses(), sig, n)
+}
+
+func worst(all []Status, sig Signal, n int) []Status {
+	var out []Status
+	for _, s := range all {
+		if s.Signals[sig] > 0 {
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Signals[sig] > out[j].Signals[sig] })
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
+}
+
+// Outliers returns the accounts that have more of a signal than
+// Options.OutlierFactor times the median of the fleet and more than the
+// floor of the signal, most first.
+func (f *Fleet) Outliers(sig Signal) []Status {
+	return f.outliers(f.Statuses(), sig)
+}
+
+func (f *Fleet) outliers(all []Status, sig Signal) []Status {
+	floor, ok := f.opt.OutlierMin[sig]
+	if !ok || len(all) == 0 {
+		return nil
+	}
+	threshold := medianOf(all, sig) * f.opt.OutlierFactor
+	if threshold < floor {
+		threshold = floor
+	}
+	var out []Status
+	for _, s := range all {
+		if s.Signals[sig] > threshold {
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Signals[sig] > out[j].Signals[sig] })
+	return out
+}
+
+func medianOf(all []Status, sig Signal) float64 {
+	if len(all) == 0 {
+		return 0
+	}
+	values := make([]float64, len(all))
+	for i, s := range all {
+		values[i] = s.Signals[sig]
+	}
+	sort.Float64s(values)
+	return values[len(values)/2]
+}
+
+func (f *Fleet) emit(ctx context.Context, e Event) {
+	f.metrics.transition(ctx, e.From, e.To)
+	if f.opt.OnEvent != nil {
+		f.opt.OnEvent(e)
+	}
+}

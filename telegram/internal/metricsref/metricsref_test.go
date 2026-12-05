@@ -17,6 +17,7 @@ import (
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/downloader"
 	"github.com/gotd/td/telegram/updates"
+	"github.com/gotd/td/telegram/fleet"
 	"github.com/gotd/td/telegram/updates/gaprecovery"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgmock"
@@ -89,6 +90,12 @@ func (m recMeter) Int64ObservableGauge(name string, o ...metric.Int64ObservableG
 
 // promName is the name Prometheus gives the metric over OTLP with dots
 // kept (UTF-8 names): counters get _total, seconds _seconds, bytes _bytes.
+func (m recMeter) Float64ObservableGauge(name string, o ...metric.Float64ObservableGaugeOption) (metric.Float64ObservableGauge, error) {
+	c := metric.NewFloat64ObservableGaugeConfig(o...)
+	m.add(name, "gauge", c.Unit(), c.Description())
+	return m.Meter.Float64ObservableGauge(name, o...)
+}
+
 func promName(in instrument) string {
 	name := in.Name
 	// The unit is added unless the name already ends with it.
@@ -116,6 +123,8 @@ func collect(t *testing.T) []instrument {
 	require.NoError(t, err)
 	api := tg.NewClient(tgmock.Invoker(nil))
 	_ = gaprecovery.New(api, gaprecovery.Options{MeterProvider: mp})
+	_, err = fleet.New(fleet.Options{MeterProvider: mp})
+	require.NoError(t, err)
 
 	sort.SliceStable(r.list, func(i, j int) bool {
 		if r.list[i].Scope != r.list[j].Scope {
@@ -143,10 +152,11 @@ func render(list []instrument) []byte {
 
 gotd reports OpenTelemetry metrics when a MeterProvider is set:
 telegram.Options.MeterProvider (client, connections, requests, file pools),
-updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider
-and gaprecovery.Options.MeterProvider. Metrics carry no account attribute:
-give each client its own provider, or add instrumentation attributes, to
-tell accounts apart.
+updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider,
+gaprecovery.Options.MeterProvider and fleet.Options.MeterProvider. Metrics
+carry no account attribute: for a few accounts give each client its own
+provider, or add instrumentation attributes, to tell them apart; for
+hundreds share one provider and watch the accounts with package fleet.
 
 The Prometheus column is the name over OTLP with UTF-8 names kept (counters
 get _total, seconds _seconds, bytes _bytes; histograms add _bucket, _sum
