@@ -13,6 +13,7 @@ import (
 	"github.com/gotd/td/telegram/query/messages"
 	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 	"github.com/gotd/td/tgmock"
 )
 
@@ -27,6 +28,9 @@ func historyAPI(t *testing.T, top int, calls *int) *tg.Client {
 		}
 		if calls != nil {
 			*calls++
+			if *calls == 2 {
+				return nil, tgerr.New(420, "FLOOD_WAIT_0")
+			}
 		}
 		from := top
 		if req.OffsetID > 0 {
@@ -141,4 +145,15 @@ func TestRecovererCoalesce(t *testing.T) {
 
 func TestRunRequiresDeliver(t *testing.T) {
 	require.Error(t, New(historyAPI(t, 1, nil), Options{}).Run(context.Background()))
+}
+
+func TestCollectFloodWait(t *testing.T) {
+	calls := 0
+	api := historyAPI(t, 350, &calls)
+	gap := updates.ChannelGap{ChannelID: channelID, AccessHash: 1, TopMessage: 350}
+	got, complete, err := Collect(context.Background(), api, gap, 0, 1000)
+	require.NoError(t, err)
+	require.True(t, complete)
+	require.Equal(t, seq(1, 350), ids(got), "resumed after the wait without duplicates")
+	require.Greater(t, calls, 2)
 }
