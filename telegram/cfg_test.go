@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,7 +20,7 @@ func TestClient_fetchConfig(t *testing.T) {
 		return cfg, nil
 	})
 
-	a.NoError(client.processUpdates(&tg.Updates{
+	a.NoError(client.processUpdates(context.Background(), &tg.Updates{
 		Updates: []tg.UpdateClass{&tg.UpdateConfig{}},
 	}))
 

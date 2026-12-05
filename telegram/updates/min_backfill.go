@@ -3,8 +3,13 @@ package updates
 import (
 	"context"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/gotd/log"
 
+	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
 )
 
@@ -31,7 +36,7 @@ func (s *internalState) dispatch(ctx context.Context, u *tg.Updates) error {
 	u.Chats = backfillMinChats(ctx, s.log, s.hasher, s.selfID, u.Chats)
 	u.Users = backfillMinUsers(ctx, s.log, s.userHasher, s.selfID, u.Users)
 	s.metrics.dispatch(ctx, updateSource(ctx), len(u.Updates))
-	return s.handler.Handle(ctx, u)
+	return handleTraced(ctx, s.tracer, s.handler, u)
 }
 
 // dispatch mirrors internalState.dispatch for the per-channel worker, which owns
@@ -40,7 +45,24 @@ func (s *channelState) dispatch(ctx context.Context, u *tg.Updates) error {
 	u.Chats = backfillMinChats(ctx, s.log, s.hasher, s.selfID, u.Chats)
 	u.Users = backfillMinUsers(ctx, s.log, s.userHasher, s.selfID, u.Users)
 	s.metrics.dispatch(ctx, updateSource(ctx), len(u.Updates))
-	return s.handler.Handle(ctx, u)
+	return handleTraced(ctx, s.tracer, s.handler, u)
+}
+
+// handleTraced calls the user handler in a span, so the requests the handler
+// makes with ctx are its children and the whole path of an update, from the
+// connection to the handler's answers, is one trace.
+func handleTraced(ctx context.Context, tracer trace.Tracer, h telegram.UpdateHandler, u *tg.Updates) error {
+	ctx, span := tracer.Start(ctx, "updates.handler", trace.WithAttributes(
+		attribute.String("gotd.updates.source", updateSource(ctx)),
+		attribute.Int("gotd.updates.count", len(u.Updates)),
+	))
+	defer span.End()
+	err := h.Handle(ctx, u)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "handler failed")
+	}
+	return err
 }
 
 // backfillMinChats returns chats with the access hash of every min channel
