@@ -52,6 +52,10 @@ and _count).
 | `gotd.downloader.retries` | counter | {retry} | `gotd.downloader.retries_total` | Retried transient errors by operation |
 | `gotd.downloader.retries.exhausted` | counter | {request} | `gotd.downloader.retries.exhausted_total` | Requests that failed after the retry limit by operation |
 | `gotd.downloader.scheduler.backoffs` | counter | {backoff} | `gotd.downloader.scheduler.backoffs_total` | Flood waits and timeouts reported to Scheduler by reason |
+| `gotd.downloader.scheduler.decreases` | observable counter | {decrease} | `gotd.downloader.scheduler.decreases_total` | Scheduler window decreases |
+| `gotd.downloader.scheduler.in_flight` | gauge | {request} | `gotd.downloader.scheduler.in_flight` | Scheduler in-flight part requests |
+| `gotd.downloader.scheduler.waiting` | gauge | {worker} | `gotd.downloader.scheduler.waiting` | Workers waiting for a Scheduler slot |
+| `gotd.downloader.scheduler.window` | gauge | {request} | `gotd.downloader.scheduler.window` | Scheduler limit of in-flight part requests |
 | `gotd.downloader.verify` | counter | {call} | `gotd.downloader.verify_total` | Builder.Verify calls by result (complete, partial, none, error) |
 
 ## github.com/gotd/td/telegram/updates

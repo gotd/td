@@ -108,6 +108,11 @@ func collect(t *testing.T) []instrument {
 	_ = telegram.NewClient(1, "hash", telegram.Options{MeterProvider: mp, NoUpdates: true})
 	_ = updates.New(updates.Config{MeterProvider: mp, Handler: telegram.UpdateHandlerFunc(nil)})
 	_ = downloader.NewDownloader().WithMeterProvider(mp)
+	// Scheduler instruments are created by Instrument, on the caller's
+	// meter; listed under the downloader.
+	_, err := downloader.NewScheduler(downloader.SchedulerOptions{}).
+		Instrument(mp.Meter("github.com/gotd/td/telegram/downloader"))
+	require.NoError(t, err)
 	api := tg.NewClient(tgmock.Invoker(nil))
 	_ = gaprecovery.New(api, gaprecovery.Options{MeterProvider: mp})
 
