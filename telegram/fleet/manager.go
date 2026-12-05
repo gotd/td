@@ -64,6 +64,16 @@ type ManagerOptions struct {
 	CheckInterval time.Duration
 	// CheckTimeout bounds a check. Defaults to 30 s.
 	CheckTimeout time.Duration
+	// IdleTimeout is how long a lazy account (Spec.Lazy) runs after the
+	// last call of Manager.Do. Defaults to 5 minutes.
+	IdleTimeout time.Duration
+	// Total is the budget of all the clients: connections and requests per
+	// second. Zero is no limit.
+	Total Limit
+	// Limits returns the budget of a group (Spec.Group), shared by its
+	// clients; it is called once per group. Accounts without a group have
+	// only the Total. Optional.
+	Limits func(group string) Limit
 	// OnStop is called when an account stops for good: err is nil when it
 	// was stopped or Run returned nil, the reason otherwise (a lost
 	// authorization or a ban, see IsFinal).
@@ -105,6 +115,9 @@ func (o *ManagerOptions) setDefaults() error {
 	if o.CheckTimeout <= 0 {
 		o.CheckTimeout = 30 * time.Second
 	}
+	if o.IdleTimeout <= 0 {
+		o.IdleTimeout = 5 * time.Minute
+	}
 	if o.Backoff == nil {
 		o.Backoff = func() backoff.BackOff {
 			b := backoff.NewExponentialBackOff()
@@ -121,6 +134,13 @@ func (o *ManagerOptions) setDefaults() error {
 // of the account have no OnAuthLost of their own.
 var errAuthLost = errors.New("authorization lost")
 
+// ErrNotRunning is returned by Manager.Do for an account that does not run
+// and is not lazy, or is paused, or when the Manager does not run.
+var ErrNotRunning = errors.New("account not running")
+
+// errIdle stops a lazy account that was not used for a while.
+var errIdle = errors.New("idle")
+
 // IsFinal reports whether an account stopped for a reason that a restart
 // does not fix: its authorization is lost or it is banned.
 func IsFinal(err error) bool {
@@ -133,7 +153,8 @@ func IsFinal(err error) bool {
 // an error, stops those that lost their authorization, and reports them to
 // a Fleet. Safe for concurrent use.
 type Manager struct {
-	opt ManagerOptions
+	opt    ManagerOptions
+	limits *limits
 
 	mux     sync.Mutex
 	ctx     context.Context // of Run, nil before
@@ -145,6 +166,13 @@ type runner struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	member *Member
+
+	// Guarded by Manager.mux.
+	ready    chan struct{} // closed when the client of the member is up
+	isReady  bool
+	inflight int       // calls of Do
+	used     time.Time // when Do last returned
+	closing  bool      // stops as idle, Do waits for done
 }
 
 // NewManager creates a Manager. Call Run to start the accounts.
@@ -152,7 +180,11 @@ func NewManager(opt ManagerOptions) (*Manager, error) {
 	if err := opt.setDefaults(); err != nil {
 		return nil, err
 	}
-	return &Manager{opt: opt, running: map[string]*runner{}}, nil
+	return &Manager{
+		opt:     opt,
+		limits:  newLimits(opt.Total, opt.Limits, opt.Fleet),
+		running: map[string]*runner{},
+	}, nil
 }
 
 // Fleet returns the fleet the accounts are reported to.
@@ -181,7 +213,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}()
 	for _, s := range specs {
 		m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
-		if !s.Paused {
+		if !s.Paused && !s.Lazy {
 			m.startLocked(s)
 		}
 	}
@@ -192,8 +224,8 @@ func (m *Manager) Run(ctx context.Context) error {
 	return nil
 }
 
-// Add saves a new account and starts it, unless it is paused or the
-// Manager is not running yet.
+// Add saves a new account and starts it, unless it is paused or lazy or
+// the Manager is not running yet.
 func (m *Manager) Add(ctx context.Context, s Spec) error {
 	if _, err := m.opt.Store.Account(ctx, s.Name); err == nil {
 		return errors.Wrapf(ErrExists, "account %q", s.Name)
@@ -204,7 +236,7 @@ func (m *Manager) Add(ctx context.Context, s Spec) error {
 		return errors.Wrap(err, "save")
 	}
 	m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
-	if !s.Paused {
+	if !s.Paused && !s.Lazy {
 		m.mux.Lock()
 		m.startLocked(s)
 		m.mux.Unlock()
@@ -246,7 +278,8 @@ func (m *Manager) Remove(ctx context.Context, name string) error {
 }
 
 // Start starts a stopped account, e.g. after it signed in again. It does
-// nothing for a running or paused account.
+// nothing for a running or paused account. A lazy account stops again after
+// ManagerOptions.IdleTimeout.
 func (m *Manager) Start(ctx context.Context, name string) error {
 	s, err := m.opt.Store.Account(ctx, name)
 	if err != nil {
@@ -310,10 +343,14 @@ func (m *Manager) Pause(ctx context.Context, name, reason string) error {
 	return nil
 }
 
-// Resume starts a paused account.
+// Resume starts a paused account; a lazy one waits for Do.
 func (m *Manager) Resume(ctx context.Context, name string) error {
-	if err := m.update(ctx, name, func(s *Spec) { s.Paused, s.PauseReason = false, "" }); err != nil {
+	var lazy bool
+	if err := m.update(ctx, name, func(s *Spec) { s.Paused, s.PauseReason, lazy = false, "", s.Lazy }); err != nil {
 		return err
+	}
+	if lazy {
+		return nil
 	}
 	return m.Start(ctx, name)
 }
@@ -360,7 +397,7 @@ func (m *Manager) startLocked(s Spec) {
 		return
 	}
 	ctx, cancel := context.WithCancel(m.ctx)
-	r := &runner{cancel: cancel, done: make(chan struct{})}
+	r := &runner{cancel: cancel, done: make(chan struct{}), ready: make(chan struct{}), used: time.Now()}
 	m.running[s.Name] = r
 	m.wg.Add(1)
 	go func() {
@@ -372,6 +409,10 @@ func (m *Manager) startLocked(s Spec) {
 		delete(m.running, s.Name)
 		m.mux.Unlock()
 		m.opt.Fleet.Account(s.Name).Stopped()
+		if errors.Is(err, errIdle) {
+			// Not for good: Do starts it again.
+			return
+		}
 		if m.opt.OnStop != nil {
 			m.opt.OnStop(s, err)
 		}
@@ -390,7 +431,7 @@ func (m *Manager) loop(ctx context.Context, s Spec, r *runner) error {
 			return nil
 		case err == nil:
 			return nil
-		case IsFinal(err):
+		case IsFinal(err), errors.Is(err, errIdle):
 			return err
 		}
 		// A client that ran for a while starts the delays anew.
@@ -420,17 +461,128 @@ func (m *Manager) runOnce(ctx context.Context, s Spec, r *runner) error {
 		// failing every request.
 		opts.OnAuthLost = func(context.Context, error) error { return errAuthLost }
 	}
+	m.limits.apply(&opts, s.Group)
 	acc := m.opt.Fleet.Account(s.Name)
 	acc.SetGroup(s.Group)
 	acc.Apply(&opts)
 	member := &Member{Spec: s, Account: acc, Client: m.opt.NewClient(s, opts)}
 	m.mux.Lock()
 	r.member = member
+	if r.isReady {
+		// The previous client was up: wait for this one.
+		r.ready, r.isReady = make(chan struct{}), false
+	}
 	m.mux.Unlock()
 	return member.Client.Run(ctx, func(ctx context.Context) error {
 		checkCtx, stopChecks := context.WithCancel(ctx)
 		defer stopChecks()
 		go m.checkLoop(checkCtx, member)
+		m.mux.Lock()
+		if r.member == member && !r.isReady {
+			close(r.ready)
+			r.isReady = true
+		}
+		m.mux.Unlock()
+		if s.Lazy {
+			return m.idle(ctx, r)
+		}
 		return m.opt.Run(ctx, member)
 	})
+}
+
+// idle waits until a lazy account was not used by Do for IdleTimeout and
+// returns errIdle to stop it.
+func (m *Manager) idle(ctx context.Context, r *runner) error {
+	t := time.NewTimer(m.opt.IdleTimeout)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+		m.mux.Lock()
+		left := m.opt.IdleTimeout - time.Since(r.used)
+		if r.inflight > 0 {
+			left = m.opt.IdleTimeout
+		} else if left <= 0 {
+			r.closing = true
+			m.mux.Unlock()
+			return errIdle
+		}
+		m.mux.Unlock()
+		t.Reset(left)
+	}
+}
+
+// Do calls fn with the member of an account once its client is up. It
+// starts a lazy account (Spec.Lazy) that is idle and keeps it running while
+// fn runs and for ManagerOptions.IdleTimeout after. For an account that
+// does not run otherwise, it returns ErrNotRunning.
+//
+// The client of the member is not restarted while fn runs, but it can fail:
+// fn sees the errors of its requests.
+func (m *Manager) Do(ctx context.Context, name string, fn func(ctx context.Context, member *Member) error) error {
+	r, err := m.acquire(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		m.mux.Lock()
+		r.inflight--
+		r.used = time.Now()
+		m.mux.Unlock()
+	}()
+	m.mux.Lock()
+	ready := r.ready
+	m.mux.Unlock()
+	select {
+	case <-ready:
+	case <-r.done:
+		return errors.Wrapf(ErrNotRunning, "account %q stopped", name)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	m.mux.Lock()
+	member := r.member
+	m.mux.Unlock()
+	return fn(ctx, member)
+}
+
+// acquire returns the runner of an account, started if it is lazy, with a
+// call of Do counted.
+func (m *Manager) acquire(ctx context.Context, name string) (*runner, error) {
+	for {
+		m.mux.Lock()
+		r, ok := m.running[name]
+		if ok && !r.closing {
+			r.inflight++
+			m.mux.Unlock()
+			return r, nil
+		}
+		m.mux.Unlock()
+		if ok {
+			// Stopping as idle: start it again once it stopped.
+			select {
+			case <-r.done:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		s, err := m.opt.Store.Account(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if !s.Lazy || s.Paused {
+			return nil, errors.Wrapf(ErrNotRunning, "account %q", name)
+		}
+		m.mux.Lock()
+		if m.ctx == nil || m.ctx.Err() != nil {
+			m.mux.Unlock()
+			return nil, errors.Wrap(ErrNotRunning, "manager")
+		}
+		m.startLocked(s)
+		m.mux.Unlock()
+	}
 }

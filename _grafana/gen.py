@@ -304,6 +304,16 @@ ts("Health check duration", "p50 and p95 of a check: users.getUsers(self) throug
    [target(q(0.5, "gotd.fleet.check.duration_seconds_bucket", "le", acc=False).replace("sum by (le, le)", "sum by (le)"), "p50"),
     target(q(0.95, "gotd.fleet.check.duration_seconds_bucket", "le", acc=False).replace("sum by (le, le)", "sum by (le)"), "p95", "B")],
    "s", 8)
+ts("Budget waits", "Connections and requests of a fleet.Manager that waited for the budget of their group "
+   "(ManagerOptions.Limits) or of all accounts (Total), by group and kind.",
+   [target(increase("gotd.fleet.limit.wait_seconds_count", "group, kind", acc=False), "{{group}} {{kind}}")],
+   "short", 16, bars=True, stack=True)
+advance(8)
+ts("Budget wait time", "Seconds spent waiting for a budget per second, by group and kind: "
+   "how much the budget holds the fleet back.",
+   [target("sum by (group, kind) (rate(%s[$__rate_interval]))" % M("gotd.fleet.limit.wait_seconds_sum", acc=False),
+           "{{group}} {{kind}}")],
+   "short", 0, w=16)
 advance(8)
 
 dashboard = {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
+	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/tgerr"
 )
 
@@ -30,6 +32,7 @@ type fakeClients struct {
 	runs    map[string]int
 	fail    map[string][]error // errors of the next runs, then f runs
 	session map[string]session.Storage
+	dial    bool // connect through the resolver of the options first
 }
 
 func (c *fakeClient) Run(ctx context.Context, f func(ctx context.Context) error) error {
@@ -40,7 +43,13 @@ func (c *fakeClient) Run(ctx context.Context, f func(ctx context.Context) error)
 	if errs := c.m.fail[c.spec.Name]; len(errs) > 0 {
 		err, c.m.fail[c.spec.Name] = errs[0], errs[1:]
 	}
+	dial := c.m.dial
 	c.m.mux.Unlock()
+	if dial {
+		if _, err := c.opts.Resolver.Primary(ctx, 2, dcs.List{}); err != nil {
+			return err
+		}
+	}
 	if tgerr.Is(err, "SESSION_REVOKED") {
 		// As the client does: OnAuthLost decides.
 		if stop := c.opts.OnAuthLost(ctx, err); stop != nil {
@@ -253,4 +262,72 @@ func TestManagerImport(t *testing.T) {
 	require.Error(t, tm.Import(ctx, Spec{Name: "nokey"}, &session.Data{DC: 2}))
 	_, err = store.Account(ctx, "nokey")
 	require.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestManagerLazy(t *testing.T) {
+	ctx := context.Background()
+	store := NewMemoryStore()
+	require.NoError(t, store.Save(ctx, Spec{Name: "lazy", Lazy: true}))
+	require.NoError(t, store.Save(ctx, Spec{Name: "sleepy", Lazy: true, Paused: true}))
+	require.NoError(t, store.Save(ctx, Spec{Name: "eager"}))
+	tm := newTestManager(t, store)
+	tm.opt.IdleTimeout = 50 * time.Millisecond
+	var runs atomic.Int32
+	tm.opt.Run = func(ctx context.Context, m *Member) error {
+		runs.Add(1)
+		<-ctx.Done()
+		return nil
+	}
+
+	require.ErrorIs(t, tm.Do(ctx, "lazy", nil), ErrNotRunning, "manager does not run")
+	tm.start(t)
+	tm.waitState(t, "eager", StateReady)
+	require.Equal(t, []string{"eager"}, tm.Running(), "lazy waits for Do")
+	require.Equal(t, StateIdle, tm.Fleet().Account("lazy").Status().State)
+
+	// Do starts it, waits until it is up and keeps it while fn runs.
+	require.NoError(t, tm.Do(ctx, "lazy", func(ctx context.Context, m *Member) error {
+		require.Equal(t, "lazy", m.Spec.Name)
+		require.Equal(t, StateReady, m.Account.Status().State)
+		time.Sleep(100 * time.Millisecond)
+		return nil
+	}))
+	require.Equal(t, []string{"eager", "lazy"}, tm.Running(), "not idle long enough yet")
+	// Then it stops as idle, with no OnStop: it is not stopped for good.
+	require.Eventually(t, func() bool { return len(tm.Running()) == 1 }, 5*time.Second, time.Millisecond)
+	tm.waitState(t, "lazy", StateIdle)
+	select {
+	case s := <-tm.stops:
+		t.Fatalf("OnStop(%s, %v)", s.name, s.err)
+	default:
+	}
+	require.Equal(t, int32(1), runs.Load(), "Run is for accounts that are not lazy")
+
+	// And starts again for the next call; calls at once share the client.
+	var wg sync.WaitGroup
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			assert := func(err error) {
+				if err != nil {
+					t.Error(err)
+				}
+			}
+			assert(tm.Do(ctx, "lazy", func(context.Context, *Member) error { return nil }))
+		}()
+	}
+	wg.Wait()
+	require.Equal(t, 2, tm.clients.runsOf("lazy"))
+
+	// The others: Do uses a running account, refuses a stopped or paused one.
+	require.NoError(t, tm.Do(ctx, "eager", func(context.Context, *Member) error { return nil }))
+	require.ErrorIs(t, tm.Do(ctx, "sleepy", nil), ErrNotRunning)
+	require.NoError(t, tm.Resume(ctx, "sleepy"))
+	require.NotContains(t, tm.Running(), "sleepy", "resumed, still lazy")
+	tm.Stop("eager")
+	<-tm.stops
+	require.ErrorIs(t, tm.Do(ctx, "eager", nil), ErrNotRunning)
+	_, err := store.Account(ctx, "nobody")
+	require.ErrorIs(t, tm.Do(ctx, "nobody", nil), err)
 }
