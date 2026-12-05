@@ -50,7 +50,6 @@ Go 1.25 (`go.mod`). CI runs against `oldstable` and `stable`.
 
 ```console
 make test          # go test --timeout 5m -race ./...   (see go.test.sh)
-make coverage      # coverage run, filters generated tl_*_gen.go (see go.coverage.sh)
 make generate      # regenerate code from _schema/*.tl (go generate ./...)
 make check_generated   # generate + `git diff --exit-code`; CI fails if generated code is stale
 golangci-lint run  # lint; config in .golangci.yml
