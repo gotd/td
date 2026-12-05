@@ -3,6 +3,8 @@ package telegram
 import (
 	"context"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/gotd/td/tg"
 )
 
@@ -21,5 +23,6 @@ func (c *Client) SendMessage(ctx context.Context, req *tg.MessagesSendMessageReq
 	if err != nil {
 		return err
 	}
-	return c.processUpdates(updates)
+	// In the trace of the request, on the lifetime of the client.
+	return c.processUpdates(trace.ContextWithSpanContext(c.ctx, trace.SpanContextFromContext(ctx)), updates)
 }

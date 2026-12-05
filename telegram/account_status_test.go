@@ -85,11 +85,11 @@ func TestClientAuthKeyDrop(t *testing.T) {
 	}}
 
 	// Not authorized: ignored.
-	require.NoError(t, client.processUpdates(update))
+	require.NoError(t, client.processUpdates(context.Background(), update))
 	require.Nil(t, client.auth.done.Load())
 
 	client.markAuthorized()
-	require.NoError(t, client.processUpdates(update))
+	require.NoError(t, client.processUpdates(context.Background(), update))
 	err := <-reported
 	require.Equal(t, AuthLostRevoked, AuthLostKindOf(err))
 	rpcErr, ok := tgerr.As(err)
@@ -103,7 +103,7 @@ func TestClientAuthKeyDrop(t *testing.T) {
 
 	// Other notifications don't report.
 	client.markAuthorized()
-	require.NoError(t, client.processUpdates(&tg.UpdateShort{Update: &tg.UpdateServiceNotification{
+	require.NoError(t, client.processUpdates(context.Background(), &tg.UpdateShort{Update: &tg.UpdateServiceNotification{
 		Type: "123", Popup: true, Message: "hi", Media: &tg.MessageMediaEmpty{},
 	}}))
 	require.False(t, client.auth.reported.Load())

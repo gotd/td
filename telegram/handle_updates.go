@@ -1,9 +1,13 @@
 package telegram
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/go-faster/errors"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/gotd/log"
 
@@ -25,25 +29,25 @@ func (c *Client) updateInterceptor(updates ...tg.UpdateClass) {
 	}
 }
 
-func (c *Client) processUpdates(updates tg.UpdatesClass) error {
+func (c *Client) processUpdates(ctx context.Context, updates tg.UpdatesClass) error {
 	switch u := updates.(type) {
 	case *tg.Updates:
 		c.updateInterceptor(u.Updates...)
-		return c.updateHandler.Handle(c.ctx, u)
+		return c.updateHandler.Handle(ctx, u)
 	case *tg.UpdatesCombined:
 		c.updateInterceptor(u.Updates...)
-		return c.updateHandler.Handle(c.ctx, u)
+		return c.updateHandler.Handle(ctx, u)
 	case *tg.UpdateShort:
 		c.updateInterceptor(u.Update)
-		return c.updateHandler.Handle(c.ctx, u)
+		return c.updateHandler.Handle(ctx, u)
 	case *tg.UpdateShortMessage:
-		return c.updateHandler.Handle(c.ctx, upconv.ShortMessage(u))
+		return c.updateHandler.Handle(ctx, upconv.ShortMessage(u))
 	case *tg.UpdateShortChatMessage:
-		return c.updateHandler.Handle(c.ctx, upconv.ShortChatMessage(u))
+		return c.updateHandler.Handle(ctx, upconv.ShortChatMessage(u))
 	case *tg.UpdateShortSentMessage:
-		return c.updateHandler.Handle(c.ctx, upconv.ShortSentMessage(u))
+		return c.updateHandler.Handle(ctx, upconv.ShortSentMessage(u))
 	case *tg.UpdatesTooLong:
-		return c.updateHandler.Handle(c.ctx, u)
+		return c.updateHandler.Handle(ctx, u)
 	default:
 		c.log.Warn(c.ctx, "Ignoring update", log.String("update_type", fmt.Sprintf("%T", u)))
 	}
@@ -63,11 +67,19 @@ func (c *Client) handleUpdatesInfo(info mtproto.MessageInfo, b *bin.Buffer) erro
 	}
 	if info.Received.IsZero() {
 		// Not from a connection (tests).
-		return c.processUpdates(updates)
+		return c.processUpdates(c.ctx, updates)
 	}
 
 	start := c.now()
-	err = c.processUpdates(updates)
+	ctx, span := c.updatesSpan(info, updates)
+	err = c.processUpdates(ctx, updates)
+	if span != nil {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "update handler failed")
+		}
+		span.End()
+	}
 	c.meters().updateTiming(c.ctx, c.log, updateTiming{
 		created:  proto.MessageID(info.ID).Time(),
 		received: info.Received,
@@ -77,4 +89,25 @@ func (c *Client) handleUpdatesInfo(info mtproto.MessageInfo, b *bin.Buffer) erro
 		failed:   err != nil,
 	}, updates)
 	return err
+}
+
+// updatesSpan starts the root span of a pushed update: the updates engine and
+// the handler continue it, so the requests the handler makes are in the same
+// trace. The span is nil without Options.TracerProvider.
+func (c *Client) updatesSpan(info mtproto.MessageInfo, updates tg.UpdatesClass) (context.Context, trace.Span) {
+	if c.tracer == nil {
+		return c.ctx, nil
+	}
+	// How late the update reached the client, by the server's clock, as
+	// gotd.client.updates.receive.delay.
+	delay := info.Received.Add(info.ServerTimeOffset).Sub(proto.MessageID(info.ID).Time())
+	return c.tracer.Start(c.ctx, "Updates: "+updates.TypeName(),
+		trace.WithNewRoot(),
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithTimestamp(info.Received),
+		trace.WithAttributes(
+			attribute.String("tg.updates.type", updates.TypeName()),
+			attribute.Float64("gotd.updates.delivery_delay", delay.Seconds()),
+		),
+	)
 }

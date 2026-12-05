@@ -33,7 +33,7 @@ func TestClient_processUpdates(t *testing.T) {
 		c := new(Client)
 		c.updateHandler = mock
 
-		err := c.processUpdates(upd)
+		err := c.processUpdates(context.Background(), upd)
 		require.NoError(t, err)
 		require.Equal(t, upd, mock.LastUpdate)
 	})
