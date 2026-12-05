@@ -49,6 +49,13 @@ func (g *CancellableGroup) Go(f func(ctx context.Context) error) {
 	})
 }
 
+// Context returns the context of the group: it is done when the group is
+// canceled or a call of Go returned an error. Wait on it instead of starting
+// a goroutine that only waits.
+func (g *CancellableGroup) Context() context.Context {
+	return g.ctx
+}
+
 // Cancel cancels all goroutines in group.
 //
 // Note: context cancellation error will be returned by Wait().

@@ -54,6 +54,11 @@ func (g *LogGroup) Go(taskName string, f func(groupCtx context.Context) error) {
 	})
 }
 
+// Context returns the context of the group, see CancellableGroup.Context.
+func (g *LogGroup) Context() context.Context {
+	return g.group.Context()
+}
+
 // Cancel cancels all goroutines in group.
 //
 // Note: context cancellation error will be returned by Wait().
