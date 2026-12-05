@@ -33,6 +33,7 @@ import (
 	"github.com/gotd/td/telegram/query/messages"
 	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 )
 
 // Defaults of Options.
@@ -284,26 +285,47 @@ func Collect(ctx context.Context, api *tg.Client, gap updates.ChannelGap, after,
 	_ []messages.Elem, complete bool, _ error,
 ) {
 	peer := &tg.InputPeerChannel{ChannelID: gap.ChannelID, AccessHash: gap.AccessHash}
-	q := messages.NewQueryBuilder(api).GetHistory(peer).BatchSize(min(batchSize, limit+1))
-	if after > 0 {
-		q = q.MinID(after)
-	}
 	var out []messages.Elem
 	complete = true
-	iter := q.Iter()
-	for iter.Next(ctx) {
-		e := iter.Value()
-		if e.Msg.GetID() <= after {
-			break
+	offset := 0
+	for {
+		q := messages.NewQueryBuilder(api).GetHistory(peer).BatchSize(min(batchSize, limit+1))
+		if after > 0 {
+			q = q.MinID(after)
 		}
-		if len(out) == limit {
-			complete = false
-			break
+		if offset > 0 {
+			q = q.OffsetID(offset)
 		}
-		out = append(out, e)
-	}
-	if err := iter.Err(); err != nil {
-		return nil, false, errors.Wrap(err, "get history")
+		iter := q.Iter()
+		done := false
+		for iter.Next(ctx) {
+			e := iter.Value()
+			id := e.Msg.GetID()
+			if id <= after {
+				done = true
+				break
+			}
+			if len(out) == limit {
+				complete, done = false, true
+				break
+			}
+			out = append(out, e)
+			offset = id
+		}
+		err := iter.Err()
+		if wait, ok := tgerr.AsFloodWait(err); ok && !done {
+			// Resume below the last message read after the wait.
+			select {
+			case <-ctx.Done():
+				return nil, false, ctx.Err()
+			case <-time.After(wait + time.Second):
+			}
+			continue
+		}
+		if err != nil && !done {
+			return nil, false, errors.Wrap(err, "get history")
+		}
+		break
 	}
 	// History comes newest first.
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
