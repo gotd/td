@@ -257,15 +257,56 @@ func (c *Client) upgradeCachedDC(ctx context.Context, cache *dcPoolCache, dc int
 	}
 }
 
-// retirePool closes conn after retiredPoolGrace, or when the client stops.
+// retirePool closes conn after retiredPoolGrace, or with the other pools
+// when Run returns.
 func (c *Client) retirePool(conn CloseInvoker) {
-	var once sync.Once
-	closePool := func() { once.Do(func() { _ = conn.Close() }) }
-	timer := time.AfterFunc(retiredPoolGrace, closePool)
-	context.AfterFunc(c.ctx, func() {
-		timer.Stop()
-		closePool()
+	if !c.retired.add(c.ctx, conn, retiredPoolGrace) {
+		// The client stopped meanwhile.
+		_ = conn.Close()
+	}
+}
+
+// retiredPools are pools replaced by others, kept open for the requests in
+// flight on them.
+type retiredPools struct {
+	mux   sync.Mutex
+	conns map[CloseInvoker]*time.Timer
+}
+
+// add closes conn after grace, unless drain takes it first. It returns false
+// if ctx, the context of the client, is done: the caller closes conn.
+func (r *retiredPools) add(ctx context.Context, conn CloseInvoker, grace time.Duration) bool {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
+	if r.conns == nil {
+		r.conns = map[CloseInvoker]*time.Timer{}
+	}
+	r.conns[conn] = time.AfterFunc(grace, func() {
+		r.mux.Lock()
+		_, ok := r.conns[conn]
+		delete(r.conns, conn)
+		r.mux.Unlock()
+		if ok {
+			_ = conn.Close()
+		}
 	})
+	return true
+}
+
+// drain returns the pools not closed yet, for the caller to close.
+func (r *retiredPools) drain() []CloseInvoker {
+	r.mux.Lock()
+	defer r.mux.Unlock()
+	out := make([]CloseInvoker, 0, len(r.conns))
+	for conn, timer := range r.conns {
+		timer.Stop()
+		out = append(out, conn)
+	}
+	r.conns = nil
+	return out
 }
 
 func (c *Client) createCachedDC(ctx context.Context, cache *dcPoolCache, dc int, call *subConnCall) {
