@@ -171,6 +171,8 @@ func TestReference(t *testing.T) {
 	}
 	want, err := os.ReadFile(refPath)
 	require.NoError(t, err, "run go test ./telegram/internal/metricsref -update")
+	// Git may check the file out with CRLF line endings (Windows).
+	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 	require.Equal(t, string(want), string(got),
 		"METRICS.md is out of date: run go test ./telegram/internal/metricsref -update")
 }
