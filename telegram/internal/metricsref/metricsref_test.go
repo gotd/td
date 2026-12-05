@@ -16,8 +16,8 @@ import (
 
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/downloader"
-	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/telegram/fleet"
+	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/telegram/updates/gaprecovery"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgmock"

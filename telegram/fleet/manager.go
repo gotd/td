@@ -158,6 +158,9 @@ func NewManager(opt ManagerOptions) (*Manager, error) {
 // Fleet returns the fleet the accounts are reported to.
 func (m *Manager) Fleet() *Fleet { return m.opt.Fleet }
 
+// Store returns the store of the accounts.
+func (m *Manager) Store() Store { return m.opt.Store }
+
 // Run starts the accounts of the Store that are not paused and runs them
 // until ctx is done, then stops them all and waits.
 func (m *Manager) Run(ctx context.Context) error {
@@ -193,7 +196,7 @@ func (m *Manager) Run(ctx context.Context) error {
 // Manager is not running yet.
 func (m *Manager) Add(ctx context.Context, s Spec) error {
 	if _, err := m.opt.Store.Account(ctx, s.Name); err == nil {
-		return errors.Errorf("account %q exists", s.Name)
+		return errors.Wrapf(ErrExists, "account %q", s.Name)
 	} else if !errors.Is(err, ErrNotFound) {
 		return errors.Wrap(err, "check")
 	}
@@ -221,7 +224,7 @@ func (m *Manager) Import(ctx context.Context, s Spec, data *session.Data) error 
 		return errors.New("session without an auth key")
 	}
 	if _, err := m.opt.Store.Account(ctx, s.Name); err == nil {
-		return errors.Errorf("account %q exists", s.Name)
+		return errors.Wrapf(ErrExists, "account %q", s.Name)
 	} else if !errors.Is(err, ErrNotFound) {
 		return errors.Wrap(err, "check")
 	}
@@ -276,6 +279,25 @@ func (m *Manager) Stop(name string) {
 func (m *Manager) Restart(ctx context.Context, name string) error {
 	m.Stop(name)
 	return m.Start(ctx, name)
+}
+
+// Update changes the group and labels of an account and restarts it if it
+// runs, so that ManagerOptions.Options sees the new spec. Its pause is
+// kept: use Pause and Resume for that.
+func (m *Manager) Update(ctx context.Context, s Spec) error {
+	old, err := m.opt.Store.Account(ctx, s.Name)
+	if err != nil {
+		return err
+	}
+	s.Paused, s.PauseReason = old.Paused, old.PauseReason
+	if err := m.opt.Store.Save(ctx, s); err != nil {
+		return errors.Wrap(err, "save")
+	}
+	m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
+	if _, ok := m.Member(s.Name); ok {
+		return m.Restart(ctx, s.Name)
+	}
+	return nil
 }
 
 // Pause stops an account and keeps it stopped, across restarts of the

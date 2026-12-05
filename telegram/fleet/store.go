@@ -42,6 +42,10 @@ func (s Spec) Validate() error {
 // ErrNotFound is returned by a Store for an unknown account.
 var ErrNotFound = errors.New("account not found")
 
+// ErrExists is returned by Manager.Add and Manager.Import for a name that
+// is taken.
+var ErrExists = errors.New("account exists")
+
 // Store keeps the accounts of a fleet and their sessions, so that a fleet
 // starts again as it was. Implementations must be safe for concurrent use.
 type Store interface {
