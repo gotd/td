@@ -4,10 +4,11 @@
 
 gotd reports OpenTelemetry metrics when a MeterProvider is set:
 telegram.Options.MeterProvider (client, connections, requests, file pools),
-updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider
-and gaprecovery.Options.MeterProvider. Metrics carry no account attribute:
-give each client its own provider, or add instrumentation attributes, to
-tell accounts apart.
+updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider,
+gaprecovery.Options.MeterProvider and fleet.Options.MeterProvider. Metrics
+carry no account attribute: for a few accounts give each client its own
+provider, or add instrumentation attributes, to tell them apart; for
+hundreds share one provider and watch the accounts with package fleet.
 
 The Prometheus column is the name over OTLP with UTF-8 names kept (counters
 get _total, seconds _seconds, bytes _bytes; histograms add _bucket, _sum
@@ -57,6 +58,16 @@ and _count).
 | `gotd.downloader.scheduler.waiting` | gauge | {worker} | `gotd.downloader.scheduler.waiting` | Workers waiting for a Scheduler slot |
 | `gotd.downloader.scheduler.window` | gauge | {request} | `gotd.downloader.scheduler.window` | Scheduler limit of in-flight part requests |
 | `gotd.downloader.verify` | counter | {call} | `gotd.downloader.verify_total` | Builder.Verify calls by result (complete, partial, none, error) |
+
+## github.com/gotd/td/telegram/fleet
+
+| Name | Kind | Unit | Prometheus | Description |
+| --- | --- | --- | --- | --- |
+| `gotd.fleet.accounts` | gauge | {account} | `gotd.fleet.accounts` | Accounts of the fleet by state: idle, ready, flood_wait, connecting, disconnected, frozen, auth_lost, banned. |
+| `gotd.fleet.outliers` | gauge | {account} | `gotd.fleet.outliers` | Accounts with several times more of a signal (errors, flood_wait seconds, disconnects over the window) than the median of the fleet. |
+| `gotd.fleet.signal.median` | gauge | {unit} | `gotd.fleet.signal.median` | Median over the accounts of a signal summed over the window: requests, errors, flood_wait seconds, disconnects. |
+| `gotd.fleet.transitions` | counter | {transition} | `gotd.fleet.transitions_total` | State changes of accounts, by the states they left and got to. A rise of to="auth_lost", "frozen" or "banned" is accounts being lost. |
+| `gotd.fleet.worst` | gauge | {unit} | `gotd.fleet.worst` | The accounts with the most of a signal over the window, by name: the only fleet metric with an account attribute, bounded by Options.Top per signal. |
 
 ## github.com/gotd/td/telegram/updates
 

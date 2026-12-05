@@ -274,6 +274,24 @@ ts("Scheduler backoffs", "Backoffs reported to a scheduler (flood_wait, timeout)
 advance(8)
 
 VAR_METRIC = '{"gotd.client.invoke.duration_seconds_count"}'
+# --------------------------------------------------------------------- Fleet
+row("Fleet", "telegram/fleet: many accounts as one. Not split by group; only the worst accounts are named.")
+ts("Accounts by state", "Accounts of the fleet by state: ready, flood_wait, connecting, disconnected, idle, "
+   "and the lost ones: frozen, auth_lost, banned.",
+   [target("sum by (state) (%s)" % M("gotd.fleet.accounts", acc=False), "{{state}}")], "short", 0, stack=True)
+ts("State changes", "Accounts moving between states. to=auth_lost, frozen or banned is accounts being lost.",
+   [target(increase("gotd.fleet.transitions_total", "from, to", acc=False), "{{from}} → {{to}}")],
+   "short", 8, bars=True)
+ts("Outliers", "Accounts with several times the fleet's median of a signal over the window.",
+   [target("sum by (signal) (%s)" % M("gotd.fleet.outliers", acc=False), "{{signal}}")], "short", 16)
+advance(8)
+ts("Median account", "Median over the accounts of a signal summed over the window: what a usual account does.",
+   [target("max by (signal) (%s)" % M("gotd.fleet.signal.median", acc=False), "{{signal}}")], "short", 0)
+ts("Worst accounts", "The accounts with the most errors, flood wait seconds and disconnects over the window.",
+   [target("max by (signal, account) (%s)" % M("gotd.fleet.worst", acc=False), "{{account}} {{signal}}")],
+   "short", 8, w=16)
+advance(8)
+
 dashboard = {
     "uid": "gotd",
     "title": "gotd",

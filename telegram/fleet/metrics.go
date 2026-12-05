@@ -18,12 +18,14 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 	m := &metrics{}
 	var err error
 	if m.transitions, err = meter.Int64Counter("gotd.fleet.transitions",
+		metric.WithUnit("{transition}"),
 		metric.WithDescription("State changes of accounts, by the states they left and got to. "+
 			"A rise of to=\"auth_lost\", \"frozen\" or \"banned\" is accounts being lost."),
 	); err != nil {
 		return nil, errors.Wrap(err, "transitions")
 	}
 	accounts, err := meter.Int64ObservableGauge("gotd.fleet.accounts",
+		metric.WithUnit("{account}"),
 		metric.WithDescription("Accounts of the fleet by state: idle, ready, flood_wait, connecting, "+
 			"disconnected, frozen, auth_lost, banned."),
 	)
@@ -31,6 +33,7 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 		return nil, errors.Wrap(err, "accounts")
 	}
 	outliers, err := meter.Int64ObservableGauge("gotd.fleet.outliers",
+		metric.WithUnit("{account}"),
 		metric.WithDescription("Accounts with several times more of a signal (errors, flood_wait seconds, "+
 			"disconnects over the window) than the median of the fleet."),
 	)
@@ -38,6 +41,7 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 		return nil, errors.Wrap(err, "outliers")
 	}
 	median, err := meter.Float64ObservableGauge("gotd.fleet.signal.median",
+		metric.WithUnit("{unit}"),
 		metric.WithDescription("Median over the accounts of a signal summed over the window: "+
 			"requests, errors, flood_wait seconds, disconnects."),
 	)
@@ -48,6 +52,7 @@ func newMetrics(provider metric.MeterProvider, f *Fleet) (*metrics, error) {
 	var worstGauge metric.Float64ObservableGauge
 	if f.opt.Top > 0 {
 		if worstGauge, err = meter.Float64ObservableGauge("gotd.fleet.worst",
+			metric.WithUnit("{unit}"),
 			metric.WithDescription("The accounts with the most of a signal over the window, by name: "+
 				"the only fleet metric with an account attribute, bounded by Options.Top per signal."),
 		); err != nil {
