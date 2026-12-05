@@ -170,7 +170,10 @@ func (cfg *Config) setDefaults() {
 	lg := log.For(cfg.Logger)
 	if cfg.OnChannelTooLong == nil {
 		cfg.OnChannelTooLong = func(channelID int64) {
-			lg.Error(context.Background(), "Difference too long", log.Int64("channel_id", channelID))
+			// An ordinary answer of the server: the gap is reported to
+			// OnChannelGap (see gaprecovery), Telegram Desktop reloads the
+			// range the same way.
+			lg.Warn(context.Background(), "Difference too long", log.Int64("channel_id", channelID))
 		}
 	}
 	if cfg.OnChannelInaccessible == nil {

@@ -2,6 +2,9 @@ package telegram
 
 import (
 	"context"
+	"io"
+
+	"github.com/go-faster/errors"
 
 	"go.opentelemetry.io/otel/attribute"
 
@@ -115,9 +118,13 @@ func (c *Client) notifyConnDead(e ConnDeadEvent) {
 		log.Int("dc_id", e.DC),
 		log.Error(e.Err),
 	}
-	if e.Kind == ConnKindPrimary {
+	switch {
+	case e.Kind == ConnKindPrimary && errors.Is(e.Err, io.EOF):
+		// The server closed the connection; it is reconnected.
+		c.log.Info(ctx, "Connection dead", fields...)
+	case e.Kind == ConnKindPrimary:
 		c.log.Warn(ctx, "Connection dead", fields...)
-	} else {
+	default:
 		c.log.Debug(ctx, "Connection dead", fields...)
 	}
 	if c.onDead != nil {
