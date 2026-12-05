@@ -193,6 +193,11 @@ func (c *Client) invokeConn(ctx context.Context, input bin.Encoder, output bin.D
 }
 
 // methodName returns TL name of the innermost request, e.g. "messages.getHistory".
+// MethodName returns the TL name of the method of a request, e.g.
+// "messages.sendMessage", looking through wrappers like invokeWithTakeout,
+// or "unknown". For middlewares that label or record requests by method.
+func MethodName(input bin.Encoder) string { return methodName(input) }
+
 func methodName(input bin.Encoder) string {
 	if named, ok := unwrapQuery(input).(interface{ TypeName() string }); ok {
 		return named.TypeName()
