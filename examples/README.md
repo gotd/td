@@ -35,6 +35,19 @@ Please don't share `APP_ID` or `APP_HASH`, it can't be easily rotated.
 | [mtproxy-connect](mtproxy-connect/main.go) | Connect through an MTProxy and check MTProto without login  | `dcs.MTProxy` resolver, FakeTLS, pre-auth `help.getNearestDC`                                              |
 | [tdesktop-mimic](tdesktop-mimic/main.go)   | Connect indistinguishably from Telegram Desktop, no login   | `telegram.TDesktopResolver` (Obfuscated2 + abridged), `telegram.DeviceTDesktopWindows`, pre-auth `help.getNearestDC` |
 
+## Testing without Telegram
+
+[testing](testing) holds recipes for unit tests of code built on gotd, with no network and no
+account: the code gets a `*tg.Client` over `tgmock.Invoker`, a function that sees every request
+and returns the server's answer. They run in CI (`go test ./testing/...`).
+
+| Recipe | What it shows |
+|---|---|
+| [bot_test.go](testing/bot_test.go) | An echo bot's `UpdateDispatcher` handler fed an update; the reply checked by the `messages.sendMessage` it sends |
+| [signin_test.go](testing/signin_test.go) | `auth.Session` with an email code, a mistyped code (the state stays) and 2FA |
+| [gap_test.go](testing/gap_test.go) | A channel gap recovered by `gaprecovery` from a scripted history |
+| [download_test.go](testing/download_test.go) | A download with a `FLOOD_WAIT` in the middle, retried, the file whole |
+
 ## Environment variables
 
 | Name           | Description                                                                           |

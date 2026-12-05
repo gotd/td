@@ -97,3 +97,8 @@ jobs:
       - name: Vet examples
         working-directory: examples
         run: go vet ./...
+
+      # Test recipes run without a network.
+      - name: Test recipes
+        working-directory: examples
+        run: go test ./testing/...
