@@ -158,7 +158,7 @@ func newClientMetrics(provider metric.MeterProvider) (*clientMetrics, error) {
 
 	pools, pErr := meter.Int64ObservableGauge("gotd.client.pools",
 		metric.WithUnit("{pool}"),
-		metric.WithDescription("Open cached pools, by kind (file, migrate, cdn)."),
+		metric.WithDescription("Open cached pools, by kind (file, migrate, cdn, upload)."),
 	)
 	err = errors.Join(err, pErr)
 	m.pools = pools
