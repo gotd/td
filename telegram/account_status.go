@@ -276,7 +276,13 @@ func (c *Client) checkFreeze(ctx context.Context, method string) {
 		)
 		return
 	}
-	c.log.Warn(ctx, "Account is frozen",
+	// Every request a frozen account may not make checks again: Warn once
+	// per freeze, the repeats at Debug.
+	logf := c.log.Debug
+	if prev := c.frozenLogged.Swap(&state); prev == nil || *prev != state {
+		logf = c.log.Warn
+	}
+	logf(ctx, "Account is frozen",
 		log.Time("since", state.Since),
 		log.Time("until", state.Until),
 		log.String("appeal_url", state.AppealURL),

@@ -138,6 +138,8 @@ type Client struct {
 
 	// onFrozen is called when a frozen error is confirmed by app config.
 	onFrozen func(ctx context.Context, state FreezeState) // immutable
+	// frozenLogged is the freeze state last logged at Warn.
+	frozenLogged atomic.Pointer[FreezeState]
 	// freezeChecked is when the freeze state was last checked after a
 	// frozen error, guarded by freezeMux.
 	freezeChecked time.Time
