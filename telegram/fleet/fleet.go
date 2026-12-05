@@ -151,6 +151,7 @@ func (s Signal) String() string {
 type Event struct {
 	Time    time.Time
 	Account string
+	Group   string
 	From    State
 	To      State
 	// Reason is the RPC error type or the kind of the lost authorization
@@ -179,6 +180,21 @@ type Options struct {
 	// OnEvent is called on every state change of an account, on the
 	// goroutine that caused it (a request, a connection): it must not block.
 	OnEvent func(Event)
+	// OnLost is called when an account gets to StateFrozen, StateAuthLost
+	// or StateBanned, with the record of what it did before. Same goroutine
+	// and constraints as OnEvent, after it.
+	OnLost func(Event)
+	// OnFloodWait is called for every FLOOD_WAIT answered to an account,
+	// on the goroutine of the request: it must not block.
+	OnFloodWait func(Request)
+	// OnTimeout is called for every request of an account that failed
+	// without an answer in time (context.DeadlineExceeded): the client's
+	// RequestTimeout or the caller's deadline. Same constraints.
+	OnTimeout func(Request)
+	// OnOutlier is called when an account becomes an outlier by a signal
+	// (see Fleet.Outliers), once until it is not one anymore. Called from
+	// Fleet.Run, which a Manager runs.
+	OnOutlier func(Outlier)
 	// Window is the period the signals of an account are summed over, to
 	// compare accounts. Defaults to DefaultWindow.
 	Window time.Duration
@@ -291,9 +307,31 @@ func (f *Fleet) Len() int {
 	return len(f.accounts)
 }
 
+// Request is a request of an account, for OnFloodWait and OnTimeout.
+type Request struct {
+	Time    time.Time
+	Account string
+	Group   string
+	// Method is the TL name of the method.
+	Method string
+	// Wait is the delay of a FLOOD_WAIT.
+	Wait time.Duration
+	Err  error
+}
+
+// Outlier is an account that stands out from the fleet by a signal.
+type Outlier struct {
+	Time   time.Time
+	Status Status
+	Signal Signal
+	// Value is the account's, Median the fleet's.
+	Value, Median float64
+}
+
 // Status is an account at a moment.
 type Status struct {
 	Account string
+	Group   string
 	State   State
 	// Since is when the account got to the state.
 	Since time.Time
@@ -393,4 +431,88 @@ func (f *Fleet) emit(ctx context.Context, e Event) {
 	if f.opt.OnEvent != nil {
 		f.opt.OnEvent(e)
 	}
+	if f.opt.OnLost != nil && e.To >= StateFrozen && e.To > e.From {
+		f.opt.OnLost(e)
+	}
+}
+
+// Run finds outliers every sixth of Options.Window and calls OnOutlier for
+// the new ones, until ctx is done. Without OnOutlier it returns at once.
+func (f *Fleet) Run(ctx context.Context) error {
+	if f.opt.OnOutlier == nil {
+		return nil
+	}
+	t := time.NewTicker(f.opt.Window / buckets)
+	defer t.Stop()
+	// Accounts that are outliers now, by signal.
+	known := map[Signal]map[string]bool{}
+	for {
+		f.findOutliers(known)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+	}
+}
+
+func (f *Fleet) findOutliers(known map[Signal]map[string]bool) {
+	all := f.Statuses()
+	now := f.opt.Now()
+	for i := 0; i < signalCount; i++ {
+		sig := Signal(i)
+		if _, ok := f.opt.OutlierMin[sig]; !ok {
+			continue
+		}
+		median := medianOf(all, sig)
+		current := map[string]bool{}
+		for _, s := range f.outliers(all, sig) {
+			current[s.Account] = true
+			if known[sig][s.Account] {
+				continue
+			}
+			f.opt.OnOutlier(Outlier{Time: now, Status: s, Signal: sig, Value: s.Signals[sig], Median: median})
+		}
+		known[sig] = current
+	}
+}
+
+// GroupStatus is a group of accounts at a moment.
+type GroupStatus struct {
+	Group    string
+	Accounts int
+	// States counts the accounts by state.
+	States map[State]int
+}
+
+// Connected returns the share of the accounts of the group that are
+// connected (ready or in a flood wait), of those not idle.
+func (g GroupStatus) Connected() float64 {
+	active := g.Accounts - g.States[StateIdle]
+	if active <= 0 {
+		return 0
+	}
+	return float64(g.States[StateReady]+g.States[StateFloodWait]) / float64(active)
+}
+
+// Groups returns the accounts by group, sorted by group; accounts without
+// a group are in the group "". A group whose accounts are all disconnected
+// at once points to their proxy or network rather than to the accounts.
+func (f *Fleet) Groups() []GroupStatus {
+	by := map[string]*GroupStatus{}
+	for _, s := range f.Statuses() {
+		g := by[s.Group]
+		if g == nil {
+			g = &GroupStatus{Group: s.Group, States: map[State]int{}}
+			by[s.Group] = g
+		}
+		g.Accounts++
+		g.States[s.State]++
+	}
+	out := make([]GroupStatus, 0, len(by))
+	for _, g := range by {
+		out = append(out, *g)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Group < out[j].Group })
+	return out
 }

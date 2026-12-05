@@ -2,8 +2,10 @@ package fleet
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gotd/td/bin"
@@ -21,6 +23,7 @@ const buckets = 6
 type Account struct {
 	fleet *Fleet
 	name  string
+	group atomic.Pointer[string]
 	box   *blackbox.Recorder
 
 	mux        sync.Mutex
@@ -43,6 +46,17 @@ type Account struct {
 
 // Name returns the name of the account.
 func (a *Account) Name() string { return a.name }
+
+// Group returns the group of the account, e.g. its proxy.
+func (a *Account) Group() string {
+	if g := a.group.Load(); g != nil {
+		return *g
+	}
+	return ""
+}
+
+// SetGroup sets the group of the account; a Manager sets it from the Spec.
+func (a *Account) SetGroup(group string) { a.group.Store(&group) }
 
 // Blackbox returns the record of the account, nil if Options.BlackboxSize
 // is negative.
@@ -98,9 +112,31 @@ func (a *Account) middleware() telegram.Middleware {
 		return func(ctx context.Context, input bin.Encoder, output bin.Decoder) error {
 			err := next.Invoke(ctx, input, output)
 			a.request(input, err)
+			if err != nil {
+				a.hooks(input, err)
+			}
 			return err
 		}
 	})
+}
+
+// hooks calls OnFloodWait and OnTimeout of the fleet for a failed request.
+func (a *Account) hooks(input bin.Encoder, err error) {
+	opt := &a.fleet.opt
+	if opt.OnFloodWait == nil && opt.OnTimeout == nil {
+		return
+	}
+	req := func() Request {
+		return Request{Time: opt.Now(), Account: a.name, Group: a.Group(), Method: telegram.MethodName(input), Err: err}
+	}
+	if d, ok := tgerr.AsFloodWait(err); ok && opt.OnFloodWait != nil {
+		r := req()
+		r.Wait = d
+		opt.OnFloodWait(r)
+	}
+	if errors.Is(err, context.DeadlineExceeded) && opt.OnTimeout != nil {
+		opt.OnTimeout(req())
+	}
 }
 
 // needsAuth reports whether a successful request of the method proves that
@@ -214,7 +250,7 @@ func (a *Account) status(now time.Time) Status {
 	a.mux.Lock()
 	defer a.mux.Unlock()
 	a.rotate(now)
-	s := Status{Account: a.name, State: a.derive(now), Since: a.since, DC: a.dc, Health: a.health}
+	s := Status{Account: a.name, Group: a.Group(), State: a.derive(now), Since: a.since, DC: a.dc, Health: a.health}
 	if s.State != a.state {
 		// A flood wait or a freeze ran out: nothing happened at that
 		// moment to notice it by.
@@ -265,13 +301,13 @@ func (a *Account) update(now time.Time, reason *string, fn func()) {
 	a.mux.Unlock()
 
 	if settled != start && settled != to {
-		a.fleet.emit(context.Background(), Event{Time: now, Account: a.name, From: start, To: settled})
+		a.fleet.emit(context.Background(), Event{Time: now, Account: a.name, Group: a.Group(), From: start, To: settled})
 		start = settled
 	}
 	if start == to {
 		return
 	}
-	e := Event{Time: now, Account: a.name, From: start, To: to}
+	e := Event{Time: now, Account: a.name, Group: a.Group(), From: start, To: to}
 	if reason != nil && to > start {
 		e.Reason = *reason
 	}

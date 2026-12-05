@@ -170,8 +170,13 @@ func (m *Manager) Run(ctx context.Context) error {
 		return errors.New("already running")
 	}
 	m.ctx = ctx
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		_ = m.opt.Fleet.Run(ctx)
+	}()
 	for _, s := range specs {
-		m.opt.Fleet.Account(s.Name)
+		m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
 		if !s.Paused {
 			m.startLocked(s)
 		}
@@ -194,7 +199,7 @@ func (m *Manager) Add(ctx context.Context, s Spec) error {
 	if err := m.opt.Store.Save(ctx, s); err != nil {
 		return errors.Wrap(err, "save")
 	}
-	m.opt.Fleet.Account(s.Name)
+	m.opt.Fleet.Account(s.Name).SetGroup(s.Group)
 	if !s.Paused {
 		m.mux.Lock()
 		m.startLocked(s)
@@ -370,6 +375,7 @@ func (m *Manager) runOnce(ctx context.Context, s Spec, r *runner) error {
 		opts.OnAuthLost = func(context.Context, error) error { return errAuthLost }
 	}
 	acc := m.opt.Fleet.Account(s.Name)
+	acc.SetGroup(s.Group)
 	acc.Apply(&opts)
 	member := &Member{Spec: s, Account: acc, Client: m.opt.NewClient(s, opts)}
 	m.mux.Lock()
