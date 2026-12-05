@@ -292,6 +292,14 @@ func (f *Fleet) Account(name string) *Account {
 	return a
 }
 
+// Lookup returns the account of the name if the fleet has it.
+func (f *Fleet) Lookup(name string) (*Account, bool) {
+	f.mux.RLock()
+	defer f.mux.RUnlock()
+	a, ok := f.accounts[name]
+	return a, ok
+}
+
 // Remove takes the account out of the fleet, e.g. when it is deleted from
 // the application. Its client may go on; it is not observed anymore.
 func (f *Fleet) Remove(name string) {
