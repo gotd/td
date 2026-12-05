@@ -183,3 +183,16 @@ func TestEveryInstrumentDescribed(t *testing.T) {
 		require.NotEmpty(t, in.Unit, "%s has no unit", in.Name)
 	}
 }
+
+// TestDashboard checks that every metric has a panel in the Grafana
+// dashboard (_grafana/gen.py).
+func TestDashboard(t *testing.T) {
+	data, err := os.ReadFile("../../../_grafana/gotd.json")
+	require.NoError(t, err)
+	dashboard := string(data)
+	for _, in := range collect(t) {
+		// Histograms are queried by _bucket or _count.
+		require.Contains(t, dashboard, `\"`+promName(in),
+			"%s has no panel: add one to _grafana/gen.py and run python3 _grafana/gen.py > _grafana/gotd.json", in.Name)
+	}
+}
