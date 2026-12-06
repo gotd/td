@@ -55,6 +55,8 @@ func historyAPI(t *testing.T, asked *[]int64) *tg.Client {
 func TestCheck(t *testing.T) {
 	var asked []int64
 	var results []Result
+	clock := now
+	arrived := false
 	a := New(historyAPI(t, &asked), Options{
 		Channels: func(context.Context) ([]Channel, error) {
 			return []Channel{{ID: 1}, {ID: 2}, {ID: 3}}, nil
@@ -62,14 +64,14 @@ func TestCheck(t *testing.T) {
 		Has: func(_ context.Context, channelID int64, ids []int) (map[int]bool, error) {
 			has := map[int]bool{}
 			for _, id := range ids {
-				// Channel 2 lacks two messages.
-				has[id] = channelID != 2 || (id != 950 && id != 990)
+				// Channel 2 lacks two messages; 990 arrives later.
+				has[id] = channelID != 2 || (id != 950 && (id != 990 || arrived))
 			}
 			return has, nil
 		},
 		OnResult: func(r Result) { results = append(results, r) },
 		Sample:   2,
-		Now:      func() time.Time { return now },
+		Now:      func() time.Time { return clock },
 	})
 	ctx := context.Background()
 	require.NoError(t, a.Round(ctx))
@@ -79,11 +81,26 @@ func TestCheck(t *testing.T) {
 	require.Len(t, results, 4)
 	for _, r := range results {
 		require.NoError(t, r.Err)
-		// Messages over 5 and up to 60 minutes old: ids 940..994.
-		require.Equal(t, 55, r.Checked, "channel %d", r.ChannelID)
+		// Not lost before Confirm.
+		require.Empty(t, r.Missing)
 	}
-	require.Empty(t, results[0].Missing)
-	require.Equal(t, []int{950, 990}, results[1].Missing)
+	// Messages over 5 and up to 60 minutes old: ids 940..994, two of
+	// channel 2 waiting.
+	require.Equal(t, 55, results[0].Checked)
+	require.Equal(t, 53, results[1].Checked)
+
+	// Confirm later: 990 arrived, 950 is lost.
+	arrived = true
+	clock = clock.Add(DefaultConfirm)
+	results = nil
+	require.NoError(t, a.Round(ctx))
+	require.Len(t, results, 3)
+	recheck := results[0]
+	require.True(t, recheck.Recheck)
+	require.Equal(t, int64(2), recheck.ChannelID)
+	require.Equal(t, []int{950}, recheck.Missing)
+	require.Equal(t, []int{990}, recheck.Late)
+	require.Empty(t, a.suspects)
 }
 
 func TestRunRequires(t *testing.T) {

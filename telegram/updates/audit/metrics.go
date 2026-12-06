@@ -17,6 +17,7 @@ const (
 	resultMissing   = "missing"
 	resultError     = "error"
 	resultDelivered = "delivered"
+	resultLate      = "late"
 )
 
 type auditMetrics struct {
@@ -41,9 +42,9 @@ func newMetrics(mp metric.MeterProvider, lg *zap.Logger) auditMetrics {
 	}
 	return auditMetrics{
 		channels: counter("gotd.updates.audit.channels", "{channel}",
-			"Channels audited by result: ok, missing (messages the application lacks), error"),
+			"Channels audited by result: ok, missing (messages the application lacks), error; rechecks of messages found missing count too"),
 		messages: counter("gotd.updates.audit.messages", "{message}",
-			"Messages compared with the history by result: delivered or missing"),
+			"Messages compared with the history by result: delivered, late (arrived within Options.Confirm of being found missing), missing (lost)"),
 	}
 }
 
@@ -59,6 +60,9 @@ func (m auditMetrics) record(ctx context.Context, res Result) {
 	if res.Err != nil {
 		return
 	}
-	m.messages.Add(ctx, int64(res.Checked-len(res.Missing)), metric.WithAttributes(attribute.String("result", resultDelivered)))
+	if !res.Recheck {
+		m.messages.Add(ctx, int64(res.Checked-len(res.Missing)), metric.WithAttributes(attribute.String("result", resultDelivered)))
+	}
+	m.messages.Add(ctx, int64(len(res.Late)), metric.WithAttributes(attribute.String("result", resultLate)))
 	m.messages.Add(ctx, int64(len(res.Missing)), metric.WithAttributes(attribute.String("result", resultMissing)))
 }
