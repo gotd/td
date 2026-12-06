@@ -41,6 +41,8 @@ type DC struct {
 
 	// Limit of connections.
 	max int64 // immutable
+	// perConn is the most requests in flight on one connection, immutable.
+	perConn int
 
 	// Signal connection for cases when all connections are dead, but all requests waiting for
 	// free connection in 3rd acquire case.
@@ -63,16 +65,18 @@ func NewDC(ctx context.Context, id int, newConn func() Conn, opts DCOptions) *DC
 		grp:     tdsync.NewSupervisor(ctx),
 		freeReq: newReqMap(),
 		max:     opts.MaxOpenConnections,
+		perConn: opts.MaxConnRequests,
 		stuck:   tdsync.NewResetReady(),
 	}
 }
 
 func (c *DC) createConnection(id int64) *poolConn {
 	conn := &poolConn{
-		Conn: c.newConn(),
-		id:   id,
-		dc:   c,
-		dead: tdsync.NewReady(),
+		Conn:     c.newConn(),
+		id:       id,
+		dc:       c,
+		dead:     tdsync.NewReady(),
+		inflight: 1, // created for a request
 	}
 
 	c.grp.Go(func(groupCtx context.Context) (err error) {
@@ -123,15 +127,20 @@ func (c *DC) dead(r *poolConn, deadErr error) {
 	)
 }
 
+// pop takes a request slot of a free connection: the connection stays in
+// the free list while it has slots left.
 func (c *DC) pop() (r *poolConn, ok bool) {
 	l := len(c.free)
-	if l > 0 {
-		r, c.free = c.free[l-1], c.free[:l-1]
-
-		return r, true
+	if l == 0 {
+		return nil, false
 	}
-
-	return
+	r = c.free[l-1]
+	r.inflight++
+	if r.inflight >= c.perConn {
+		c.free = c.free[:l-1]
+		r.inFree = false
+	}
+	return r, true
 }
 
 func (c *DC) release(r *poolConn) {
@@ -144,11 +153,16 @@ func (c *DC) release(r *poolConn) {
 	defer c.mu.Unlock()
 
 	if c.freeReq.transfer(r) {
+		// The slot goes to the requester.
 		c.log.Debug(ctx, "Transfer connection to requester", log.Int64("conn_id", r.id))
 		return
 	}
 	c.log.Debug(ctx, "Connection released", log.Int64("conn_id", r.id))
-	c.free = append(c.free, r)
+	r.inflight--
+	if !r.inFree && !r.deleted.Load() {
+		c.free = append(c.free, r)
+		r.inFree = true
+	}
 }
 
 var errDCIsClosed = errors.New("DC is closed")
@@ -186,6 +200,15 @@ retry:
 		case <-c.ctx.Done():
 			return nil, errors.Wrap(c.ctx.Err(), "DC closed")
 		case <-conn.Ready():
+			if c.perConn > 1 {
+				// Its other slots are free.
+				c.mu.Lock()
+				if !conn.inFree && !conn.deleted.Load() {
+					c.free = append(c.free, conn)
+					conn.inFree = true
+				}
+				c.mu.Unlock()
+			}
 			return conn, nil
 		case <-conn.Dead():
 			c.dead(conn, nil)

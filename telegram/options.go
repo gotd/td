@@ -95,8 +95,13 @@ type Options struct {
 	// MigrationTimeout configures migration timeout.
 	MigrationTimeout time.Duration
 	// FilePoolSize is the max number of connections of each pool returned by
-	// Client.FileDC. Defaults to 4.
+	// Client.FileDC. Defaults to 2.
 	FilePoolSize int64
+	// FileConnRequests is the most part requests in flight on one
+	// connection of a FileDC pool. Defaults to 4. Media servers close
+	// connections of an account under load; a few requests on fewer
+	// connections are closed less often than one request on each.
+	FileConnRequests int
 	// UploadPoolSize is the number of connections of the pool that
 	// Client.Uploader sends file parts through, one part per connection.
 	// Defaults to 8, as the upload sessions of Telegram Desktop.

@@ -23,7 +23,7 @@ type CloseInvoker interface {
 	Close() error
 }
 
-func (c *Client) createPool(dc int, max int64, creator func() pool.Conn) (*pool.DC, error) {
+func (c *Client) createPool(dc int, max int64, perConn int, creator func() pool.Conn) (*pool.DC, error) {
 	select {
 	case <-c.ctx.Done():
 		return nil, errors.Wrap(c.ctx.Err(), "client already closed")
@@ -33,6 +33,7 @@ func (c *Client) createPool(dc int, max int64, creator func() pool.Conn) (*pool.
 	p := pool.NewDC(c.ctx, dc, creator, pool.DCOptions{
 		Logger:             c.log.Named("pool").With(log.Int("dc_id", dc)).Logger(),
 		MaxOpenConnections: max,
+		MaxConnRequests:    perConn,
 	})
 
 	return p, nil
@@ -52,7 +53,7 @@ func (c *Client) Pool(max int64) (CloseInvoker, error) {
 //
 // If dialer is nil, primary DC dialer is used.
 func (c *Client) primaryPool(dc int, max int64, dialer mtproto.Dialer) (*pool.DC, error) {
-	return c.createPool(dc, max, func() pool.Conn {
+	return c.createPool(dc, max, 1, func() pool.Conn {
 		return c.primaryConn(dialer)
 	})
 }
@@ -76,6 +77,7 @@ func (c *Client) dc(
 	max int64,
 	dialer mtproto.Dialer,
 	mode manager.ConnMode,
+	perConn int,
 ) (*pool.DC, error) {
 	if max < 0 {
 		return nil, errors.Errorf("invalid max value %d", max)
@@ -138,7 +140,7 @@ func (c *Client) dc(
 	// suppressSetup temporarily disables per-connection transfer hook while
 	// explicit first transfer below is running, avoiding duplicate import.
 	var suppressSetup atomic.Bool
-	p, err := c.createPool(dcID, max, func() pool.Conn {
+	p, err := c.createPool(dcID, max, perConn, func() pool.Conn {
 		if isHome() {
 			return c.primaryConn(dialer)
 		}
@@ -242,7 +244,7 @@ func (c *Client) dc(
 
 // DC creates new multi-connection invoker to given DC.
 func (c *Client) DC(ctx context.Context, dc int, max int64) (CloseInvoker, error) {
-	return c.dc(ctx, dc, max, c.primaryDC(dc), manager.ConnModeData)
+	return c.dc(ctx, dc, max, c.primaryDC(dc), manager.ConnModeData, 1)
 }
 
 // ErrNoMediaOnly is returned by Client.MediaOnly for a DC without media-only
@@ -264,7 +266,7 @@ func (c *Client) MediaOnly(ctx context.Context, dc int, max int64) (CloseInvoker
 	if !c.hasMediaOnly(dc) {
 		return nil, errors.Wrapf(ErrNoMediaOnly, "DC %d", dc)
 	}
-	return c.dc(ctx, dc, max, c.mediaOnlyDC(dc), manager.ConnModeData)
+	return c.dc(ctx, dc, max, c.mediaOnlyDC(dc), manager.ConnModeData, 1)
 }
 
 // hasMediaOnly reports whether the config of the client lists a media-only
@@ -304,7 +306,7 @@ func (c *Client) CDN(ctx context.Context, dc int, max int64) (CloseInvoker, erro
 	// Keep shared CDN pools per DC with max-aware reuse.
 	created, err := c.dc(ctx, dc, need, func(ctx context.Context) (transport.Conn, error) {
 		return c.resolver.CDN(ctx, dc, c.dcList())
-	}, manager.ConnModeCDN)
+	}, manager.ConnModeCDN, 1)
 	if err != nil {
 		return nil, err
 	}
