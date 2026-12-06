@@ -2368,7 +2368,7 @@
   {
    "type": "timeseries",
    "title": "Audit: missing messages",
-   "description": "Messages of audited channels the application lacks, against the history (package audit). Anything above zero is an update lost without a gap report.",
+   "description": "Messages of audited channels the application still lacks Options.Confirm after they were found missing (package audit): anything above zero is an update lost without a gap report. Late: found missing, arrived within Confirm (catch-up after a restart or a gap).",
    "id": 39,
    "datasource": {
     "type": "prometheus",
@@ -2389,6 +2389,15 @@
      "expr": "sum by ($group, result) (increase({\"gotd.updates.audit.messages_total\", job=~\"$job\", $group=~\"$client\", result=\"missing\"}[$__interval]))",
      "refId": "A",
      "legendFormat": "{{$group}} missing"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "expr": "sum by ($group, result) (increase({\"gotd.updates.audit.messages_total\", job=~\"$job\", $group=~\"$client\", result=\"late\"}[$__interval]))",
+     "refId": "B",
+     "legendFormat": "{{$group}} late"
     }
    ],
    "fieldConfig": {
