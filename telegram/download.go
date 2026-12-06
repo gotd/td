@@ -264,13 +264,13 @@ func (c *Client) CDNProvider() downloader.CDNProvider {
 // the regular addresses to about 5 MiB/s per account. Options.FileDCRegularOnly
 // sends them through the primary connection, as before.
 //
-// Parallel and ToPath keep Options.FilePoolSize parts in flight by default,
-// a part per connection of the pool, and one part through the primary
-// connection; Builder.WithThreads sets it. Stream downloads one part at a time.
+// Parallel and ToPath keep Options.FilePoolSize × Options.FileConnRequests
+// parts in flight by default, as many as the pool takes; Builder.WithThreads
+// sets it. Stream downloads one part at a time.
 func (c *Client) Download(location tg.InputFileLocationClass) *downloader.Builder {
 	b := c.homeDownloader().Download(downloadClient{client: c}, location)
-	if !c.fileRegularOnly && c.filePoolSize > 1 {
-		b = b.WithThreads(int(c.filePoolSize))
+	if threads := int(c.filePoolSize) * c.fileConnRequests; !c.fileRegularOnly && threads > 1 {
+		b = b.WithThreads(threads)
 	}
 	return b
 }

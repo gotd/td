@@ -35,7 +35,11 @@ type poolConn struct {
 	id      int64 // immutable
 	dc      *DC   // immutable
 	deleted atomic.Bool
-	dead    *tdsync.Ready
+	// inflight is the number of requests on the connection, inFree whether
+	// it is in the free list; guarded by dc.mu.
+	inflight int
+	inFree   bool
+	dead     *tdsync.Ready
 }
 
 func (p *poolConn) Dead() <-chan struct{} {

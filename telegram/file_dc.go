@@ -13,7 +13,14 @@ import (
 	"github.com/gotd/td/tgerr"
 )
 
-const defaultFilePoolSize = 4
+// Defaults of the FileDC pools: two connections with four part requests in
+// flight on each. Measured on 1 GiB downloads from DC 2 (2026-12-06): 51-54
+// MiB/s with 84-90 connections closed by the media server, against 29-39
+// MiB/s and 376-460 for four connections with one request each.
+const (
+	defaultFilePoolSize     = 2
+	defaultFileConnRequests = 4
+)
 
 // FileDC returns invoker for file requests (e.g. upload.getFile) to given DC.
 //

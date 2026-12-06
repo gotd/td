@@ -30,6 +30,8 @@ type dcPoolCache struct {
 	pending map[int]*subConnCall
 	// max is the pool size.
 	max int64
+	// perConn is the most requests in flight on one connection; 1 if zero.
+	perConn int
 	// kind is the pool kind for metrics and logs.
 	kind string
 	// media connects pools to the media-only addresses of a DC where the
@@ -197,7 +199,7 @@ func (c *Client) dialCachedDC(ctx context.Context, cache *dcPoolCache, dc int, m
 	if media {
 		dialer = c.mediaOnlyDC(dc)
 	}
-	conn, err := c.dc(cctx, dc, cache.max, dialer, manager.ConnModeData)
+	conn, err := c.dc(cctx, dc, cache.max, dialer, manager.ConnModeData, cache.perConn)
 	if err != nil {
 		// Not a typed nil in the interface.
 		return nil, err

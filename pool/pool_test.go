@@ -3,6 +3,7 @@ package pool
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/go-faster/errors"
 
@@ -237,4 +238,49 @@ func TestDC_acquire(t *testing.T) {
 		a.ErrorIs(err, context.Canceled)
 		a.Nil(c)
 	})
+}
+
+func TestDC_ConnRequests(t *testing.T) {
+	a := require.New(t)
+	ctx := context.Background()
+	created := 0
+	p := NewDC(ctx, 2, func() Conn {
+		created++
+		return newMockConn(true)
+	}, DCOptions{MaxOpenConnections: 2, MaxConnRequests: 3})
+	t.Cleanup(func() { a.NoError(p.Close()) })
+
+	// Three requests share the first connection, the fourth opens the
+	// second one.
+	var got []*poolConn
+	for range 4 {
+		c, err := p.acquire(ctx)
+		a.NoError(err)
+		got = append(got, c)
+	}
+	a.Equal(2, created)
+	a.Equal([]int64{1, 1, 1, 2}, []int64{got[0].id, got[1].id, got[2].id, got[3].id})
+
+	// A released slot of the full connection is used again, without a new
+	// connection.
+	p.release(got[0])
+	c, err := p.acquire(ctx)
+	a.NoError(err)
+	a.Equal(2, created)
+	got = append(got, c)
+
+	// Fill the last two slots: the next request waits for a release.
+	for range 2 {
+		c, err := p.acquire(ctx)
+		a.NoError(err)
+		got = append(got, c)
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	_, err = p.acquire(waitCtx)
+	a.ErrorIs(err, context.DeadlineExceeded)
+	for _, c := range got {
+		p.release(c)
+	}
+	a.Equal(2, created)
 }
