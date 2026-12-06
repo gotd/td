@@ -122,12 +122,18 @@ func (r *reader) nextPlain(ctx context.Context) (block, error) {
 }
 
 func (r *reader) next(ctx context.Context, offset int64, limit int) (block, error) {
-	retryAttempt := 0
+	retryAttempt, connAttempt := 0, 0
 	for {
 		ch, err := r.chunk(ctx, offset, limit)
 
 		if flood, err := tgerr.FloodWait(ctx, err); err != nil {
-			if flood || isRetryableTimeout(ctx, err) {
+			if !flood && ctx.Err() == nil && isConnError(err) {
+				connAttempt++
+				if err := retryConn(ctx, RetryOperationReaderChunk, connAttempt, err); err != nil {
+					return block{}, errors.Wrap(err, "get next chunk")
+				}
+			}
+			if flood || isRetryable(ctx, err) {
 				retryAttempt++
 				reportSchemaRetry(r.sch, RetryOperationReaderChunk, retryAttempt, err)
 				continue

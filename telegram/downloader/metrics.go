@@ -39,11 +39,12 @@ const (
 	resultOK        = "ok"
 	resultFloodWait = "flood_wait"
 	resultTimeout   = "timeout"
+	resultConn      = "conn_closed"
 	resultCanceled  = "canceled"
 	resultError     = "error"
 )
 
-var requestResults = [...]string{resultOK, resultFloodWait, resultTimeout, resultCanceled, resultError}
+var requestResults = [...]string{resultOK, resultFloodWait, resultTimeout, resultCanceled, resultError, resultConn}
 
 // File reference refresh results.
 const (
@@ -116,7 +117,7 @@ func newObserver(mp metric.MeterProvider, lg log.Logger) *observer {
 		return c
 	}
 	o.requests = counter("gotd.downloader.requests", "{request}",
-		"Part requests by kind (master, cdn, web) and result")
+		"Part requests by kind (master, cdn, web) and result (ok, flood_wait, timeout, conn_closed, canceled, error)")
 	o.bytes = counter("gotd.downloader.bytes", "By", "Downloaded bytes by kind")
 	o.downloads = counter("gotd.downloader.downloads", "{download}", "Finished downloads by result")
 	o.resumes = counter("gotd.downloader.resumes", "{download}", "Downloads resumed from an offset")
@@ -193,6 +194,9 @@ func requestResult(ctx context.Context, err error) int {
 	}
 	if isRetryableTimeout(ctx, err) {
 		return 2
+	}
+	if isConnError(err) {
+		return 5
 	}
 	return 4
 }

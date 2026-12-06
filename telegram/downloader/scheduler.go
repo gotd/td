@@ -231,7 +231,7 @@ func isSchedulerBackoff(ctx context.Context, err error) bool {
 	if _, ok := tgerr.AsFloodWait(err); ok {
 		return true
 	}
-	return isRetryableTimeout(ctx, err)
+	return isRetryable(ctx, err)
 }
 
 // WithScheduler sets Scheduler shared by downloads of this Downloader.
