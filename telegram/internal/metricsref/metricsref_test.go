@@ -19,6 +19,7 @@ import (
 	"github.com/gotd/td/telegram/fleet"
 	"github.com/gotd/td/telegram/headroom"
 	"github.com/gotd/td/telegram/updates"
+	"github.com/gotd/td/telegram/updates/audit"
 	"github.com/gotd/td/telegram/updates/gaprecovery"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgmock"
@@ -124,6 +125,7 @@ func collect(t *testing.T) []instrument {
 	require.NoError(t, err)
 	api := tg.NewClient(tgmock.Invoker(nil))
 	_ = gaprecovery.New(api, gaprecovery.Options{MeterProvider: mp})
+	_ = audit.New(api, audit.Options{MeterProvider: mp})
 	_, err = fleet.New(fleet.Options{MeterProvider: mp})
 	require.NoError(t, err)
 	_, err = headroom.New(headroom.Options{MeterProvider: mp})
@@ -156,7 +158,8 @@ func render(list []instrument) []byte {
 gotd reports OpenTelemetry metrics when a MeterProvider is set:
 telegram.Options.MeterProvider (client, connections, requests, file pools),
 updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider,
-gaprecovery.Options.MeterProvider, fleet.Options.MeterProvider and
+gaprecovery.Options.MeterProvider, audit.Options.MeterProvider,
+fleet.Options.MeterProvider and
 headroom.Options.MeterProvider. Metrics
 carry no account attribute: for a few accounts give each client its own
 provider, or add instrumentation attributes, to tell them apart; for

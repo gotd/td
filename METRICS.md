@@ -5,7 +5,8 @@
 gotd reports OpenTelemetry metrics when a MeterProvider is set:
 telegram.Options.MeterProvider (client, connections, requests, file pools),
 updates.Config.MeterProvider (updates manager), Downloader.WithMeterProvider,
-gaprecovery.Options.MeterProvider, fleet.Options.MeterProvider and
+gaprecovery.Options.MeterProvider, audit.Options.MeterProvider,
+fleet.Options.MeterProvider and
 headroom.Options.MeterProvider. Metrics
 carry no account attribute: for a few accounts give each client its own
 provider, or add instrumentation attributes, to tell them apart; for
@@ -98,6 +99,13 @@ and _count).
 | `gotd.updates.dispatched` | counter | {update} | `gotd.updates.dispatched_total` | Updates passed to Handler by source |
 | `gotd.updates.gaps` | counter | {gap} | `gotd.updates.gaps_total` | Sequence gaps detected and resolved without getDifference |
 | `gotd.updates.stopped` | counter | {call} | `gotd.updates.stopped_total` | Calls that returned ErrStopped because Run stopped |
+
+## github.com/gotd/td/telegram/updates/audit
+
+| Name | Kind | Unit | Prometheus | Description |
+| --- | --- | --- | --- | --- |
+| `gotd.updates.audit.channels` | counter | {channel} | `gotd.updates.audit.channels_total` | Channels audited by result: ok, missing (messages the application lacks), error |
+| `gotd.updates.audit.messages` | counter | {message} | `gotd.updates.audit.messages_total` | Messages compared with the history by result: delivered or missing |
 
 ## github.com/gotd/td/telegram/updates/gaprecovery
 
