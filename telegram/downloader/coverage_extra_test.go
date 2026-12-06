@@ -4,12 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gotd/td/pool"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
@@ -151,4 +156,14 @@ func TestDownloaderWithRetryHandlerAndRedirectError(t *testing.T) {
 
 	err := (&RedirectError{Redirect: &tg.UploadFileCDNRedirect{DCID: 203}}).Error()
 	require.Equal(t, "redirect to CDN DC 203", err)
+}
+
+func TestIsConnError(t *testing.T) {
+	require.True(t, isConnError(fmt.Errorf("send: %w", &net.OpError{Op: "write", Err: os.NewSyscallError("write", syscall.EPIPE)})))
+	require.True(t, isConnError(fmt.Errorf("read: %w", io.ErrUnexpectedEOF)))
+	require.True(t, isConnError(pool.ErrConnDead))
+	require.False(t, isConnError(errors.New("other")))
+	require.False(t, isConnError(nil))
+	require.Equal(t, 100*time.Millisecond, defaultConnRetryPause(1))
+	require.Equal(t, 2*time.Second, defaultConnRetryPause(10))
 }

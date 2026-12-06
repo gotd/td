@@ -8,10 +8,13 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"io"
+	"net"
+	"os"
 	"runtime"
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -58,6 +61,9 @@ type mock struct {
 	tokenInvalid   atomic.Bool
 	getTimeout     atomic.Bool
 	getNetTimeout  atomic.Bool
+	// getConnClosed fails this many getFile calls with a broken pipe, as a
+	// media server closing the connection under a request.
+	getConnClosed  atomic.Int32
 	cdnGetTimeout  atomic.Bool
 	cdnHashTimeout atomic.Bool
 	cdnFingerprint atomic.Bool
@@ -132,6 +138,10 @@ func (m *mock) UploadGetFile(ctx context.Context, request *tg.UploadGetFileReque
 	}
 	if m.getTimeout.CompareAndSwap(true, false) {
 		return nil, tgerr.New(500, tg.ErrTimeout)
+	}
+	if m.getConnClosed.Add(-1) >= 0 {
+		return nil, errors.Wrap(&net.OpError{Op: "write", Net: "tcp", Err: os.NewSyscallError("write", syscall.EPIPE)},
+			"invoke pool: rpcDoRequest: retryUntilAck: send: write: write intermediate")
 	}
 	if m.getNetTimeout.CompareAndSwap(true, false) {
 		return nil, errors.Wrap(
@@ -1885,6 +1895,45 @@ func TestDownloader_LegacyRetriesOnTimeout(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, data, output.Bytes())
 	require.GreaterOrEqual(t, m.getFileCalls.Load(), int32(2))
+}
+
+func TestDownloader_RetriesOnClosedConnection(t *testing.T) {
+	ctx := context.Background()
+	data := make([]byte, 3*defaultPartSize+13)
+	if _, err := io.ReadFull(rand.Reader, data); err != nil {
+		t.Fatal(err)
+	}
+	for _, threads := range []int{1, 4} {
+		m := &mock{data: data, hashes: mockHashes{ranges: countHashes(data, 128*1024)}}
+		m.getConnClosed.Store(3)
+		var (
+			got []byte
+			err error
+		)
+		if threads == 1 {
+			output := new(bytes.Buffer)
+			_, err = NewDownloader().Download(m, nil).Stream(ctx, output)
+			got = output.Bytes()
+		} else {
+			output := new(syncio.BufWriterAt)
+			_, err = NewDownloader().Download(m, nil).WithThreads(threads).Parallel(ctx, output)
+			got = output.Bytes()
+		}
+		require.NoError(t, err, "threads %d", threads)
+		require.Equal(t, data, got, "threads %d", threads)
+	}
+}
+
+func TestDownloader_ClosedConnectionRetryLimit(t *testing.T) {
+	ctx := context.Background()
+	pause := connRetryPause
+	connRetryPause = func(int) time.Duration { return 0 }
+	t.Cleanup(func() { connRetryPause = pause })
+	data := make([]byte, defaultPartSize)
+	m := &mock{data: data, hashes: mockHashes{ranges: countHashes(data, 128*1024)}}
+	m.getConnClosed.Store(1 << 20)
+	_, err := NewDownloader().Download(m, nil).Stream(ctx, new(bytes.Buffer))
+	require.ErrorIs(t, err, syscall.EPIPE)
 }
 
 func TestDownloader_LegacyRetriesOnNetworkTimeout(t *testing.T) {

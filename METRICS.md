@@ -50,7 +50,7 @@ and _count).
 | `gotd.downloader.file_reference.refreshes` | counter | {refresh} | `gotd.downloader.file_reference.refreshes_total` | File reference refreshes by result (ok, not_found, error, limit) |
 | `gotd.downloader.hash.mismatches` | counter | {part} | `gotd.downloader.hash.mismatches_total` | Parts that failed hash verification by kind (cdn, verify) |
 | `gotd.downloader.request.duration` | histogram | s | `gotd.downloader.request.duration_seconds` | Part request duration by kind |
-| `gotd.downloader.requests` | counter | {request} | `gotd.downloader.requests_total` | Part requests by kind (master, cdn, web) and result |
+| `gotd.downloader.requests` | counter | {request} | `gotd.downloader.requests_total` | Part requests by kind (master, cdn, web) and result (ok, flood_wait, timeout, conn_closed, canceled, error) |
 | `gotd.downloader.resumes` | counter | {download} | `gotd.downloader.resumes_total` | Downloads resumed from an offset |
 | `gotd.downloader.retries` | counter | {retry} | `gotd.downloader.retries_total` | Retried transient errors by operation |
 | `gotd.downloader.retries.exhausted` | counter | {request} | `gotd.downloader.retries.exhausted_total` | Requests that failed after the retry limit by operation |
