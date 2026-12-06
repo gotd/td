@@ -28,3 +28,11 @@ func (r *RetryLimitReachedErr) Is(err error) bool {
 
 // ErrEngineClosed means that engine was closed.
 var ErrEngineClosed = errors.New("engine was closed")
+
+// ErrResultLost means that the engine was closed after the server
+// acknowledged a request but before its result arrived: the server may
+// have processed it, so it is not resent transparently. Callers that know
+// the request is idempotent (e.g. upload.getFile) may send it again.
+//
+// The error also matches context.Canceled, as before it existed.
+var ErrResultLost = errors.New("result lost: engine closed after acknowledge")
