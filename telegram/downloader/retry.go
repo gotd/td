@@ -53,7 +53,8 @@ func isRetryableTimeout(ctx context.Context, err error) bool {
 	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
-// isConnError reports whether err is a connection closed under a request:
+// isConnError reports whether err is a connection closed under a request,
+// before or after the server acknowledged it (rpc.ErrResultLost):
 // by the server (media servers close connections of an account under
 // sustained load), by the network, or by the pool. The request got no
 // answer; part requests are idempotent, so it is sent again, on another
@@ -69,7 +70,8 @@ func isConnError(err error) bool {
 		errors.Is(err, io.ErrUnexpectedEOF) ||
 		errors.Is(err, net.ErrClosed) ||
 		errors.Is(err, pool.ErrConnDead) ||
-		errors.Is(err, rpc.ErrEngineClosed)
+		errors.Is(err, rpc.ErrEngineClosed) ||
+		errors.Is(err, rpc.ErrResultLost)
 }
 
 // isRetryable reports whether a part request that failed with err is sent

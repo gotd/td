@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -218,7 +219,7 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 		// so resending is not safe. Report plain context error, callers
 		// should not retry transparently.
 		logger.Debug(ctx, "Engine closed while waiting for result")
-		return errors.Wrap(e.reqCtx.Err(), "engine forcibly closed")
+		return fmt.Errorf("engine forcibly closed: %w: %w", ErrResultLost, e.reqCtx.Err())
 	case <-done:
 		logger.Debug(ctx, "Result received", log.Error(resultErr))
 		return resultErr

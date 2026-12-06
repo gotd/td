@@ -487,9 +487,11 @@ func TestEngineForceCloseAcked(t *testing.T) {
 		e.ForceClose()
 
 		// Acknowledged request may be already processed by server, so
-		// transparent resend is not safe: plain cancellation is expected.
+		// transparent resend is not safe: cancellation marked as a lost
+		// result is expected, for callers of idempotent requests.
 		err := <-result
 		require.ErrorIs(t, err, context.Canceled)
+		require.ErrorIs(t, err, ErrResultLost)
 		require.NotErrorIs(t, err, ErrEngineClosed)
 		return nil
 	}

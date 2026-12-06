@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gotd/td/pool"
+	"github.com/gotd/td/rpc"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
@@ -162,6 +163,7 @@ func TestIsConnError(t *testing.T) {
 	require.True(t, isConnError(fmt.Errorf("send: %w", &net.OpError{Op: "write", Err: os.NewSyscallError("write", syscall.EPIPE)})))
 	require.True(t, isConnError(fmt.Errorf("read: %w", io.ErrUnexpectedEOF)))
 	require.True(t, isConnError(pool.ErrConnDead))
+	require.True(t, isConnError(fmt.Errorf("rpcDoRequest: engine forcibly closed: %w: %w", rpc.ErrResultLost, context.Canceled)))
 	require.False(t, isConnError(errors.New("other")))
 	require.False(t, isConnError(nil))
 	require.Equal(t, 100*time.Millisecond, defaultConnRetryPause(1))
