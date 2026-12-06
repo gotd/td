@@ -41,6 +41,7 @@ const (
 	DefaultSettle   = 5 * time.Minute
 	DefaultWindow   = time.Hour
 	DefaultLimit    = 100
+	DefaultConfirm  = 15 * time.Minute
 )
 
 // Channel is a channel to audit.
@@ -74,6 +75,11 @@ type Options struct {
 	// Limit is the most messages checked per channel, one getHistory page:
 	// at most 100. DefaultLimit if zero.
 	Limit int
+	// Confirm is how long a message found missing is given to arrive
+	// before it counts as lost: updates caught up after a restart or a gap
+	// arrive late. Rechecked at the first round after it. DefaultConfirm
+	// if zero.
+	Confirm time.Duration
 
 	Logger        *zap.Logger
 	MeterProvider metric.MeterProvider
@@ -97,6 +103,9 @@ func (o *Options) setDefaults() {
 	if o.Limit <= 0 || o.Limit > DefaultLimit {
 		o.Limit = DefaultLimit
 	}
+	if o.Confirm <= 0 {
+		o.Confirm = DefaultConfirm
+	}
 	if o.Logger == nil {
 		o.Logger = zap.NewNop()
 	}
@@ -110,19 +119,33 @@ type Result struct {
 	ChannelID int64
 	// Checked is how many messages of the window were compared.
 	Checked int
-	// Missing are the ids of the messages the application doesn't have,
-	// ascending.
+	// Missing are the ids of the messages the application still doesn't
+	// have Confirm after they were first found missing, ascending.
 	Missing []int
+	// Late are the ids of messages found missing that arrived within
+	// Confirm, in the result of the recheck.
+	Late []int
+	// Recheck marks the result of a recheck of messages found missing
+	// before: Checked is how many were rechecked.
+	Recheck bool
 	Err     error
 	Took    time.Duration
 }
 
+// suspect are messages of a channel found missing, to recheck.
+type suspect struct {
+	channelID int64
+	ids       []int
+	at        time.Time
+}
+
 // Auditor audits channels in rounds.
 type Auditor struct {
-	api  *tg.Client
-	opts Options
-	m    auditMetrics
-	next int // the first channel of the next round
+	api      *tg.Client
+	opts     Options
+	m        auditMetrics
+	next     int // the first channel of the next round
+	suspects []suspect
 }
 
 // New creates an Auditor.
@@ -164,6 +187,10 @@ func (a *Auditor) Round(ctx context.Context) error {
 	if len(all) == 0 {
 		return nil
 	}
+	a.recheck(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	n := min(a.opts.Sample, len(all))
 	start := a.next % len(all)
 	a.next = start + n
@@ -173,9 +200,45 @@ func (a *Auditor) Round(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if len(res.Missing) > 0 {
+			// Not lost yet: given Confirm to arrive.
+			a.suspects = append(a.suspects, suspect{channelID: ch.ID, ids: res.Missing, at: a.opts.Now()})
+			res.Checked -= len(res.Missing)
+			res.Missing = nil
+		}
 		a.report(ctx, res)
 	}
 	return nil
+}
+
+// recheck asks again for the messages found missing at least Confirm ago.
+func (a *Auditor) recheck(ctx context.Context) {
+	now := a.opts.Now()
+	keep := a.suspects[:0]
+	for _, s := range a.suspects {
+		if now.Sub(s.at) < a.opts.Confirm || ctx.Err() != nil {
+			keep = append(keep, s)
+			continue
+		}
+		res := Result{ChannelID: s.channelID, Checked: len(s.ids), Recheck: true}
+		has, err := a.opts.Has(ctx, s.channelID, s.ids)
+		if err != nil {
+			res.Err = errors.Wrap(err, "has")
+		}
+		for _, id := range s.ids {
+			if err != nil {
+				break
+			}
+			if has[id] {
+				res.Late = append(res.Late, id)
+			} else {
+				res.Missing = append(res.Missing, id)
+			}
+		}
+		res.Took = a.opts.Now().Sub(now)
+		a.report(ctx, res)
+	}
+	a.suspects = keep
 }
 
 func (a *Auditor) report(ctx context.Context, res Result) {
@@ -186,7 +249,9 @@ func (a *Auditor) report(ctx context.Context, res Result) {
 	case res.Err != nil:
 		lg.Info("Audit of a channel failed", zap.Error(res.Err))
 	case len(res.Missing) > 0:
-		lg.Warn("Messages missing", zap.Ints("missing", res.Missing))
+		lg.Warn("Messages missing", zap.Ints("missing", res.Missing), zap.Ints("late", res.Late))
+	case len(res.Late) > 0:
+		lg.Info("Messages arrived late", zap.Ints("late", res.Late))
 	default:
 		lg.Debug("Audit of a channel")
 	}
@@ -195,7 +260,8 @@ func (a *Auditor) report(ctx context.Context, res Result) {
 	}
 }
 
-// Check audits one channel now.
+// Check audits one channel now. Missing are the messages the application
+// lacks at this moment; Round gives them Confirm to arrive.
 func (a *Auditor) Check(ctx context.Context, ch Channel) Result {
 	start := a.opts.Now()
 	res := Result{ChannelID: ch.ID}

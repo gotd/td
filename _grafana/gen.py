@@ -237,10 +237,13 @@ ts("Gap recovery duration", "p50 and p95 of the time to recover a gap.",
    [target(q(0.5, "gotd.updates.gap_recovery.duration_seconds_bucket", A), "{{%s}} p50" % A),
     target(q(0.95, "gotd.updates.gap_recovery.duration_seconds_bucket", A), "{{%s}} p95" % A, "B")], "s", 16)
 advance(8)
-ts("Audit: missing messages", "Messages of audited channels the application lacks, against the history "
-   "(package audit). Anything above zero is an update lost without a gap report.",
+ts("Audit: missing messages", "Messages of audited channels the application still lacks Options.Confirm "
+   "after they were found missing (package audit): anything above zero is an update lost without a gap "
+   "report. Late: found missing, arrived within Confirm (catch-up after a restart or a gap).",
    [target(increase("gotd.updates.audit.messages_total", "%s, result" % A, extra='result="missing"'),
-           "{{%s}} missing" % A)], "short", 0, bars=True)
+           "{{%s}} missing" % A),
+    target(increase("gotd.updates.audit.messages_total", "%s, result" % A, extra='result="late"'),
+           "{{%s}} late" % A, "B")], "short", 0, bars=True)
 ts("Audit: channels", "Channels audited by result: ok, missing, error; and the messages compared.",
    [target(increase("gotd.updates.audit.channels_total", "%s, result" % A), "{{%s}} {{result}}" % A),
     target(increase("gotd.updates.audit.messages_total", "%s, result" % A), "{{%s}} {{result}} messages" % A, "B")],

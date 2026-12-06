@@ -104,8 +104,8 @@ and _count).
 
 | Name | Kind | Unit | Prometheus | Description |
 | --- | --- | --- | --- | --- |
-| `gotd.updates.audit.channels` | counter | {channel} | `gotd.updates.audit.channels_total` | Channels audited by result: ok, missing (messages the application lacks), error |
-| `gotd.updates.audit.messages` | counter | {message} | `gotd.updates.audit.messages_total` | Messages compared with the history by result: delivered or missing |
+| `gotd.updates.audit.channels` | counter | {channel} | `gotd.updates.audit.channels_total` | Channels audited by result: ok, missing (messages the application lacks), error; rechecks of messages found missing count too |
+| `gotd.updates.audit.messages` | counter | {message} | `gotd.updates.audit.messages_total` | Messages compared with the history by result: delivered, late (arrived within Options.Confirm of being found missing), missing (lost) |
 
 ## github.com/gotd/td/telegram/updates/gaprecovery
 
