@@ -137,6 +137,8 @@ full life cycle (`conn.go`):
   (`handle_*.go`, `read.go`, `write.go`), including containers, gzip, RPC
   results, bad-msg notifications, future salts, and session-created events.
 - Supports Perfect Forward Secrecy via temporary keys (`pfs.go`, `bind.go`).
+  The few API types the binding needs are hand-written (`bind_tl.go`), so
+  `mtproto` does not import the generated `tg` package.
 - Optionally reports plaintext messages (before encryption, after
   decryption) and connection, key, session, salt and request lifecycle events
   to `Options.WireTracer` (`wire_tracer.go`), never key material. It is set
