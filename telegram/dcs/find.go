@@ -25,15 +25,8 @@ func FindDCs(opts []tg.DCOption, dcID int, preferIPv6 bool) []tg.DCOption {
 	sort.Slice(candidates, func(i, j int) bool {
 		l, r := candidates[i], candidates[j]
 
-		// If we prefer IPv6 and left is IPv6 and right is not, so then
-		// left is smaller (would be before right).
-		if preferIPv6 {
-			if l.Ipv6 && !r.Ipv6 {
-				return true
-			}
-			if !l.Ipv6 && r.Ipv6 {
-				return false
-			}
+		if l.Ipv6 != r.Ipv6 {
+			return l.Ipv6 == preferIPv6
 		}
 
 		// Also we prefer static addresses.
