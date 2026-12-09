@@ -1,11 +1,16 @@
 package telegram
 
 import (
+	"context"
+	"errors"
+	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/tg"
 )
 
@@ -54,4 +59,45 @@ func TestTDesktopResolver(t *testing.T) {
 	// Wire-level obfuscated abridged behavior is covered by
 	// dcs.TestPlainObfuscatedDirect; here we only ensure the helper is wired.
 	require.NotNil(t, TDesktopResolver())
+}
+
+func TestTDesktopAppVersionAndPresets(t *testing.T) {
+	a := require.New(t)
+
+	ver := TDesktopAppVersion()
+	a.Equal(tdesktopAppVersion, ver)
+	a.NotEmpty(ver)
+
+	macCfg := DeviceTDesktopMacOS()
+	a.Equal("MacBook Air M2", macCfg.DeviceModel)
+	a.Equal("macOS 14.6", macCfg.SystemVersion)
+	a.Equal(ver+" arm64", macCfg.AppVersion)
+	a.Equal("tdesktop", macCfg.LangPack)
+	a.NotNil(macCfg.Params)
+
+	linuxCfg := DeviceTDesktopLinux()
+	a.Equal("Desktop", linuxCfg.DeviceModel)
+	a.Equal("Linux X11 glibc 2.39", linuxCfg.SystemVersion)
+	a.Equal(ver, linuxCfg.AppVersion)
+	a.Equal("tdesktop", linuxCfg.LangPack)
+	a.NotNil(linuxCfg.Params)
+}
+
+func TestTDesktopResolverDial(t *testing.T) {
+	a := require.New(t)
+
+	var called atomic.Bool
+	sentinel := errors.New("custom proxy dialer called")
+	r := TDesktopResolverDial(func(ctx context.Context, network, addr string) (net.Conn, error) {
+		called.Store(true)
+		return nil, sentinel
+	})
+
+	_, err := r.Primary(context.Background(), 2, dcs.List{
+		Options: []tg.DCOption{
+			{ID: 2, IPAddress: "149.154.167.41", Port: 443},
+		},
+	})
+	a.True(called.Load())
+	a.ErrorIs(err, sentinel)
 }
