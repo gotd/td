@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"net"
 	"strconv"
+	"strings"
 
 	"github.com/go-faster/errors"
 
@@ -21,6 +22,7 @@ const latestTelethonVersion byte = '1'
 //
 // See https://github.com/LonamiWebs/Telethon/blob/master/telethon/sessions/string.py#L29-L46.
 func TelethonSession(hx string) (*Data, error) {
+	hx = strings.TrimSpace(hx)
 	if len(hx) < 1 {
 		return nil, errors.Errorf("given string too small: %d", len(hx))
 	}
@@ -32,9 +34,10 @@ func TelethonSession(hx string) (*Data, error) {
 		)
 	}
 
-	data, err := base64.URLEncoding.DecodeString(hx[1:])
+	raw := strings.TrimRight(hx[1:], "=")
+	data, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return nil, errors.Wrap(err, "decode hex")
+		return nil, errors.Wrap(err, "decode base64")
 	}
 
 	return decodeStringSession(data)
