@@ -38349,6 +38349,274 @@ func (u *UpdateReadFeed) GetUnreadMutedCount() (value int, ok bool) {
 	return u.UnreadMutedCount, true
 }
 
+// UpdateSimBindState represents TL type `updateSimBindState#c5adbac5`.
+//
+// See https://core.telegram.org/constructor/updateSimBindState for reference.
+type UpdateSimBindState struct {
+	// State field of UpdateSimBindState.
+	State AccountSimBindState
+}
+
+// UpdateSimBindStateTypeID is TL type id of UpdateSimBindState.
+const UpdateSimBindStateTypeID = 0xc5adbac5
+
+// construct implements constructor of UpdateClass.
+func (u UpdateSimBindState) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateSimBindState.
+var (
+	_ bin.Encoder     = &UpdateSimBindState{}
+	_ bin.Decoder     = &UpdateSimBindState{}
+	_ bin.BareEncoder = &UpdateSimBindState{}
+	_ bin.BareDecoder = &UpdateSimBindState{}
+
+	_ UpdateClass = &UpdateSimBindState{}
+)
+
+func (u *UpdateSimBindState) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.State.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateSimBindState) String() string {
+	if u == nil {
+		return "UpdateSimBindState(nil)"
+	}
+	type Alias UpdateSimBindState
+	return fmt.Sprintf("UpdateSimBindState%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateSimBindState from given interface.
+func (u *UpdateSimBindState) FillFrom(from interface {
+	GetState() (value AccountSimBindState)
+}) {
+	u.State = from.GetState()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateSimBindState) TypeID() uint32 {
+	return UpdateSimBindStateTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateSimBindState) TypeName() string {
+	return "updateSimBindState"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateSimBindState) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateSimBindState",
+		ID:   UpdateSimBindStateTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "State",
+			SchemaName: "state",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateSimBindState) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateSimBindState#c5adbac5 as nil")
+	}
+	b.PutID(UpdateSimBindStateTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateSimBindState) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateSimBindState#c5adbac5 as nil")
+	}
+	if err := u.State.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateSimBindState#c5adbac5: field state: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateSimBindState) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateSimBindState#c5adbac5 to nil")
+	}
+	if err := b.ConsumeID(UpdateSimBindStateTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateSimBindState#c5adbac5: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateSimBindState) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateSimBindState#c5adbac5 to nil")
+	}
+	{
+		if err := u.State.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateSimBindState#c5adbac5: field state: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetState returns value of State field.
+func (u *UpdateSimBindState) GetState() (value AccountSimBindState) {
+	if u == nil {
+		return
+	}
+	return u.State
+}
+
+// UpdateForYouSettings represents TL type `updateForYouSettings#b61725ae`.
+//
+// See https://core.telegram.org/constructor/updateForYouSettings for reference.
+type UpdateForYouSettings struct {
+	// Settings field of UpdateForYouSettings.
+	Settings FeedSettings
+}
+
+// UpdateForYouSettingsTypeID is TL type id of UpdateForYouSettings.
+const UpdateForYouSettingsTypeID = 0xb61725ae
+
+// construct implements constructor of UpdateClass.
+func (u UpdateForYouSettings) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateForYouSettings.
+var (
+	_ bin.Encoder     = &UpdateForYouSettings{}
+	_ bin.Decoder     = &UpdateForYouSettings{}
+	_ bin.BareEncoder = &UpdateForYouSettings{}
+	_ bin.BareDecoder = &UpdateForYouSettings{}
+
+	_ UpdateClass = &UpdateForYouSettings{}
+)
+
+func (u *UpdateForYouSettings) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Settings.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateForYouSettings) String() string {
+	if u == nil {
+		return "UpdateForYouSettings(nil)"
+	}
+	type Alias UpdateForYouSettings
+	return fmt.Sprintf("UpdateForYouSettings%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateForYouSettings from given interface.
+func (u *UpdateForYouSettings) FillFrom(from interface {
+	GetSettings() (value FeedSettings)
+}) {
+	u.Settings = from.GetSettings()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateForYouSettings) TypeID() uint32 {
+	return UpdateForYouSettingsTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateForYouSettings) TypeName() string {
+	return "updateForYouSettings"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateForYouSettings) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateForYouSettings",
+		ID:   UpdateForYouSettingsTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Settings",
+			SchemaName: "settings",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateForYouSettings) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateForYouSettings#b61725ae as nil")
+	}
+	b.PutID(UpdateForYouSettingsTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateForYouSettings) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateForYouSettings#b61725ae as nil")
+	}
+	if err := u.Settings.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateForYouSettings#b61725ae: field settings: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateForYouSettings) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateForYouSettings#b61725ae to nil")
+	}
+	if err := b.ConsumeID(UpdateForYouSettingsTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateForYouSettings#b61725ae: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateForYouSettings) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateForYouSettings#b61725ae to nil")
+	}
+	{
+		if err := u.Settings.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateForYouSettings#b61725ae: field settings: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetSettings returns value of Settings field.
+func (u *UpdateForYouSettings) GetSettings() (value FeedSettings) {
+	if u == nil {
+		return
+	}
+	return u.Settings
+}
+
 // UpdateClassName is schema name of UpdateClass.
 const UpdateClassName = "Update"
 
@@ -38537,6 +38805,8 @@ const UpdateClassName = "Update"
 //   - [UpdateBotProfileWidgetData]
 //   - [UpdateBotProfileWidget]
 //   - [UpdateReadFeed]
+//   - [UpdateSimBindState]
+//   - [UpdateForYouSettings]
 //
 // Example:
 //
@@ -38725,6 +38995,8 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateBotProfileWidgetData: // updateBotProfileWidgetData#e8c61aa8
 //	case *tg.UpdateBotProfileWidget: // updateBotProfileWidget#8ecbfbed
 //	case *tg.UpdateReadFeed: // updateReadFeed#74585fb1
+//	case *tg.UpdateSimBindState: // updateSimBindState#c5adbac5
+//	case *tg.UpdateForYouSettings: // updateForYouSettings#b61725ae
 //	default: panic(v)
 //	}
 type UpdateClass interface {
@@ -40009,6 +40281,20 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 	case UpdateReadFeedTypeID:
 		// Decoding updateReadFeed#74585fb1.
 		v := UpdateReadFeed{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateSimBindStateTypeID:
+		// Decoding updateSimBindState#c5adbac5.
+		v := UpdateSimBindState{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateForYouSettingsTypeID:
+		// Decoding updateForYouSettings#b61725ae.
+		v := UpdateForYouSettings{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
 		}
