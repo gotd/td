@@ -56,6 +56,8 @@ type Authorization struct {
 	// Links:
 	//  1) https://core.telegram.org/api/auth#confirming-login
 	Unconfirmed bool
+	// SimBindPrimary field of Authorization.
+	SimBindPrimary bool
 	// Identifier
 	Hash int64
 	// Device model
@@ -121,6 +123,9 @@ func (a *Authorization) Zero() bool {
 	if !(a.Unconfirmed == false) {
 		return false
 	}
+	if !(a.SimBindPrimary == false) {
+		return false
+	}
 	if !(a.Hash == 0) {
 		return false
 	}
@@ -178,6 +183,7 @@ func (a *Authorization) FillFrom(from interface {
 	GetEncryptedRequestsDisabled() (value bool)
 	GetCallRequestsDisabled() (value bool)
 	GetUnconfirmed() (value bool)
+	GetSimBindPrimary() (value bool)
 	GetHash() (value int64)
 	GetDeviceModel() (value string)
 	GetPlatform() (value string)
@@ -197,6 +203,7 @@ func (a *Authorization) FillFrom(from interface {
 	a.EncryptedRequestsDisabled = from.GetEncryptedRequestsDisabled()
 	a.CallRequestsDisabled = from.GetCallRequestsDisabled()
 	a.Unconfirmed = from.GetUnconfirmed()
+	a.SimBindPrimary = from.GetSimBindPrimary()
 	a.Hash = from.GetHash()
 	a.DeviceModel = from.GetDeviceModel()
 	a.Platform = from.GetPlatform()
@@ -263,6 +270,11 @@ func (a *Authorization) TypeInfo() tdp.Type {
 			Name:       "Unconfirmed",
 			SchemaName: "unconfirmed",
 			Null:       !a.Flags.Has(5),
+		},
+		{
+			Name:       "SimBindPrimary",
+			SchemaName: "sim_bind_primary",
+			Null:       !a.Flags.Has(6),
 		},
 		{
 			Name:       "Hash",
@@ -336,6 +348,9 @@ func (a *Authorization) SetFlags() {
 	if !(a.Unconfirmed == false) {
 		a.Flags.Set(5)
 	}
+	if !(a.SimBindPrimary == false) {
+		a.Flags.Set(6)
+	}
 }
 
 // Encode implements bin.Encoder.
@@ -398,6 +413,7 @@ func (a *Authorization) DecodeBare(b *bin.Buffer) error {
 	a.EncryptedRequestsDisabled = a.Flags.Has(3)
 	a.CallRequestsDisabled = a.Flags.Has(4)
 	a.Unconfirmed = a.Flags.Has(5)
+	a.SimBindPrimary = a.Flags.Has(6)
 	{
 		value, err := b.Long()
 		if err != nil {
@@ -597,6 +613,25 @@ func (a *Authorization) GetUnconfirmed() (value bool) {
 		return
 	}
 	return a.Flags.Has(5)
+}
+
+// SetSimBindPrimary sets value of SimBindPrimary conditional field.
+func (a *Authorization) SetSimBindPrimary(value bool) {
+	if value {
+		a.Flags.Set(6)
+		a.SimBindPrimary = true
+	} else {
+		a.Flags.Unset(6)
+		a.SimBindPrimary = false
+	}
+}
+
+// GetSimBindPrimary returns value of SimBindPrimary conditional field.
+func (a *Authorization) GetSimBindPrimary() (value bool) {
+	if a == nil {
+		return
+	}
+	return a.Flags.Has(6)
 }
 
 // GetHash returns value of Hash field.

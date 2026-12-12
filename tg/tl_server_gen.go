@@ -3011,6 +3011,125 @@ func (s *ServerDispatcher) OnAccountDeleteWebBrowserSettingsExceptions(f func(ct
 	s.handlers[AccountDeleteWebBrowserSettingsExceptionsRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnAccountRequestSimBind(f func(ctx context.Context, settings CodeSettings) (AuthSentCodeClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountRequestSimBindRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Settings)
+		if err != nil {
+			return nil, err
+		}
+		return &AuthSentCodeBox{SentCode: response}, nil
+	}
+
+	s.handlers[AccountRequestSimBindRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountConfirmSimBind(f func(ctx context.Context, request *AccountConfirmSimBindRequest) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountConfirmSimBindRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountConfirmSimBindRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountRequestSimBindOutbound(f func(ctx context.Context) (*AccountSimBindChallenge, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountRequestSimBindOutboundRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AccountRequestSimBindOutboundRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountConfirmSimBindOutbound(f func(ctx context.Context, token string) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountConfirmSimBindOutboundRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Token)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountConfirmSimBindOutboundRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountGetSimBindState(f func(ctx context.Context) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountGetSimBindStateRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountGetSimBindStateRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountReportSimState(f func(ctx context.Context, request *AccountReportSimStateRequest) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountReportSimStateRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountReportSimStateRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountReportSimBindDiagnostics(f func(ctx context.Context, events []InputSimBindDiagnosticEvent) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountReportSimBindDiagnosticsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Events)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountReportSimBindDiagnosticsRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnUsersGetUsers(f func(ctx context.Context, id []InputUserClass) ([]UserClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request UsersGetUsersRequest
@@ -16123,6 +16242,129 @@ func (s *ServerDispatcher) OnFeedGetSponsoredMessages(f func(ctx context.Context
 	}
 
 	s.handlers[FeedGetSponsoredMessagesRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetSettings(f func(ctx context.Context) (*FeedSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetSettingsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedGetSettingsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedSetSelectedTab(f func(ctx context.Context, openadded bool) (*FeedSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedSetSelectedTabRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.OpenAdded)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedSetSelectedTabRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedSetExpandedView(f func(ctx context.Context, expandedview bool) (*FeedSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedSetExpandedViewRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.ExpandedView)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedSetExpandedViewRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedSetForYouSettings(f func(ctx context.Context, request *FeedSetForYouSettingsRequest) (*FeedSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedSetForYouSettingsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedSetForYouSettingsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedTranslatePosts(f func(ctx context.Context, request *FeedTranslatePostsRequest) (*MessagesTranslateResult, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedTranslatePostsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedTranslatePostsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedGetHiddenChannels(f func(ctx context.Context, request *FeedGetHiddenChannelsRequest) (*FeedHiddenChannels, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedGetHiddenChannelsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[FeedGetHiddenChannelsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnFeedSetChannelHidden(f func(ctx context.Context, request *FeedSetChannelHiddenRequest) (bool, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FeedSetChannelHiddenRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		if response {
+			return &BoolBox{Bool: &BoolTrue{}}, nil
+		}
+
+		return &BoolBox{Bool: &BoolFalse{}}, nil
+	}
+
+	s.handlers[FeedSetChannelHiddenRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnTestUseError(f func(ctx context.Context) (*Error, error)) {
