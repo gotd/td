@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// FeedGetFeedRequest represents TL type `feed.getFeed#7e76d7d3`.
+// FeedGetFeedRequest represents TL type `feed.getFeed#9be28f71`.
 //
 // See https://core.telegram.org/method/feed.getFeed for reference.
 type FeedGetFeedRequest struct {
@@ -41,6 +41,10 @@ type FeedGetFeedRequest struct {
 	OffsetToMaxRead bool
 	// FilterID field of FeedGetFeedRequest.
 	FilterID int
+	// Settings field of FeedGetFeedRequest.
+	//
+	// Use SetSettings and GetSettings helpers.
+	Settings FeedSourcesSettings
 	// OffsetPosition field of FeedGetFeedRequest.
 	//
 	// Use SetOffsetPosition and GetOffsetPosition helpers.
@@ -62,7 +66,7 @@ type FeedGetFeedRequest struct {
 }
 
 // FeedGetFeedRequestTypeID is TL type id of FeedGetFeedRequest.
-const FeedGetFeedRequestTypeID = 0x7e76d7d3
+const FeedGetFeedRequestTypeID = 0x9be28f71
 
 // Ensuring interfaces in compile-time for FeedGetFeedRequest.
 var (
@@ -83,6 +87,9 @@ func (g *FeedGetFeedRequest) Zero() bool {
 		return false
 	}
 	if !(g.FilterID == 0) {
+		return false
+	}
+	if !(g.Settings.Zero()) {
 		return false
 	}
 	if !(g.OffsetPosition.Zero()) {
@@ -120,6 +127,7 @@ func (g *FeedGetFeedRequest) String() string {
 func (g *FeedGetFeedRequest) FillFrom(from interface {
 	GetOffsetToMaxRead() (value bool)
 	GetFilterID() (value int)
+	GetSettings() (value FeedSourcesSettings, ok bool)
 	GetOffsetPosition() (value FeedPosition, ok bool)
 	GetAddOffset() (value int)
 	GetLimit() (value int)
@@ -129,6 +137,10 @@ func (g *FeedGetFeedRequest) FillFrom(from interface {
 }) {
 	g.OffsetToMaxRead = from.GetOffsetToMaxRead()
 	g.FilterID = from.GetFilterID()
+	if val, ok := from.GetSettings(); ok {
+		g.Settings = val
+	}
+
 	if val, ok := from.GetOffsetPosition(); ok {
 		g.OffsetPosition = val
 	}
@@ -179,6 +191,11 @@ func (g *FeedGetFeedRequest) TypeInfo() tdp.Type {
 			SchemaName: "filter_id",
 		},
 		{
+			Name:       "Settings",
+			SchemaName: "settings",
+			Null:       !g.Flags.Has(4),
+		},
+		{
 			Name:       "OffsetPosition",
 			SchemaName: "offset_position",
 			Null:       !g.Flags.Has(0),
@@ -214,6 +231,9 @@ func (g *FeedGetFeedRequest) SetFlags() {
 	if !(g.OffsetToMaxRead == false) {
 		g.Flags.Set(3)
 	}
+	if !(g.Settings.Zero()) {
+		g.Flags.Set(4)
+	}
 	if !(g.OffsetPosition.Zero()) {
 		g.Flags.Set(0)
 	}
@@ -228,7 +248,7 @@ func (g *FeedGetFeedRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (g *FeedGetFeedRequest) Encode(b *bin.Buffer) error {
 	if g == nil {
-		return fmt.Errorf("can't encode feed.getFeed#7e76d7d3 as nil")
+		return fmt.Errorf("can't encode feed.getFeed#9be28f71 as nil")
 	}
 	b.PutID(FeedGetFeedRequestTypeID)
 	return g.EncodeBare(b)
@@ -237,28 +257,33 @@ func (g *FeedGetFeedRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (g *FeedGetFeedRequest) EncodeBare(b *bin.Buffer) error {
 	if g == nil {
-		return fmt.Errorf("can't encode feed.getFeed#7e76d7d3 as nil")
+		return fmt.Errorf("can't encode feed.getFeed#9be28f71 as nil")
 	}
 	g.SetFlags()
 	if err := g.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode feed.getFeed#7e76d7d3: field flags: %w", err)
+		return fmt.Errorf("unable to encode feed.getFeed#9be28f71: field flags: %w", err)
 	}
 	b.PutInt(g.FilterID)
+	if g.Flags.Has(4) {
+		if err := g.Settings.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode feed.getFeed#9be28f71: field settings: %w", err)
+		}
+	}
 	if g.Flags.Has(0) {
 		if err := g.OffsetPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.getFeed#7e76d7d3: field offset_position: %w", err)
+			return fmt.Errorf("unable to encode feed.getFeed#9be28f71: field offset_position: %w", err)
 		}
 	}
 	b.PutInt(g.AddOffset)
 	b.PutInt(g.Limit)
 	if g.Flags.Has(1) {
 		if err := g.MaxPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.getFeed#7e76d7d3: field max_position: %w", err)
+			return fmt.Errorf("unable to encode feed.getFeed#9be28f71: field max_position: %w", err)
 		}
 	}
 	if g.Flags.Has(2) {
 		if err := g.MinPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.getFeed#7e76d7d3: field min_position: %w", err)
+			return fmt.Errorf("unable to encode feed.getFeed#9be28f71: field min_position: %w", err)
 		}
 	}
 	b.PutLong(g.Hash)
@@ -268,10 +293,10 @@ func (g *FeedGetFeedRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (g *FeedGetFeedRequest) Decode(b *bin.Buffer) error {
 	if g == nil {
-		return fmt.Errorf("can't decode feed.getFeed#7e76d7d3 to nil")
+		return fmt.Errorf("can't decode feed.getFeed#9be28f71 to nil")
 	}
 	if err := b.ConsumeID(FeedGetFeedRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: %w", err)
+		return fmt.Errorf("unable to decode feed.getFeed#9be28f71: %w", err)
 	}
 	return g.DecodeBare(b)
 }
@@ -279,54 +304,59 @@ func (g *FeedGetFeedRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (g *FeedGetFeedRequest) DecodeBare(b *bin.Buffer) error {
 	if g == nil {
-		return fmt.Errorf("can't decode feed.getFeed#7e76d7d3 to nil")
+		return fmt.Errorf("can't decode feed.getFeed#9be28f71 to nil")
 	}
 	{
 		if err := g.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field flags: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field flags: %w", err)
 		}
 	}
 	g.OffsetToMaxRead = g.Flags.Has(3)
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field filter_id: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field filter_id: %w", err)
 		}
 		g.FilterID = value
 	}
+	if g.Flags.Has(4) {
+		if err := g.Settings.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field settings: %w", err)
+		}
+	}
 	if g.Flags.Has(0) {
 		if err := g.OffsetPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field offset_position: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field offset_position: %w", err)
 		}
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field add_offset: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field add_offset: %w", err)
 		}
 		g.AddOffset = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field limit: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field limit: %w", err)
 		}
 		g.Limit = value
 	}
 	if g.Flags.Has(1) {
 		if err := g.MaxPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field max_position: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field max_position: %w", err)
 		}
 	}
 	if g.Flags.Has(2) {
 		if err := g.MinPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field min_position: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field min_position: %w", err)
 		}
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.getFeed#7e76d7d3: field hash: %w", err)
+			return fmt.Errorf("unable to decode feed.getFeed#9be28f71: field hash: %w", err)
 		}
 		g.Hash = value
 	}
@@ -358,6 +388,24 @@ func (g *FeedGetFeedRequest) GetFilterID() (value int) {
 		return
 	}
 	return g.FilterID
+}
+
+// SetSettings sets value of Settings conditional field.
+func (g *FeedGetFeedRequest) SetSettings(value FeedSourcesSettings) {
+	g.Flags.Set(4)
+	g.Settings = value
+}
+
+// GetSettings returns value of Settings conditional field and
+// boolean which is true if field was set.
+func (g *FeedGetFeedRequest) GetSettings() (value FeedSourcesSettings, ok bool) {
+	if g == nil {
+		return
+	}
+	if !g.Flags.Has(4) {
+		return value, false
+	}
+	return g.Settings, true
 }
 
 // SetOffsetPosition sets value of OffsetPosition conditional field.
@@ -438,7 +486,7 @@ func (g *FeedGetFeedRequest) GetHash() (value int64) {
 	return g.Hash
 }
 
-// FeedGetFeed invokes method feed.getFeed#7e76d7d3 returning error if any.
+// FeedGetFeed invokes method feed.getFeed#9be28f71 returning error if any.
 //
 // See https://core.telegram.org/method/feed.getFeed for reference.
 func (c *Client) FeedGetFeed(ctx context.Context, request *FeedGetFeedRequest) (FeedFeedMessagesClass, error) {

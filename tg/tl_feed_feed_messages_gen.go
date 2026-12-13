@@ -31,14 +31,16 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// FeedFeedMessagesNotModified represents TL type `feed.feedMessagesNotModified#db1a3503`.
+// FeedFeedMessagesNotModified represents TL type `feed.feedMessagesNotModified#c7a196e2`.
 //
 // See https://core.telegram.org/constructor/feed.feedMessagesNotModified for reference.
 type FeedFeedMessagesNotModified struct {
+	// Settings field of FeedFeedMessagesNotModified.
+	Settings FeedSettings
 }
 
 // FeedFeedMessagesNotModifiedTypeID is TL type id of FeedFeedMessagesNotModified.
-const FeedFeedMessagesNotModifiedTypeID = 0xdb1a3503
+const FeedFeedMessagesNotModifiedTypeID = 0xc7a196e2
 
 // construct implements constructor of FeedFeedMessagesClass.
 func (f FeedFeedMessagesNotModified) construct() FeedFeedMessagesClass { return &f }
@@ -57,6 +59,9 @@ func (f *FeedFeedMessagesNotModified) Zero() bool {
 	if f == nil {
 		return true
 	}
+	if !(f.Settings.Zero()) {
+		return false
+	}
 
 	return true
 }
@@ -68,6 +73,13 @@ func (f *FeedFeedMessagesNotModified) String() string {
 	}
 	type Alias FeedFeedMessagesNotModified
 	return fmt.Sprintf("FeedFeedMessagesNotModified%+v", Alias(*f))
+}
+
+// FillFrom fills FeedFeedMessagesNotModified from given interface.
+func (f *FeedFeedMessagesNotModified) FillFrom(from interface {
+	GetSettings() (value FeedSettings)
+}) {
+	f.Settings = from.GetSettings()
 }
 
 // TypeID returns type id in TL schema.
@@ -92,14 +104,19 @@ func (f *FeedFeedMessagesNotModified) TypeInfo() tdp.Type {
 		typ.Null = true
 		return typ
 	}
-	typ.Fields = []tdp.Field{}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Settings",
+			SchemaName: "settings",
+		},
+	}
 	return typ
 }
 
 // Encode implements bin.Encoder.
 func (f *FeedFeedMessagesNotModified) Encode(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't encode feed.feedMessagesNotModified#db1a3503 as nil")
+		return fmt.Errorf("can't encode feed.feedMessagesNotModified#c7a196e2 as nil")
 	}
 	b.PutID(FeedFeedMessagesNotModifiedTypeID)
 	return f.EncodeBare(b)
@@ -108,7 +125,10 @@ func (f *FeedFeedMessagesNotModified) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (f *FeedFeedMessagesNotModified) EncodeBare(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't encode feed.feedMessagesNotModified#db1a3503 as nil")
+		return fmt.Errorf("can't encode feed.feedMessagesNotModified#c7a196e2 as nil")
+	}
+	if err := f.Settings.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode feed.feedMessagesNotModified#c7a196e2: field settings: %w", err)
 	}
 	return nil
 }
@@ -116,10 +136,10 @@ func (f *FeedFeedMessagesNotModified) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (f *FeedFeedMessagesNotModified) Decode(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't decode feed.feedMessagesNotModified#db1a3503 to nil")
+		return fmt.Errorf("can't decode feed.feedMessagesNotModified#c7a196e2 to nil")
 	}
 	if err := b.ConsumeID(FeedFeedMessagesNotModifiedTypeID); err != nil {
-		return fmt.Errorf("unable to decode feed.feedMessagesNotModified#db1a3503: %w", err)
+		return fmt.Errorf("unable to decode feed.feedMessagesNotModified#c7a196e2: %w", err)
 	}
 	return f.DecodeBare(b)
 }
@@ -127,17 +147,32 @@ func (f *FeedFeedMessagesNotModified) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (f *FeedFeedMessagesNotModified) DecodeBare(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't decode feed.feedMessagesNotModified#db1a3503 to nil")
+		return fmt.Errorf("can't decode feed.feedMessagesNotModified#c7a196e2 to nil")
+	}
+	{
+		if err := f.Settings.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode feed.feedMessagesNotModified#c7a196e2: field settings: %w", err)
+		}
 	}
 	return nil
 }
 
-// FeedFeedMessages represents TL type `feed.feedMessages#dcf754b9`.
+// GetSettings returns value of Settings field.
+func (f *FeedFeedMessagesNotModified) GetSettings() (value FeedSettings) {
+	if f == nil {
+		return
+	}
+	return f.Settings
+}
+
+// FeedFeedMessages represents TL type `feed.feedMessages#b5704d14`.
 //
 // See https://core.telegram.org/constructor/feed.feedMessages for reference.
 type FeedFeedMessages struct {
 	// Flags field of FeedFeedMessages.
 	Flags bin.Fields
+	// Settings field of FeedFeedMessages.
+	Settings FeedSettings
 	// MaxPosition field of FeedFeedMessages.
 	//
 	// Use SetMaxPosition and GetMaxPosition helpers.
@@ -159,7 +194,7 @@ type FeedFeedMessages struct {
 }
 
 // FeedFeedMessagesTypeID is TL type id of FeedFeedMessages.
-const FeedFeedMessagesTypeID = 0xdcf754b9
+const FeedFeedMessagesTypeID = 0xb5704d14
 
 // construct implements constructor of FeedFeedMessagesClass.
 func (f FeedFeedMessages) construct() FeedFeedMessagesClass { return &f }
@@ -179,6 +214,9 @@ func (f *FeedFeedMessages) Zero() bool {
 		return true
 	}
 	if !(f.Flags.Zero()) {
+		return false
+	}
+	if !(f.Settings.Zero()) {
 		return false
 	}
 	if !(f.MaxPosition.Zero()) {
@@ -214,6 +252,7 @@ func (f *FeedFeedMessages) String() string {
 
 // FillFrom fills FeedFeedMessages from given interface.
 func (f *FeedFeedMessages) FillFrom(from interface {
+	GetSettings() (value FeedSettings)
 	GetMaxPosition() (value FeedPosition, ok bool)
 	GetMinPosition() (value FeedPosition, ok bool)
 	GetReadMaxPosition() (value FeedPosition, ok bool)
@@ -221,6 +260,7 @@ func (f *FeedFeedMessages) FillFrom(from interface {
 	GetChats() (value []ChatClass)
 	GetUsers() (value []UserClass)
 }) {
+	f.Settings = from.GetSettings()
 	if val, ok := from.GetMaxPosition(); ok {
 		f.MaxPosition = val
 	}
@@ -261,6 +301,10 @@ func (f *FeedFeedMessages) TypeInfo() tdp.Type {
 		return typ
 	}
 	typ.Fields = []tdp.Field{
+		{
+			Name:       "Settings",
+			SchemaName: "settings",
+		},
 		{
 			Name:       "MaxPosition",
 			SchemaName: "max_position",
@@ -308,7 +352,7 @@ func (f *FeedFeedMessages) SetFlags() {
 // Encode implements bin.Encoder.
 func (f *FeedFeedMessages) Encode(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't encode feed.feedMessages#dcf754b9 as nil")
+		return fmt.Errorf("can't encode feed.feedMessages#b5704d14 as nil")
 	}
 	b.PutID(FeedFeedMessagesTypeID)
 	return f.EncodeBare(b)
@@ -317,52 +361,55 @@ func (f *FeedFeedMessages) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (f *FeedFeedMessages) EncodeBare(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't encode feed.feedMessages#dcf754b9 as nil")
+		return fmt.Errorf("can't encode feed.feedMessages#b5704d14 as nil")
 	}
 	f.SetFlags()
 	if err := f.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field flags: %w", err)
+		return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field flags: %w", err)
+	}
+	if err := f.Settings.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field settings: %w", err)
 	}
 	if f.Flags.Has(0) {
 		if err := f.MaxPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field max_position: %w", err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field max_position: %w", err)
 		}
 	}
 	if f.Flags.Has(1) {
 		if err := f.MinPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field min_position: %w", err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field min_position: %w", err)
 		}
 	}
 	if f.Flags.Has(2) {
 		if err := f.ReadMaxPosition.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field read_max_position: %w", err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field read_max_position: %w", err)
 		}
 	}
 	b.PutVectorHeader(len(f.Messages))
 	for idx, v := range f.Messages {
 		if v == nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field messages element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field messages element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field messages element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field messages element with index %d: %w", idx, err)
 		}
 	}
 	b.PutVectorHeader(len(f.Chats))
 	for idx, v := range f.Chats {
 		if v == nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field chats element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field chats element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field chats element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field chats element with index %d: %w", idx, err)
 		}
 	}
 	b.PutVectorHeader(len(f.Users))
 	for idx, v := range f.Users {
 		if v == nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field users element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field users element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode feed.feedMessages#dcf754b9: field users element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode feed.feedMessages#b5704d14: field users element with index %d: %w", idx, err)
 		}
 	}
 	return nil
@@ -371,10 +418,10 @@ func (f *FeedFeedMessages) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (f *FeedFeedMessages) Decode(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't decode feed.feedMessages#dcf754b9 to nil")
+		return fmt.Errorf("can't decode feed.feedMessages#b5704d14 to nil")
 	}
 	if err := b.ConsumeID(FeedFeedMessagesTypeID); err != nil {
-		return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: %w", err)
+		return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: %w", err)
 	}
 	return f.DecodeBare(b)
 }
@@ -382,32 +429,37 @@ func (f *FeedFeedMessages) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 	if f == nil {
-		return fmt.Errorf("can't decode feed.feedMessages#dcf754b9 to nil")
+		return fmt.Errorf("can't decode feed.feedMessages#b5704d14 to nil")
 	}
 	{
 		if err := f.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field flags: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field flags: %w", err)
+		}
+	}
+	{
+		if err := f.Settings.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field settings: %w", err)
 		}
 	}
 	if f.Flags.Has(0) {
 		if err := f.MaxPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field max_position: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field max_position: %w", err)
 		}
 	}
 	if f.Flags.Has(1) {
 		if err := f.MinPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field min_position: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field min_position: %w", err)
 		}
 	}
 	if f.Flags.Has(2) {
 		if err := f.ReadMaxPosition.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field read_max_position: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field read_max_position: %w", err)
 		}
 	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field messages: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field messages: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -416,7 +468,7 @@ func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessage(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field messages: %w", err)
+				return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field messages: %w", err)
 			}
 			f.Messages = append(f.Messages, value)
 		}
@@ -424,7 +476,7 @@ func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field chats: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field chats: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -433,7 +485,7 @@ func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeChat(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field chats: %w", err)
+				return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field chats: %w", err)
 			}
 			f.Chats = append(f.Chats, value)
 		}
@@ -441,7 +493,7 @@ func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field users: %w", err)
+			return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field users: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -450,12 +502,20 @@ func (f *FeedFeedMessages) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeUser(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode feed.feedMessages#dcf754b9: field users: %w", err)
+				return fmt.Errorf("unable to decode feed.feedMessages#b5704d14: field users: %w", err)
 			}
 			f.Users = append(f.Users, value)
 		}
 	}
 	return nil
+}
+
+// GetSettings returns value of Settings field.
+func (f *FeedFeedMessages) GetSettings() (value FeedSettings) {
+	if f == nil {
+		return
+	}
+	return f.Settings
 }
 
 // SetMaxPosition sets value of MaxPosition conditional field.
@@ -569,8 +629,8 @@ const FeedFeedMessagesClassName = "feed.FeedMessages"
 //	    panic(err)
 //	}
 //	switch v := g.(type) {
-//	case *tg.FeedFeedMessagesNotModified: // feed.feedMessagesNotModified#db1a3503
-//	case *tg.FeedFeedMessages: // feed.feedMessages#dcf754b9
+//	case *tg.FeedFeedMessagesNotModified: // feed.feedMessagesNotModified#c7a196e2
+//	case *tg.FeedFeedMessages: // feed.feedMessages#b5704d14
 //	default: panic(v)
 //	}
 type FeedFeedMessagesClass interface {
@@ -590,6 +650,9 @@ type FeedFeedMessagesClass interface {
 	String() string
 	// Zero returns true if current object has a zero value.
 	Zero() bool
+
+	// Settings field of FeedFeedMessagesNotModified.
+	GetSettings() (value FeedSettings)
 
 	// AsModified tries to map FeedFeedMessagesClass to FeedFeedMessages.
 	AsModified() (*FeedFeedMessages, bool)
@@ -613,14 +676,14 @@ func DecodeFeedFeedMessages(buf *bin.Buffer) (FeedFeedMessagesClass, error) {
 	}
 	switch id {
 	case FeedFeedMessagesNotModifiedTypeID:
-		// Decoding feed.feedMessagesNotModified#db1a3503.
+		// Decoding feed.feedMessagesNotModified#c7a196e2.
 		v := FeedFeedMessagesNotModified{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode FeedFeedMessagesClass: %w", err)
 		}
 		return &v, nil
 	case FeedFeedMessagesTypeID:
-		// Decoding feed.feedMessages#dcf754b9.
+		// Decoding feed.feedMessages#b5704d14.
 		v := FeedFeedMessages{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode FeedFeedMessagesClass: %w", err)

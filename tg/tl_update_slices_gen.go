@@ -2222,6 +2222,32 @@ func (s UpdateClassArray) AsUpdateReadFeed() (to UpdateReadFeedArray) {
 	return to
 }
 
+// AsUpdateSimBindState returns copy with only UpdateSimBindState constructors.
+func (s UpdateClassArray) AsUpdateSimBindState() (to UpdateSimBindStateArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateSimBindState)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsUpdateForYouSettings returns copy with only UpdateForYouSettings constructors.
+func (s UpdateClassArray) AsUpdateForYouSettings() (to UpdateForYouSettingsArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateForYouSettings)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
 // UpdateNewMessageArray is adapter for slice of UpdateNewMessage.
 type UpdateNewMessageArray []UpdateNewMessage
 
@@ -15760,6 +15786,170 @@ func (s *UpdateReadFeedArray) PopFirst() (v UpdateReadFeed, ok bool) {
 
 // Pop returns last element of slice (if exists) and deletes it.
 func (s *UpdateReadFeedArray) Pop() (v UpdateReadFeed, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateSimBindStateArray is adapter for slice of UpdateSimBindState.
+type UpdateSimBindStateArray []UpdateSimBindState
+
+// Sort sorts slice of UpdateSimBindState.
+func (s UpdateSimBindStateArray) Sort(less func(a, b UpdateSimBindState) bool) UpdateSimBindStateArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateSimBindState.
+func (s UpdateSimBindStateArray) SortStable(less func(a, b UpdateSimBindState) bool) UpdateSimBindStateArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateSimBindState.
+func (s UpdateSimBindStateArray) Retain(keep func(x UpdateSimBindState) bool) UpdateSimBindStateArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateSimBindStateArray) First() (v UpdateSimBindState, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateSimBindStateArray) Last() (v UpdateSimBindState, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateSimBindStateArray) PopFirst() (v UpdateSimBindState, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateSimBindState
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateSimBindStateArray) Pop() (v UpdateSimBindState, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateForYouSettingsArray is adapter for slice of UpdateForYouSettings.
+type UpdateForYouSettingsArray []UpdateForYouSettings
+
+// Sort sorts slice of UpdateForYouSettings.
+func (s UpdateForYouSettingsArray) Sort(less func(a, b UpdateForYouSettings) bool) UpdateForYouSettingsArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateForYouSettings.
+func (s UpdateForYouSettingsArray) SortStable(less func(a, b UpdateForYouSettings) bool) UpdateForYouSettingsArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateForYouSettings.
+func (s UpdateForYouSettingsArray) Retain(keep func(x UpdateForYouSettings) bool) UpdateForYouSettingsArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateForYouSettingsArray) First() (v UpdateForYouSettings, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateForYouSettingsArray) Last() (v UpdateForYouSettings, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateForYouSettingsArray) PopFirst() (v UpdateForYouSettings, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateForYouSettings
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateForYouSettingsArray) Pop() (v UpdateForYouSettings, ok bool) {
 	if s == nil || len(*s) < 1 {
 		return
 	}
