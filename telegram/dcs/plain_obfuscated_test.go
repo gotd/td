@@ -3,6 +3,7 @@ package dcs
 import (
 	"context"
 	"net"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,4 +64,53 @@ func TestPlainObfuscatedDirect(t *testing.T) {
 	// codec prefix on the wire.
 	a.Equal(codec.Abridged{}.ObfuscatedTag(), got.meta.Protocol)
 	a.Equal(uint16(2), got.meta.DC)
+}
+
+func TestPlainDeduplicatesEndpointsAndNoIPv6(t *testing.T) {
+	a := require.New(t)
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	a.NoError(err)
+	defer func() { _ = ln.Close() }()
+
+	go func() {
+		for {
+			conn, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			_, _, _ = obfuscated2.Accept(conn, nil)
+			_ = conn.Close()
+		}
+	}()
+
+	addr := ln.Addr().(*net.TCPAddr)
+	var dials atomic.Int32
+	var d net.Dialer
+
+	r := Plain(PlainOptions{
+		Protocol:   transport.Abridged,
+		Obfuscated: true,
+		NoIPv6:     true,
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			dials.Add(1)
+			return d.DialContext(ctx, network, address)
+		},
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// Mirror dcs.Prod() where the same IPv4 IP:Port appears both with and
+	// without Static: true alongside an IPv6 candidate.
+	conn, err := r.Primary(ctx, 2, List{
+		Options: []tg.DCOption{
+			{ID: 2, IPAddress: addr.IP.String(), Port: addr.Port},
+			{ID: 2, Static: true, IPAddress: addr.IP.String(), Port: addr.Port},
+			{ID: 2, Ipv6: true, IPAddress: "2001:db8::1", Port: addr.Port},
+		},
+	})
+	a.NoError(err)
+	_ = conn.Close()
+	a.Equal(int32(1), dials.Load(), "identical endpoints must not be dialed twice and IPv6 must be filtered")
 }
