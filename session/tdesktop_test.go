@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gotd/td/bin"
 	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/session/tdesktop"
-	"github.com/gotd/td/telegram/dcs"
 )
 
 func TestTDesktopSession(t *testing.T) {
@@ -32,7 +32,36 @@ func TestTDesktopSession(t *testing.T) {
 			Config: Config{
 				ThisDC: 2,
 			},
-			Addr:      findDCAddr(dcs.Prod().Options, 2),
+			Addr:      "149.154.167.41:443",
+			AuthKey:   key[:],
+			AuthKeyID: keyID[:],
+		}, false},
+		{"SkipsIPv6AndIncludesPort", tdesktop.Account{
+			Authorization: tdesktop.MTPAuthorization{
+				MainDC: 2,
+				Keys: map[int]crypto.Key{
+					2: key,
+				},
+			},
+			Config: tdesktop.MTPConfig{
+				DCOptions: tdesktop.MTPDCOptions{
+					Options: []tdesktop.MTPDCOption{
+						{ID: 2, Flags: bin.Fields(1), IP: "2001:67c:4e8:f002::a", Port: 443},
+						{ID: 2, IP: "149.154.167.50", Port: 8443},
+					},
+				},
+			},
+		}, &Data{
+			DC: 2,
+			Config: mapConfig(2, tdesktop.MTPConfig{
+				DCOptions: tdesktop.MTPDCOptions{
+					Options: []tdesktop.MTPDCOption{
+						{ID: 2, Flags: bin.Fields(1), IP: "2001:67c:4e8:f002::a", Port: 443},
+						{ID: 2, IP: "149.154.167.50", Port: 8443},
+					},
+				},
+			}),
+			Addr:      "149.154.167.50:8443",
 			AuthKey:   key[:],
 			AuthKeyID: keyID[:],
 		}, false},

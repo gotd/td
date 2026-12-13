@@ -3,6 +3,7 @@ package session
 import (
 	"bytes"
 	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -36,6 +37,12 @@ func TestStringSession(t *testing.T) {
 		wantErr bool
 	}{
 		{"IPv4", based(ipv4), &Data{
+			DC:        2,
+			Addr:      "192.168.0.1:443",
+			AuthKey:   authKey.Value[:],
+			AuthKeyID: authKey.ID[:],
+		}, false},
+		{"IPv4UnpaddedAndTrimmed", "  " + strings.TrimRight(based(ipv4), "=") + "\n", &Data{
 			DC:        2,
 			Addr:      "192.168.0.1:443",
 			AuthKey:   authKey.Value[:],
