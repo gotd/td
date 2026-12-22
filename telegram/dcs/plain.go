@@ -25,19 +25,24 @@ type plain struct {
 	rand         io.Reader
 	network      string
 	noObfuscated bool
+	noIPv6       bool
 	obfuscated   bool
 	preferIPv6   bool
 }
 
 func (p plain) Primary(ctx context.Context, dc int, list List) (transport.Conn, error) {
 	candidates := FindPrimaryDCs(list.Options, dc, p.preferIPv6)
-	if p.noObfuscated {
+	if p.noObfuscated || p.noIPv6 {
 		n := 0
 		for _, x := range candidates {
-			if !x.TCPObfuscatedOnly {
-				candidates[n] = x
-				n++
+			if p.noObfuscated && x.TCPObfuscatedOnly {
+				continue
 			}
+			if p.noIPv6 && x.Ipv6 {
+				continue
+			}
+			candidates[n] = x
+			n++
 		}
 		candidates = candidates[:n]
 	}
@@ -49,7 +54,7 @@ func (p plain) MediaOnly(ctx context.Context, dc int, list List) (transport.Conn
 	// Filter (in place) from SliceTricks.
 	n := 0
 	for _, x := range candidates {
-		if x.MediaOnly {
+		if x.MediaOnly && (!p.noIPv6 || !x.Ipv6) {
 			candidates[n] = x
 			n++
 		}
@@ -62,7 +67,7 @@ func (p plain) CDN(ctx context.Context, dc int, list List) (transport.Conn, erro
 	// Filter (in place) from SliceTricks.
 	n := 0
 	for _, x := range candidates {
-		if x.CDN {
+		if x.CDN && (!p.noIPv6 || !x.Ipv6) {
 			candidates[n] = x
 			n++
 		}
@@ -146,7 +151,37 @@ func (p plain) dialTransport(ctx context.Context, test bool, dc tg.DCOption) (_ 
 	return transportConn, nil
 }
 
+type dcEndpointKey struct {
+	ip     string
+	port   int
+	tcpo   bool
+	secret string
+}
+
+func dedupDCs(opts []tg.DCOption) []tg.DCOption {
+	if len(opts) <= 1 {
+		return opts
+	}
+	seen := make(map[dcEndpointKey]struct{}, len(opts))
+	out := make([]tg.DCOption, 0, len(opts))
+	for _, opt := range opts {
+		k := dcEndpointKey{
+			ip:     opt.IPAddress,
+			port:   opt.Port,
+			tcpo:   opt.TCPObfuscatedOnly,
+			secret: string(opt.Secret),
+		}
+		if _, ok := seen[k]; ok {
+			continue
+		}
+		seen[k] = struct{}{}
+		out = append(out, opt)
+	}
+	return out
+}
+
 func (p plain) connect(ctx context.Context, dc int, test bool, dcOptions []tg.DCOption) (transport.Conn, error) {
+	dcOptions = dedupDCs(dcOptions)
 	switch len(dcOptions) {
 	case 0:
 		return nil, errors.Errorf("no addresses for DC %d", dc)
@@ -216,6 +251,8 @@ type PlainOptions struct {
 	Network string
 	// NoObfuscated denotes to filter out TCP Obfuscated Only DCs.
 	NoObfuscated bool
+	// NoIPv6 denotes to filter out IPv6 DCs.
+	NoIPv6 bool
 	// Obfuscated enables transport obfuscation (Obfuscated2) for all
 	// connections, not only for TCP-obfuscated-only DCs.
 	//
@@ -253,6 +290,7 @@ func Plain(opts PlainOptions) Resolver {
 		rand:         opts.Rand,
 		network:      opts.Network,
 		noObfuscated: opts.NoObfuscated,
+		noIPv6:       opts.NoIPv6,
 		obfuscated:   opts.Obfuscated,
 		preferIPv6:   opts.PreferIPv6,
 	}
