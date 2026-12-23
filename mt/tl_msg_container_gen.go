@@ -139,7 +139,7 @@ func (m *MsgContainer) DecodeBare(b *bin.Buffer) error {
 		return fmt.Errorf("can't decode msg_container#73f1f8dc to nil")
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode msg_container#73f1f8dc: field messages: %w", err)
 		}

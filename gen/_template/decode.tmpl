@@ -28,7 +28,7 @@ func ({{ $s.Receiver }} *{{ $s.Name }}) DecodeBare({{ $s.BufArg }} *bin.Buffer) 
             {
         {{- end }}
         {{- if $f.Vector }}
-            headerLen, err := {{ if $f.BareVector }}{{ $s.BufArg }}.Int(){{ else }}{{ $s.BufArg }}.VectorHeader(){{ end }}
+            headerLen, err := {{ if $f.BareVector }}{{ $s.BufArg }}.BareVectorHeader(){{ else }}{{ $s.BufArg }}.VectorHeader(){{ end }}
             if err != nil {
                 return fmt.Errorf("unable to decode {{ $s.RawType }}: field {{ $f.RawName }}: %w", err)
             }

@@ -107,11 +107,8 @@ func (b *Buffer) ConsumeID(id uint32) error {
 	return nil
 }
 
-// VectorHeader decodes vector length from Buffer.
-func (b *Buffer) VectorHeader() (int, error) {
-	if err := b.ConsumeID(TypeVector); err != nil {
-		return 0, err
-	}
+// BareVectorHeader decodes bare vector length from Buffer.
+func (b *Buffer) BareVectorHeader() (int, error) {
 	n, err := b.Int()
 	if err != nil {
 		return 0, err
@@ -123,6 +120,14 @@ func (b *Buffer) VectorHeader() (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// VectorHeader decodes vector length from Buffer.
+func (b *Buffer) VectorHeader() (int, error) {
+	if err := b.ConsumeID(TypeVector); err != nil {
+		return 0, err
+	}
+	return b.BareVectorHeader()
 }
 
 // String decodes string from Buffer.

@@ -189,7 +189,7 @@ func (a *AccessPointRule) DecodeBare(b *bin.Buffer) error {
 		a.DCID = value
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode accessPointRule#4679b65f: field ips: %w", err)
 		}
