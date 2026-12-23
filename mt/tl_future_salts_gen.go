@@ -173,7 +173,7 @@ func (f *FutureSalts) DecodeBare(b *bin.Buffer) error {
 		f.Now = value
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode future_salts#ae500895: field salts: %w", err)
 		}
