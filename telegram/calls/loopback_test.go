@@ -1,7 +1,6 @@
 package calls
 
 import (
-	"sync"
 	"testing"
 	"time"
 
@@ -63,19 +62,26 @@ func TestConnLoopback(t *testing.T) {
 	caller.OnConnected(func() { close(callerUp) })
 	callee.OnConnected(func() { close(calleeUp) })
 
-	// The callee reports the caller's forwarded audio track.
-	gotRTP := make(chan struct{})
-	var once sync.Once
-	callee.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		if track.Kind() != webrtc.RTPCodecTypeAudio {
-			return
-		}
-		go func() {
-			if _, _, err := track.ReadRTP(); err == nil {
-				once.Do(func() { close(gotRTP) })
+	// Read the first audio packet received by each peer.
+	type audioResult struct {
+		packet *rtp.Packet
+		err    error
+	}
+	readAudio := func(c *Conn) <-chan audioResult {
+		received := make(chan audioResult, 1)
+		c.OnTrack(func(track *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
+			if track.Kind() != webrtc.RTPCodecTypeAudio {
+				return
 			}
-		}()
-	})
+			go func() {
+				packet, _, err := track.ReadRTP()
+				received <- audioResult{packet: packet, err: err}
+			}()
+		})
+		return received
+	}
+	atCaller := readAudio(caller)
+	atCallee := readAudio(callee)
 
 	require.NoError(t, caller.open(nil))
 	require.NoError(t, callee.open(nil))
@@ -85,30 +91,36 @@ func TestConnLoopback(t *testing.T) {
 	waitClosed(t, callerUp, 30*time.Second, "caller never connected")
 	waitClosed(t, calleeUp, 30*time.Second, "callee never connected")
 
-	// Push audio from the caller until the callee receives a packet.
-	stop := make(chan struct{})
-	defer close(stop)
-	go func() {
-		ticker := time.NewTicker(20 * time.Millisecond)
-		defer ticker.Stop()
-		var seq uint16
-		var ts uint32
-		for {
-			select {
-			case <-stop:
-				return
-			case <-ticker.C:
-			}
+	// Transport connectivity can precede channel negotiation.
+	// Send audio until both peers receive RTP with the other peer's SSRC.
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	timeout := time.After(30 * time.Second)
+	var seq uint16
+	var ts uint32
+	for atCaller != nil || atCallee != nil {
+		select {
+		case <-timeout:
+			t.Fatalf("missing audio RTP: caller=%t, callee=%t", atCaller != nil, atCallee != nil)
+		case got := <-atCaller:
+			require.NoError(t, got.err)
+			require.Equal(t, callee.AudioSSRC(), got.packet.SSRC)
+			atCaller = nil
+		case got := <-atCallee:
+			require.NoError(t, got.err)
+			require.Equal(t, caller.AudioSSRC(), got.packet.SSRC)
+			atCallee = nil
+		case <-ticker.C:
 			seq++
 			ts += 960
-			_ = caller.AudioTrack().WriteRTP(&rtp.Packet{
-				Header:  rtp.Header{Version: 2, PayloadType: 111, SequenceNumber: seq, Timestamp: ts},
-				Payload: make([]byte, 60),
-			})
+			for _, src := range []*Conn{caller, callee} {
+				require.NoError(t, src.AudioTrack().WriteRTP(&rtp.Packet{
+					Header:  rtp.Header{Version: 2, PayloadType: 111, SequenceNumber: seq, Timestamp: ts},
+					Payload: make([]byte, 60),
+				}))
+			}
 		}
-	}()
-
-	waitClosed(t, gotRTP, 30*time.Second, "callee never received audio RTP")
+	}
 }
 
 func waitClosed(t *testing.T, ch <-chan struct{}, d time.Duration, msg string) {
