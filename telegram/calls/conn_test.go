@@ -65,30 +65,27 @@ func TestConnOnSignal(t *testing.T) {
 	require.Error(t, c.onSignal([]byte(`not json`)))
 }
 
-// TestConnHandleNegotiate exercises the negotiation path without a live
-// transport: with DTLS not yet started, maybeCreateChannels returns early, so
-// no pion transport is needed.
+// TestConnHandleNegotiate verifies that an early offer and its
+// retransmission remain pending until DTLS is ready.
 func TestConnHandleNegotiate(t *testing.T) {
-	c := newConn(true, log.For(log.Nop))
+	c := newConn(false, log.For(log.Nop))
 	c.neg = newContentNegotiation()
-	c.addTracks()
+	c.emit = func(data []byte) {
+		t.Errorf("unexpected response before DTLS is ready: %s", data)
+	}
 
-	var emitted [][]byte
-	c.emit = func(b []byte) { emitted = append(emitted, b) }
-
-	msg, err := jsonMarshal(negotiateChannelsMessage{
+	offer := &negotiateChannelsMessage{
 		Type:       typeNegotiateChannels,
 		ExchangeID: "999",
-		Contents:   []mediaContent{{Type: "audio", Ssrc: "5000"}},
-	})
+		Contents:   []mediaContent{audioContent(5000)},
+	}
+	data, err := jsonMarshal(offer)
 	require.NoError(t, err)
 
-	require.NoError(t, c.onSignal(msg))
-	require.True(t, c.negotiated)
-	require.Equal(t, uint32(5000), c.neg.peerAudioSSRC())
-	require.Len(t, emitted, 1, "expected an answer to be emitted")
-
-	// A second negotiate is ignored once negotiated.
-	require.NoError(t, c.onSignal(msg))
-	require.Len(t, emitted, 1)
+	for range 2 {
+		require.NoError(t, c.onSignal(data))
+		require.Equal(t, offer, c.pendingOffer)
+		require.Nil(t, c.neg.localOffer)
+		require.Nil(t, c.neg.localAnswer)
+	}
 }
