@@ -94,17 +94,33 @@ func (b *Builder) fixEntities(msg string, entities []tg.MessageEntityClass) (str
 	// Trim this block.
 	trimmed := strings.TrimRightFunc(lastBlock, unicode.IsSpace)
 
-	// If there are a difference, we should change length of the all entities.
+	// If there are a difference, we should cut all entities at the new end of message.
 	if length >= len(lastBlock) && len(trimmed) != len(lastBlock) {
-		length := ComputeLength(trimmed)
-		for idx := range entities[b.lastFormatIndex:] {
-			setLength(idx, length, entities[b.lastFormatIndex:])
-		}
-
 		msg = msg[:offset+len(trimmed)]
+		entities = cutEntities(entities, ComputeLength(msg))
 	}
 
 	return msg, entities
+}
+
+// cutEntities shortens entities that go beyond the given end of message and
+// removes entities that start at or after it.
+//
+// Nested entities may end at the same point, so it is not enough to check only the last one.
+func cutEntities(entities []tg.MessageEntityClass, end int) []tg.MessageEntityClass {
+	n := 0
+	for _, e := range entities {
+		offset := e.GetOffset()
+		if offset >= end {
+			continue
+		}
+		entities[n] = e
+		if offset+e.GetLength() > end {
+			setLength(n, end-offset, entities)
+		}
+		n++
+	}
+	return entities[:n]
 }
 
 // Raw returns raw result and resets builder without fixing spaces.
