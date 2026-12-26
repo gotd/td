@@ -70,9 +70,14 @@ const maxSafePrimes = 8
 // not tested again on every key exchange, SRP check and call. Only primes that
 // passed are kept. TDLib does the same, see DhCache:
 // https://github.com/tdlib/td/blob/master/td/telegram/DhCache.cpp.
-var safePrimes struct {
+var safePrimes = struct {
 	mux    sync.RWMutex
 	primes []*big.Int
+}{
+	// dhPrime (see dh_prime.go) is the fixed Telegram prime; pre-seeding it
+	// skips the expensive Miller-Rabin test on every handshake, which matters
+	// under wasm.
+	primes: []*big.Int{dhPrime},
 }
 
 func isSafePrime(p *big.Int) bool {
