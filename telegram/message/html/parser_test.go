@@ -140,6 +140,44 @@ func TestHTML(t *testing.T) {
 	}
 }
 
+func TestHTMLTrimSpace(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		html     string
+		msg      string
+		entities []tg.MessageEntityClass
+	}{
+		{
+			name: "Siblings",
+			html: "<b>Output</b>\n<pre>line 1\nline 2\n</pre>",
+			msg:  "Output\nline 1\nline 2",
+			entities: []tg.MessageEntityClass{
+				&tg.MessageEntityBold{Offset: 0, Length: 6},
+				&tg.MessageEntityPre{Offset: 7, Length: 13},
+			},
+		},
+		{
+			name: "Nested",
+			html: "<b>hello <i>world </i></b>",
+			msg:  "hello world",
+			entities: []tg.MessageEntityClass{
+				&tg.MessageEntityBold{Offset: 0, Length: 11},
+				&tg.MessageEntityItalic{Offset: 6, Length: 5},
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a := require.New(t)
+
+			b := entity.Builder{}
+			a.NoError(HTML(strings.NewReader(tt.html), &b, Options{}))
+			msg, entities := b.Complete()
+			a.Equal(tt.msg, msg)
+			a.Equal(tt.entities, entities)
+		})
+	}
+}
+
 func TestIssue525(t *testing.T) {
 	test := func(text string, expected []tg.MessageEntityClass) func(t *testing.T) {
 		return func(t *testing.T) {
