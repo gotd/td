@@ -3,6 +3,8 @@ package rpc
 import (
 	"context"
 	"fmt"
+	"io"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -156,7 +158,15 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 	}()
 
 	// Start retrying.
-	sent, err := e.retryUntilAck(retryCtx, req)
+	sent, err := e.retryUntilAck(ctx, retryCtx, done, req)
+	select {
+	case <-done:
+		// Result arrived concurrently with retry exit (e.g. peer close or
+		// cancellation immediately after replying), prefer it.
+		logger.Debug(ctx, "Result received", log.Error(resultErr))
+		return resultErr
+	default:
+	}
 	var limitErr *RetryLimitReachedErr
 	switch {
 	case errors.As(err, &limitErr):
@@ -171,6 +181,28 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 			log.Int("retries", limitErr.Retries),
 		)
 		sent = true
+	case err != nil && ctx.Err() != nil && errors.Is(err, retryCtx.Err()):
+		// Caller canceled ctx before the request was acknowledged (the
+		// handler-cancel case closed done first and returned above). Handle
+		// caller cancellation directly instead of entering the post-ack select,
+		// where a concurrent e.reqCtx close could misreport an unacknowledged
+		// call as ErrResultLost.
+		logger.Debug(ctx, "Context done before ack", log.Bool("sent", sent), log.Error(ctx.Err()))
+		if !sent {
+			return ctx.Err()
+		}
+		if e.reqCtx.Err() == nil {
+			e.mux.Lock()
+			e.rpc[req.MsgID] = func(b *bin.Buffer, e error) error { return nil }
+			e.mux.Unlock()
+
+			if dropErr := e.drop(req); dropErr != nil {
+				logger.Info(ctx, "Failed to drop request", log.Error(dropErr))
+			} else {
+				logger.Debug(ctx, "Request dropped")
+			}
+		}
+		return ctx.Err()
 	case err != nil && !errors.Is(err, retryCtx.Err()):
 		// If the retryCtx was canceled, then one of two things happened:
 		//   1. User canceled the parent context.
@@ -185,6 +217,12 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 
 	select {
 	case <-ctx.Done():
+		select {
+		case <-done:
+			// Result arrived concurrently with cancellation, prefer it.
+			return resultErr
+		default:
+		}
 		logger.Debug(ctx, "Context done before result", log.Bool("sent", sent), log.Error(ctx.Err()))
 		if !sent {
 			return ctx.Err()
@@ -214,6 +252,13 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 			return resultErr
 		default:
 		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			// Caller canceled concurrently with close (including after reaching
+			// the retry limit): report caller cancellation instead of
+			// ErrResultLost, and skip drop because the engine is already closing.
+			logger.Debug(ctx, "Context done concurrently with engine close", log.Bool("sent", sent), log.Error(ctxErr))
+			return ctxErr
+		}
 		// Request was acknowledged by the server, but the response was not
 		// received before close: the server may have already processed it,
 		// so resending is not safe. Report plain context error, callers
@@ -226,11 +271,39 @@ func (e *Engine) Do(ctx context.Context, req Request) error {
 	}
 }
 
+// preSendErr marks local errors produced before calling the underlying
+// transport send (e.g. request encoding/encryption), so they are never
+// misclassified as transport close errors even if they wrap io.EOF or
+// net.ErrClosed.
+type preSendErr interface {
+	IsPreSend() bool
+}
+
+// isTransportCloseErr reports whether err is a transport close/cancellation
+// error (as opposed to an encoding or application error) that should be
+// classified as ErrEngineClosed / ErrResultLost after ForceClose.
+func isTransportCloseErr(err error) bool {
+	var pre preSendErr
+	if errors.As(err, &pre) && pre.IsPreSend() {
+		return false
+	}
+	return errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, io.ErrClosedPipe) ||
+		errors.Is(err, io.EOF) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded)
+}
+
 // retryUntilAck resends the request to the server until request is
 // acknowledged.
 //
 // Returns nil if acknowledge was received or error otherwise.
-func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err error) {
+func (e *Engine) retryUntilAck(
+	callerCtx context.Context,
+	ctx context.Context,
+	done <-chan struct{},
+	req Request,
+) (sent bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -242,9 +315,43 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 
 	defer e.removeAck(req.MsgID)
 
+	// classifySendErr normalizes send errors shared by the initial attempt and
+	// retries:
+	//   1. Prefer an already-arrived result/error over any send error.
+	//   2. Prefer caller context cancellation/deadline over teardown noise.
+	//   3. On force-close with a transport close/cancel error, return nil if
+	//      the server already acknowledged the request (so Do reports
+	//      ErrResultLost instead of retryable ErrEngineClosed), or
+	//      ErrEngineClosed if unacknowledged.
+	//   4. Preserve unrelated errors (e.g. encoding failures) untouched.
+	classifySendErr := func(sendErr error, alreadySent bool, wrapSend bool) (bool, error) {
+		select {
+		case <-done:
+			return true, nil
+		default:
+		}
+		if callerErr := callerCtx.Err(); callerErr != nil {
+			return alreadySent, callerErr
+		}
+		if e.reqCtx.Err() != nil && isTransportCloseErr(sendErr) {
+			select {
+			case <-ackChan:
+				logger.Debug(ctx, "Acknowledged")
+				return true, nil
+			default:
+				return alreadySent, errors.Wrap(context.Cause(e.reqCtx), "engine forcibly closed")
+			}
+		}
+		if wrapSend {
+			return alreadySent, errors.Wrap(sendErr, "send")
+		}
+		logger.Error(ctx, "Retry failed", log.Error(sendErr))
+		return alreadySent, sendErr
+	}
+
 	// Encoding request.
 	if err := e.send(ctx, req.MsgID, req.SeqNo, req.Input); err != nil {
-		return false, errors.Wrap(err, "send")
+		return classifySendErr(err, false, true)
 	}
 	sentAt := e.clock.Now()
 
@@ -257,6 +364,15 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 			case <-ctx.Done():
 				return ctx.Err()
 			case <-e.reqCtx.Done():
+				select {
+				case <-done:
+					// Result arrived concurrently with close, prefer it.
+					return nil
+				default:
+				}
+				if callerErr := callerCtx.Err(); callerErr != nil {
+					return callerErr
+				}
 				select {
 				case <-ackChan:
 					// Acknowledge arrived concurrently with close, prefer it.
@@ -284,12 +400,8 @@ func (e *Engine) retryUntilAck(ctx context.Context, req Request) (sent bool, err
 
 				logger.Debug(ctx, "Acknowledge timed out, performing retry")
 				if err := e.send(ctx, req.MsgID, req.SeqNo, req.Input); err != nil {
-					if errors.Is(err, context.Canceled) {
-						return nil
-					}
-
-					logger.Error(ctx, "Retry failed", log.Error(err))
-					return err
+					_, classified := classifySendErr(err, true, false)
+					return classified
 				}
 
 				sentAt = e.clock.Now()
@@ -410,10 +522,20 @@ func (e *Engine) Close() {
 	e.wg.Wait()
 }
 
+// StartForceClose rejects new Do calls and cancels all pending waits without
+// blocking on in-flight send calls. Call Close or ForceClose afterwards once
+// the underlying transport has been closed to wait for all Do calls to finish.
+func (e *Engine) StartForceClose() {
+	e.mux.Lock()
+	e.closed = true
+	e.mux.Unlock()
+	e.reqCancel(ErrEngineClosed)
+}
+
 // ForceClose forcibly closes the engine.
 // All pending requests will be canceled.
 // All Do method calls of closed engine will return ErrEngineClosed error.
 func (e *Engine) ForceClose() {
-	e.reqCancel(ErrEngineClosed)
+	e.StartForceClose()
 	e.Close()
 }

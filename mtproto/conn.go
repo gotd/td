@@ -3,6 +3,7 @@ package mtproto
 import (
 	"context"
 	"io"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -263,12 +264,41 @@ func (c *Conn) closeConn() {
 	ctx := context.Background()
 	c.log.Debug(ctx, "Closing")
 
-	// Close RPC Engine.
-	c.rpc.ForceClose()
+	// Reject new RPCs and cancel pending waits before closing the transport so
+	// any blocked Write/Read unblocks before ForceClose waits on in-flight Do
+	// calls.
+	c.rpc.StartForceClose()
 	// Close connection.
 	if err := c.conn.Close(); err != nil {
 		c.log.Debug(ctx, "Failed to cleanup connection", log.Error(err))
 	}
+	// Wait for in-flight RPC calls to finish.
+	c.rpc.ForceClose()
+}
+
+// isBindCloseErr reports whether an error returned by initial bindTempAuthKey
+// is a secondary cancellation/close error produced when the group, RPC engine,
+// or transport shuts down, rather than a semantic bind error (such as PFS
+// sentinels or RPC errors).
+func isBindCloseErr(err error) bool {
+	return errors.Is(err, context.Canceled) ||
+		errors.Is(err, rpc.ErrEngineClosed) ||
+		errors.Is(err, rpc.ErrResultLost) ||
+		errors.Is(err, net.ErrClosed) ||
+		errors.Is(err, io.ErrClosedPipe)
+}
+
+// normalizeBindError maps secondary teardown errors from initial
+// bindTempAuthKey back to the outer context error or the underlying group
+// error (e.g. readLoop io.EOF), while preserving semantic bind errors.
+func normalizeBindError(err, outerErr, gErr error, groupCanceled bool) error {
+	if outerErr != nil && isBindCloseErr(err) {
+		return errors.Wrap(outerErr, "initial temp key bind")
+	}
+	if groupCanceled && outerErr == nil && isBindCloseErr(err) && gErr != nil {
+		return errors.Wrap(gErr, "initial temp key bind")
+	}
+	return errors.Wrap(err, "initial temp key bind")
 }
 
 // Run initializes MTProto connection to server and blocks until disconnection.
@@ -313,16 +343,35 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 			defer close(closed)
 			c.closeConn()
 		})
+		var (
+			waitOnce sync.Once
+			waitErr  error
+		)
+		stopAndWait := func() error {
+			waitOnce.Do(func() {
+				if stopClose() {
+					// The group did not stop yet: cancel tasks and close
+					// connection before waiting.
+					g.Cancel()
+					c.closeConn()
+				} else {
+					// Closed by now, as when it was a goroutine of the group.
+					<-closed
+				}
+				waitErr = g.Wait()
+			})
+			return waitErr
+		}
 		defer func() {
-			if stopClose() {
-				// The group did not stop: a return before Wait.
-				g.Cancel()
-				c.closeConn()
-				return
-			}
-			// Closed by now, as when it was a goroutine of the group.
-			<-closed
+			_ = stopAndWait()
 		}()
+		var ackReady chan struct{}
+		if c.pfs {
+			ackReady = make(chan struct{})
+			g.Go("ackLoop", func(ctx context.Context) error {
+				return c.runAckLoop(ctx, ackReady)
+			})
+		}
 		readStarted := make(chan struct{})
 		g.Go("readLoop", func(ctx context.Context) error {
 			close(readStarted)
@@ -330,11 +379,19 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 		})
 		<-readStarted
 		if c.pfs {
-			// Bind is sent through regular RPC engine and must happen after read
-			// loop starts, otherwise response cannot be consumed.
-			if err := c.bindTempAuthKey(ctx); err != nil {
-				return errors.Wrap(err, "initial temp key bind")
+			// Bind is sent through the regular RPC engine and must happen after
+			// readLoop starts, otherwise the response cannot be consumed.
+			// ackLoop is already draining ackSendChan in pre-bind mode so
+			// odd-seqno messages (e.g. new_session_created in a msg_container)
+			// cannot stall readLoop, while outgoing msgs_ack stays deferred
+			// until binding succeeds.
+			if err := c.bindTempAuthKey(g.Context()); err != nil {
+				outerErr := ctx.Err()
+				groupCanceled := g.Context().Err() != nil
+				gErr := stopAndWait()
+				return normalizeBindError(err, outerErr, gErr, groupCanceled)
 			}
+			close(ackReady)
 		}
 		if c.sessionContinued {
 			// No new_session_created for a continued session: report the
@@ -346,7 +403,9 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 			}
 		}
 		g.Go("pingLoop", c.pingLoop)
-		g.Go("ackLoop", c.ackLoop)
+		if !c.pfs {
+			g.Go("ackLoop", c.ackLoop)
+		}
 		if c.saltFetchInterval > 0 {
 			g.Go("saltsLoop", c.saltLoop)
 		}
@@ -372,10 +431,7 @@ func (c *Conn) Run(ctx context.Context, f func(ctx context.Context) error) (rErr
 		case <-bindingLost:
 			stopErr = errors.Wrap(ErrPFSReconnectRequired, "task bindingLost: temporary key binding lost")
 		}
-		if stopErr != nil {
-			g.Cancel()
-		}
-		err := g.Wait()
+		err := stopAndWait()
 		if stopErr != nil && (err == nil || errors.Is(err, context.Canceled)) {
 			err = stopErr
 		}

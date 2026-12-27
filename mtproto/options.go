@@ -128,6 +128,8 @@ type Options struct {
 }
 
 const (
+	defaultAckBatchSize = 20
+	defaultAckInterval  = 15 * time.Second
 	// Telegram recommends short-lived temp keys; we keep 24h as practical
 	// default to balance reconnect frequency and security.
 	defaultTempKeyTTL = 24 * 60 * 60
@@ -159,11 +161,11 @@ func (opt *Options) setDefaults() {
 	if opt.Logger == nil {
 		opt.Logger = log.Nop
 	}
-	if opt.AckBatchSize == 0 {
-		opt.AckBatchSize = 20
+	if opt.AckBatchSize <= 0 {
+		opt.AckBatchSize = defaultAckBatchSize
 	}
-	if opt.AckInterval == 0 {
-		opt.AckInterval = 15 * time.Second
+	if opt.AckInterval <= 0 {
+		opt.AckInterval = defaultAckInterval
 	}
 	if opt.RetryInterval == 0 {
 		opt.RetryInterval = 5 * time.Second
