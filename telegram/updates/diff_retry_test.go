@@ -2,6 +2,7 @@ package updates
 
 import (
 	"context"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gotd/td/rpc"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
@@ -116,6 +118,35 @@ func TestDifferenceNoRetryOnAuthError(t *testing.T) {
 	})
 }
 
+// errResultLost is the error of rpc.Engine for a request whose result was lost
+// with the connection. It also matches context.Canceled.
+var errResultLost = fmt.Errorf("engine forcibly closed: %w: %w", rpc.ErrResultLost, context.Canceled)
+
+// A result lost with the connection is not a cancellation: the difference is
+// requested again, unless the manager itself is stopping.
+func TestDifferenceRetryResultLost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		api := &scriptedDiffAPI{diff: func(n int) (tg.UpdatesDifferenceClass, error) {
+			if n == 1 {
+				return nil, errResultLost
+			}
+			return &tg.UpdatesDifferenceEmpty{Date: 1}, nil
+		}}
+		stop := runState(t, newShortTestState(t, api, nopUpdateHandler()))
+		defer stop()
+
+		synctest.Wait()
+		require.EqualValues(t, 1, api.calls.Load())
+		time.Sleep(time.Second)
+		synctest.Wait()
+		require.EqualValues(t, 2, api.calls.Load())
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	require.False(t, retryableDiffError(ctx, errResultLost), "no retry on shutdown")
+}
+
 // PERSISTENT_TIMESTAMP_INVALID resets the common state from updates.getState
 // and reports the lost updates with OnTooLong, keeping stored channels.
 func TestDifferencePersistentTimestampReset(t *testing.T) {
@@ -190,6 +221,30 @@ func TestChannelDifferenceRetry(t *testing.T) {
 			time.Sleep(time.Minute)
 			synctest.Wait()
 			require.Equal(t, 3, calls, "retries stop after success")
+			cancel()
+			require.ErrorIs(t, <-done, context.Canceled)
+		})
+	})
+	t.Run("result lost", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			var calls int
+			api := channelDifferenceFunc{call: func(context.Context, *tg.UpdatesGetChannelDifferenceRequest) (tg.UpdatesChannelDifferenceClass, error) {
+				calls++
+				if calls == 1 {
+					return nil, errResultLost
+				}
+				return &tg.UpdatesChannelDifferenceEmpty{Final: true, Pts: 10}, nil
+			}}
+			s := newShortTestState(t, api, nopUpdateHandler()).newChannelState(42, 1, 10)
+			done := make(chan error, 1)
+			go func() { done <- s.Run(ctx) }()
+			synctest.Wait()
+			require.Equal(t, 1, calls)
+			time.Sleep(time.Second)
+			synctest.Wait()
+			require.Equal(t, 2, calls)
 			cancel()
 			require.ErrorIs(t, <-done, context.Canceled)
 		})

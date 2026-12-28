@@ -8,6 +8,7 @@ import (
 	"github.com/go-faster/errors"
 
 	"github.com/gotd/td/clock"
+	"github.com/gotd/td/rpc"
 	"github.com/gotd/td/tgerr"
 )
 
@@ -86,11 +87,18 @@ func (r *diffRetry) stopTimer() {
 }
 
 // retryableDiffError reports whether a failed difference should be retried
-// later: not on cancellation, on errors that stop the manager, or on a lost
+// later: not once ctx is done, on errors that stop the manager, or on a lost
 // authorization, which no retry fixes.
+//
+// rpc.ErrResultLost is retried although it matches context.Canceled: only the
+// connection is gone, and a difference is a read, so it is safe to request it
+// again.
 func retryableDiffError(ctx context.Context, err error) bool {
 	if err == nil || ctx.Err() != nil {
 		return false
+	}
+	if errors.Is(err, rpc.ErrResultLost) {
+		return true
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) && ctx.Err() != nil {
 		return false
