@@ -300,15 +300,30 @@ func (s *channelState) handleTooLong(ctx context.Context, long *tg.UpdateChannel
 	ctx, span := s.tracer.Start(ctx, "channelState.handleTooLong")
 	defer span.End()
 
+	reason := "channel-too-long"
 	if _, ok := long.GetPts(); !ok {
 		s.log.Warn(ctx, "Got UpdateChannelTooLong without pts field")
-		return s.getDifference(ctx, "channel-too-long-no-pts")
+		reason = "channel-too-long-no-pts"
 	}
 
 	// Even if the gap is larger than diffLim, fetch the difference: the server
 	// returns channelDifferenceTooLong with the latest messages, which are
 	// dispatched, and the gap is reported via OnChannelTooLong/OnChannelGap.
-	return s.getDifference(ctx, "channel-too-long")
+	err := s.getDifference(ctx, reason)
+	if err == nil {
+		s.diffRetry.reset()
+		return nil
+	}
+	if errors.Is(err, errChannelInaccessible) || !retryableDiffError(ctx, err) {
+		// Run logs the error and stops the worker if it must.
+		return err
+	}
+	s.log.Error(ctx, "get channel difference error, retrying",
+		log.Error(err),
+		log.String("reason", reason),
+		log.Duration("retry_in", s.diffRetry.scheduleRequested(err)),
+	)
+	return nil
 }
 
 func (s *channelState) applyPts(ctx context.Context, state int, updates []update) error {

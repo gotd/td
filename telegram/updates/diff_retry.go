@@ -32,6 +32,7 @@ type diffRetry struct {
 	clock clock.Clock
 	delay time.Duration
 	timer clock.Timer
+	due   time.Time // when timer fires
 	// C fires when a retry is due; nil when none is scheduled.
 	C <-chan time.Time
 }
@@ -59,10 +60,31 @@ func (r *diffRetry) schedule(err error) time.Duration {
 	if wait, ok := tgerr.AsFloodWait(err); ok && wait > d {
 		d = wait
 	}
+	r.start(d)
+	return d
+}
+
+// scheduleRequested is schedule for a difference requested by an update. Such
+// failures come at the rate of updates, so a pending retry is kept, like TDLib
+// does (UpdatesManager::schedule_get_difference): only a FLOOD_WAIT that ends
+// later moves it. It returns the time left until the retry.
+func (r *diffRetry) scheduleRequested(err error) time.Duration {
+	if r.timer == nil {
+		return r.schedule(err)
+	}
+	left := max(r.due.Sub(r.clock.Now()), 0)
+	if wait, ok := tgerr.AsFloodWait(err); ok && wait > left {
+		r.start(wait)
+		return wait
+	}
+	return left
+}
+
+func (r *diffRetry) start(d time.Duration) {
 	r.stopTimer()
 	r.timer = r.clock.Timer(d)
+	r.due = r.clock.Now().Add(d)
 	r.C = r.timer.C()
-	return d
 }
 
 // fired must be called when C fired.
