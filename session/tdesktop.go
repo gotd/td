@@ -1,6 +1,9 @@
 package session
 
 import (
+	"net"
+	"strconv"
+
 	"github.com/go-faster/errors"
 
 	"github.com/gotd/td/session/tdesktop"
@@ -15,11 +18,16 @@ func findDCAddr(list []tg.DCOption, dcID int) string {
 		}
 		if opt.TCPObfuscatedOnly ||
 			opt.CDN ||
-			opt.MediaOnly {
+			opt.MediaOnly ||
+			opt.Ipv6 {
 			continue
 		}
 
-		return opt.IPAddress
+		port := opt.Port
+		if port <= 0 {
+			port = 443
+		}
+		return net.JoinHostPort(opt.IPAddress, strconv.Itoa(port))
 	}
 
 	return ""
