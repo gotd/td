@@ -472,7 +472,7 @@ func (t *TargetsMessage) DecodeBare(b *bin.Buffer) error {
 		return fmt.Errorf("can't decode targetsMessage#cc6136f1 to nil")
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode targetsMessage#cc6136f1: field targets: %w", err)
 		}

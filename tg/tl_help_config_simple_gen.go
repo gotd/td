@@ -186,7 +186,7 @@ func (c *HelpConfigSimple) DecodeBare(b *bin.Buffer) error {
 		c.Expires = value
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode help.configSimple#5a592a6c: field rules: %w", err)
 		}

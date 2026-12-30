@@ -129,6 +129,60 @@ func TestBuffer_VectorHeader(t *testing.T) {
 	}
 }
 
+func TestBuffer_BareVectorHeader(t *testing.T) {
+	putInt := func(v int) []byte {
+		b := Buffer{}
+		b.PutInt(v)
+		return b.Buf
+	}
+	tests := []struct {
+		data        []byte
+		expected    int
+		wantErr     bool
+		targetError error
+	}{
+		{nil, 0, true, io.ErrUnexpectedEOF},
+		{make([]byte, 3), 0, true, io.ErrUnexpectedEOF},
+		{putInt(-1), 0, true, nil},
+		{putInt(0), 0, false, nil},
+		{putInt(3), 3, false, nil},
+	}
+	for _, tt := range tests {
+		a := require.New(t)
+		b := &Buffer{Buf: tt.data}
+
+		r, err := b.BareVectorHeader()
+		if tt.wantErr {
+			a.Error(err)
+			if tt.targetError != nil {
+				a.ErrorIs(err, tt.targetError)
+			}
+			a.Zero(r)
+		} else {
+			a.NoError(err)
+			a.Equal(tt.expected, r)
+		}
+	}
+
+	// Negative length must be reported as InvalidLengthError.
+	b := &Buffer{Buf: putInt(-1)}
+	_, err := b.BareVectorHeader()
+	require.Error(t, err)
+	var lengthErr *InvalidLengthError
+	require.ErrorAs(t, err, &lengthErr)
+	require.Equal(t, -1, lengthErr.Length)
+	require.Equal(t, "vector", lengthErr.Where)
+
+	// Boxed vector header must keep rejecting negative length the same way.
+	b = &Buffer{}
+	b.PutVectorHeader(-1)
+	_, err = b.VectorHeader()
+	require.Error(t, err)
+	require.ErrorAs(t, err, &lengthErr)
+	require.Equal(t, -1, lengthErr.Length)
+	require.Equal(t, "vector", lengthErr.Where)
+}
+
 func TestBuffer_Int(t *testing.T) {
 	tests := []struct {
 		data        []byte

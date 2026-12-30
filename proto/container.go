@@ -31,7 +31,7 @@ func (m *MessageContainer) Decode(b *bin.Buffer) error {
 	if err := b.ConsumeID(MessageContainerTypeID); err != nil {
 		return errors.Wrap(err, "consume id of message container")
 	}
-	n, err := b.Int()
+	n, err := b.BareVectorHeader()
 	if err != nil {
 		return err
 	}

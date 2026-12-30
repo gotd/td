@@ -139,7 +139,7 @@ func (t *TestVectorInt) DecodeBare(b *bin.Buffer) error {
 		return fmt.Errorf("can't decode testVectorInt#df9eb113 to nil")
 	}
 	{
-		headerLen, err := b.Int()
+		headerLen, err := b.BareVectorHeader()
 		if err != nil {
 			return fmt.Errorf("unable to decode testVectorInt#df9eb113: field value: %w", err)
 		}
