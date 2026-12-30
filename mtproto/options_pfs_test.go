@@ -40,4 +40,15 @@ func TestOptionsSetDefaultsPFS(t *testing.T) {
 		opt.setDefaults()
 		a.Equal(key, opt.PermKey)
 	})
+
+	t.Run("NegativeAckOptions", func(t *testing.T) {
+		a := require.New(t)
+		opt := Options{
+			AckBatchSize: -5,
+			AckInterval:  -1,
+		}
+		opt.setDefaults()
+		a.Equal(defaultAckBatchSize, opt.AckBatchSize)
+		a.Equal(defaultAckInterval, opt.AckInterval)
+	})
 }

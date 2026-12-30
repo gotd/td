@@ -2,8 +2,12 @@ package mtproto
 
 import (
 	"context"
+	"io"
+	"net"
+	"os"
 	"time"
 
+	"github.com/go-faster/errors"
 	"github.com/gotd/log"
 
 	"github.com/gotd/td/bin"
@@ -69,7 +73,7 @@ func (c *Conn) write(ctx context.Context, service bool, msgID int64, seqNo int32
 	defer bufPool.Put(b)
 
 	if err := c.newEncryptedMessage(msgID, seqNo, message, b); err != nil {
-		return err
+		return preSendError{err: err}
 	}
 
 	logger := c.logWithTypeID(peekID(message)).With(
@@ -81,6 +85,19 @@ func (c *Conn) write(ctx context.Context, service bool, msgID int64, seqNo int32
 
 	if err := c.conn.Send(ctx, b); err != nil {
 		logger.Debug(ctx, "Send failed", log.Error(err), log.Duration("elapsed", c.clock.Now().Sub(locked)))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			if errors.Is(err, net.ErrClosed) || errors.Is(err, io.ErrClosedPipe) {
+				return ctxErr
+			}
+			if _, hasDeadline := ctx.Deadline(); hasDeadline && errors.Is(ctxErr, context.DeadlineExceeded) && isWriteTimeoutErr(err) {
+				return ctxErr
+			}
+		} else if deadline, hasDeadline := ctx.Deadline(); hasDeadline && isWriteTimeoutErr(err) && !time.Now().Before(deadline) {
+			// transport.Conn.Send copies ctx.Deadline() onto the socket write
+			// deadline, so the net/pipe deadline timer can fire slightly before
+			// the context timer updates ctx.Err().
+			return context.DeadlineExceeded
+		}
 		return err
 	}
 	if !service {
@@ -120,6 +137,28 @@ func (c *Conn) nextMsgSeq(content bool) (msgID int64, seqNo int32) {
 	}
 
 	return
+}
+
+// preSendError wraps local errors occurring before c.conn.Send is invoked
+// (encoding / compression / encryption) so rpc.Engine never rewrites them into
+// retryable transport close errors even if the underlying cause wraps io.EOF or
+// net.ErrClosed.
+type preSendError struct {
+	err error
+}
+
+func (e preSendError) Error() string   { return e.err.Error() }
+func (e preSendError) Unwrap() error   { return e.err }
+func (e preSendError) IsPreSend() bool { return true }
+
+// isWriteTimeoutErr reports whether err is a transport write deadline timeout
+// (e.g. os.ErrDeadlineExceeded / net.Error with Timeout() == true).
+func isWriteTimeoutErr(err error) bool {
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
 // beforeSession reports whether msgID was allocated before the current

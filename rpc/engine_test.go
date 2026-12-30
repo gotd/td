@@ -1,6 +1,8 @@
 package rpc
 
 import (
+	"io"
+	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -714,4 +716,457 @@ func TestEngineTryNotifyError(t *testing.T) {
 	errRejected := errors.New("rejected")
 	require.True(t, e.TryNotifyError(2, errRejected))
 	require.ErrorIs(t, <-done, errRejected)
+}
+
+func TestEnginePreferResultOverConcurrentCancel(t *testing.T) {
+	t.Run("after_ack", func(t *testing.T) {
+		expectedErr := errors.New("rpc semantic error")
+		for i := range 50 {
+			sent := make(chan int64, 1)
+			e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+				sent <- msgID
+				return nil
+			}, Options{RetryInterval: time.Hour})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			resCh := make(chan error, 1)
+			id := int64(100 + i)
+			go func() {
+				resCh <- e.Do(ctx, Request{MsgID: id, SeqNo: 1, Input: &mt.PingRequest{PingID: id}, Output: &mt.Pong{}})
+			}()
+
+			require.Equal(t, id, <-sent)
+			e.NotifyAcks([]int64{id})
+			e.NotifyError(id, expectedErr)
+			cancel()
+
+			err := <-resCh
+			e.ForceClose()
+			require.ErrorIs(t, err, expectedErr, "iteration %d: already-arrived RPC error must win over concurrent cancel", i)
+		}
+	})
+
+	t.Run("without_ack_and_force_close", func(t *testing.T) {
+		expectedErr := errors.New("rpc semantic error")
+		for i := range 50 {
+			sent := make(chan int64, 1)
+			e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+				sent <- msgID
+				return nil
+			}, Options{RetryInterval: time.Hour})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			resCh := make(chan error, 1)
+			id := int64(200 + i)
+			go func() {
+				resCh <- e.Do(ctx, Request{MsgID: id, SeqNo: 1, Input: &mt.PingRequest{PingID: id}, Output: &mt.Pong{}})
+			}()
+
+			require.Equal(t, id, <-sent)
+			e.NotifyError(id, expectedErr)
+			e.StartForceClose()
+			cancel()
+
+			err := <-resCh
+			e.ForceClose()
+			require.ErrorIs(t, err, expectedErr, "iteration %d: already-arrived RPC error must win over concurrent close", i)
+		}
+	})
+
+	t.Run("start_force_close_unblocks_blocked_send", func(t *testing.T) {
+		sendEntered := make(chan struct{})
+		unblockSend := make(chan struct{})
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			close(sendEntered)
+			<-unblockSend
+			return net.ErrClosed
+		}, Options{RetryInterval: time.Hour})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{MsgID: 300, SeqNo: 1, Input: &mt.PingRequest{PingID: 1}, Output: &mt.Pong{}})
+		}()
+
+		<-sendEntered
+		e.StartForceClose()
+		// New Do calls must be rejected immediately once StartForceClose ran.
+		require.ErrorIs(t, e.Do(context.Background(), Request{MsgID: 301}), ErrEngineClosed)
+		// Simulating transport.Close() unblocking Send.
+		close(unblockSend)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, ErrEngineClosed)
+		require.NotErrorIs(t, err, ErrResultLost)
+	})
+}
+
+func TestEngineClassifySendErr(t *testing.T) {
+	t.Run("initial_send_acked_then_force_close_returns_result_lost", func(t *testing.T) {
+		sendEntered := make(chan int64, 1)
+		unblockSend := make(chan struct{})
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			sendEntered <- msgID
+			<-unblockSend
+			return net.ErrClosed
+		}, Options{RetryInterval: time.Hour})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  401,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 1},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		id := <-sendEntered
+		e.NotifyAcks([]int64{id})
+		e.StartForceClose()
+		close(unblockSend)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, ErrResultLost)
+		require.NotErrorIs(t, err, ErrEngineClosed)
+	})
+
+	t.Run("retry_send_blocked_force_close_unacked_returns_engine_closed", func(t *testing.T) {
+		clk := neo.NewTime(defaultNow)
+		observer := clk.Observe()
+		firstSent := make(chan int64, 1)
+		retryEntered := make(chan int64, 1)
+		unblockRetry := make(chan struct{})
+		var calls atomic.Int32
+
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			if calls.Add(1) == 1 {
+				firstSent <- msgID
+				return nil
+			}
+			retryEntered <- msgID
+			<-unblockRetry
+			return io.ErrClosedPipe
+		}, Options{
+			RetryInterval: time.Second,
+			MaxRetries:    3,
+			Clock:         clk,
+		})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  402,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 2},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		require.Equal(t, int64(402), <-firstSent)
+		<-observer
+		clk.Travel(2 * time.Second)
+		require.Equal(t, int64(402), <-retryEntered)
+
+		e.StartForceClose()
+		close(unblockRetry)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, ErrEngineClosed)
+		require.NotErrorIs(t, err, ErrResultLost)
+		require.NotErrorIs(t, err, io.ErrClosedPipe)
+	})
+
+	t.Run("retry_send_blocked_force_close_late_ack_returns_result_lost", func(t *testing.T) {
+		clk := neo.NewTime(defaultNow)
+		observer := clk.Observe()
+		firstSent := make(chan int64, 1)
+		retryEntered := make(chan int64, 1)
+		unblockRetry := make(chan struct{})
+		var calls atomic.Int32
+
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			if calls.Add(1) == 1 {
+				firstSent <- msgID
+				return nil
+			}
+			retryEntered <- msgID
+			<-unblockRetry
+			return io.ErrClosedPipe
+		}, Options{
+			RetryInterval: time.Second,
+			MaxRetries:    3,
+			Clock:         clk,
+		})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  403,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 3},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		require.Equal(t, int64(403), <-firstSent)
+		<-observer
+		clk.Travel(2 * time.Second)
+		id := <-retryEntered
+
+		e.NotifyAcks([]int64{id})
+		e.StartForceClose()
+		close(unblockRetry)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, ErrResultLost)
+		require.NotErrorIs(t, err, ErrEngineClosed)
+		require.NotErrorIs(t, err, io.ErrClosedPipe)
+	})
+
+	t.Run("initial_send_non_close_error_after_force_close_preserved", func(t *testing.T) {
+		errEncode := errors.New("encode failed")
+		sendEntered := make(chan struct{})
+		unblockSend := make(chan struct{})
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			close(sendEntered)
+			<-unblockSend
+			return errEncode
+		}, Options{RetryInterval: time.Hour})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  404,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 4},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		<-sendEntered
+		e.StartForceClose()
+		close(unblockSend)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, errEncode)
+		require.NotErrorIs(t, err, ErrEngineClosed)
+		require.NotErrorIs(t, err, ErrResultLost)
+	})
+
+	t.Run("retry_send_non_close_error_after_force_close_preserved", func(t *testing.T) {
+		errEncode := errors.New("retry encode failed")
+		clk := neo.NewTime(defaultNow)
+		observer := clk.Observe()
+		firstSent := make(chan int64, 1)
+		retryEntered := make(chan int64, 1)
+		unblockRetry := make(chan struct{})
+		var calls atomic.Int32
+
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			if calls.Add(1) == 1 {
+				firstSent <- msgID
+				return nil
+			}
+			retryEntered <- msgID
+			<-unblockRetry
+			return errEncode
+		}, Options{
+			RetryInterval: time.Second,
+			MaxRetries:    3,
+			Clock:         clk,
+		})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  405,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 5},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		require.Equal(t, int64(405), <-firstSent)
+		<-observer
+		clk.Travel(2 * time.Second)
+		require.Equal(t, int64(405), <-retryEntered)
+
+		e.StartForceClose()
+		close(unblockRetry)
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, errEncode)
+		require.NotErrorIs(t, err, ErrEngineClosed)
+		require.NotErrorIs(t, err, ErrResultLost)
+	})
+
+	t.Run("initial_send_caller_cancel_with_force_close_returns_caller_err", func(t *testing.T) {
+		for i := range 20 {
+			sendEntered := make(chan struct{})
+			unblockSend := make(chan struct{})
+			e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+				close(sendEntered)
+				<-unblockSend
+				return net.ErrClosed
+			}, Options{RetryInterval: time.Hour})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			resCh := make(chan error, 1)
+			go func() {
+				resCh <- e.Do(ctx, Request{
+					MsgID:  int64(500 + i),
+					SeqNo:  1,
+					Input:  &mt.PingRequest{PingID: int64(i)},
+					Output: &mt.Pong{},
+				})
+			}()
+
+			<-sendEntered
+			cancel()
+			e.StartForceClose()
+			close(unblockSend)
+			e.ForceClose()
+
+			err := <-resCh
+			require.ErrorIs(t, err, context.Canceled)
+			require.NotErrorIs(t, err, ErrResultLost)
+		}
+	})
+}
+
+func TestEngineCallerCancelWinsOverConcurrentForceClose(t *testing.T) {
+	t.Run("retry_limit_reached_send_returns_nil_after_cancel_and_force_close", func(t *testing.T) {
+		for i := range 60 {
+			clk := neo.NewTime(defaultNow)
+			observer := clk.Observe()
+			firstSent := make(chan struct{}, 1)
+			retryEntered := make(chan struct{}, 1)
+			unblockRetry := make(chan struct{})
+			var calls atomic.Int32
+
+			e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+				if calls.Add(1) == 1 {
+					firstSent <- struct{}{}
+					return nil
+				}
+				retryEntered <- struct{}{}
+				<-unblockRetry
+				return nil
+			}, Options{
+				RetryInterval: time.Second,
+				MaxRetries:    1,
+				Clock:         clk,
+			})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			resCh := make(chan error, 1)
+			id := int64(600 + i)
+			go func() {
+				resCh <- e.Do(ctx, Request{
+					MsgID:  id,
+					SeqNo:  1,
+					Input:  &mt.PingRequest{PingID: id},
+					Output: &mt.Pong{},
+				})
+			}()
+
+			<-firstSent
+			<-observer
+			clk.Travel(2 * time.Second)
+			<-retryEntered
+
+			cancel()
+			e.StartForceClose()
+			close(unblockRetry)
+			e.ForceClose()
+
+			err := <-resCh
+			require.ErrorIs(t, err, context.Canceled, "iteration %d: caller cancel must win after retry limit", i)
+			require.NotErrorIs(t, err, ErrResultLost, "iteration %d: must not misreport ErrResultLost", i)
+			require.NotErrorIs(t, err, ErrEngineClosed, "iteration %d: must not misreport ErrEngineClosed", i)
+		}
+	})
+
+	t.Run("initial_send_returns_nil_after_cancel_and_force_close", func(t *testing.T) {
+		for i := range 60 {
+			sendEntered := make(chan struct{})
+			unblockSend := make(chan struct{})
+			e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+				close(sendEntered)
+				<-unblockSend
+				return nil
+			}, Options{RetryInterval: time.Hour})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			resCh := make(chan error, 1)
+			id := int64(700 + i)
+			go func() {
+				resCh <- e.Do(ctx, Request{
+					MsgID:  id,
+					SeqNo:  1,
+					Input:  &mt.PingRequest{PingID: id},
+					Output: &mt.Pong{},
+				})
+			}()
+
+			<-sendEntered
+			cancel()
+			e.StartForceClose()
+			close(unblockSend)
+			e.ForceClose()
+
+			err := <-resCh
+			require.ErrorIs(t, err, context.Canceled, "iteration %d: caller cancel must win over concurrent force close", i)
+			require.NotErrorIs(t, err, ErrResultLost, "iteration %d: must not misreport ErrResultLost", i)
+			require.NotErrorIs(t, err, ErrEngineClosed, "iteration %d: must not misreport ErrEngineClosed", i)
+		}
+	})
+
+	t.Run("retry_limit_reached_with_live_caller_and_force_close_returns_result_lost", func(t *testing.T) {
+		clk := neo.NewTime(defaultNow)
+		observer := clk.Observe()
+		firstSent := make(chan struct{}, 1)
+		retryDone := make(chan struct{}, 1)
+		var calls atomic.Int32
+
+		e := New(func(ctx context.Context, msgID int64, seqNo int32, in bin.Encoder) error {
+			if calls.Add(1) == 1 {
+				firstSent <- struct{}{}
+				return nil
+			}
+			retryDone <- struct{}{}
+			return nil
+		}, Options{
+			RetryInterval: time.Second,
+			MaxRetries:    1,
+			Clock:         clk,
+		})
+
+		resCh := make(chan error, 1)
+		go func() {
+			resCh <- e.Do(context.Background(), Request{
+				MsgID:  800,
+				SeqNo:  1,
+				Input:  &mt.PingRequest{PingID: 800},
+				Output: &mt.Pong{},
+			})
+		}()
+
+		<-firstSent
+		<-observer
+		clk.Travel(2 * time.Second)
+		<-retryDone
+
+		e.ForceClose()
+
+		err := <-resCh
+		require.ErrorIs(t, err, ErrResultLost)
+		require.NotErrorIs(t, err, ErrEngineClosed)
+	})
 }
