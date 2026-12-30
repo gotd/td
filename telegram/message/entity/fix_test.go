@@ -82,6 +82,30 @@ func TestComplete(t *testing.T) {
 				Length: ComputeLength("bold2"),
 			},
 		}},
+		{"Nested", func(e *Builder) {
+			outer := e.Token()
+			e.Plain("👍 ").Italic("italic\n")
+			outer.Apply(e, Bold())
+		}, "👍 italic", []tg.MessageEntityClass{
+			&tg.MessageEntityBold{
+				Offset: 0,
+				Length: ComputeLength("👍 italic"),
+			},
+			&tg.MessageEntityItalic{
+				Offset: ComputeLength("👍 "),
+				Length: ComputeLength("italic"),
+			},
+		}},
+		{"NestedSpace", func(e *Builder) {
+			outer := e.Token()
+			e.Plain("bold").Italic(" \n")
+			outer.Apply(e, Bold())
+		}, "bold", []tg.MessageEntityClass{
+			&tg.MessageEntityBold{
+				Offset: 0,
+				Length: ComputeLength("bold"),
+			},
+		}},
 	}
 
 	for _, test := range tests {
