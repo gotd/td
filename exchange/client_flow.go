@@ -65,6 +65,12 @@ Loop:
 	if pq.Cmp(pqMax) > 0 {
 		return ClientExchangeResult{}, errors.New("server provided bad pq")
 	}
+	// ResPQ is not encrypted, so anyone on the way can replace pq. DecomposePQ
+	// never returns for a prime and panics for 0 and 1. The smallest product of
+	// two primes is 4; ProbablyPrime(0) is exact for numbers below 2^64.
+	if pq.Cmp(big.NewInt(4)) < 0 || pq.ProbablyPrime(0) {
+		return ClientExchangeResult{}, errors.New("server provided bad pq")
+	}
 
 	start := c.clock.Now()
 	// 3. Client decomposes pq into prime factors such that p < q.
