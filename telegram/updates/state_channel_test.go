@@ -186,3 +186,123 @@ func TestChannelIdlePollTimeout(t *testing.T) {
 		})
 	}
 }
+
+// recordMessageIDs returns a handler that records IDs of new channel messages.
+func recordMessageIDs(t *testing.T, ids *[]int) telegram.UpdateHandler {
+	return telegram.UpdateHandlerFunc(func(_ context.Context, u tg.UpdatesClass) error {
+		for _, u := range u.(*tg.Updates).Updates {
+			switch u := u.(type) {
+			case *tg.UpdateNewChannelMessage:
+				*ids = append(*ids, u.Message.GetID())
+			case *tg.UpdateChannelTooLong:
+				t.Error("updateChannelTooLong is dispatched")
+			}
+		}
+		return nil
+	})
+}
+
+// While *internalState is busy, a channel drains its queue to hand over the
+// other updates of a difference. What it reads may be newer than the
+// difference and must be handled after it.
+func TestChannelDifferenceKeepsDrainedUpdates(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		peer := &tg.PeerChannel{ChannelID: 77}
+		api := &seqDiffAPI{chDiffs: []tg.UpdatesChannelDifferenceClass{
+			&tg.UpdatesChannelDifference{
+				Final:       true,
+				Pts:         5,
+				NewMessages: []tg.MessageClass{&tg.Message{ID: 4, PeerID: peer}},
+				OtherUpdates: []tg.UpdateClass{
+					&tg.UpdateDeleteChannelMessages{ChannelID: 77, Messages: []int{1}, Pts: 5, PtsCount: 1},
+				},
+			},
+			&tg.UpdatesChannelDifference{
+				Final:       true,
+				Pts:         9,
+				NewMessages: []tg.MessageClass{&tg.Message{ID: 9, PeerID: peer}},
+			},
+		}}
+		var got []int
+		s := newShortTestState(t, api, recordMessageIDs(t, &got))
+		for len(s.internalQueue) < cap(s.internalQueue) {
+			s.internalQueue <- tracedUpdate{}
+		}
+		ch := newTestChannel(s, 77, 3)
+		done := make(chan error, 1)
+		go func() { done <- ch.Run(ctx) }()
+		synctest.Wait()
+
+		message := func(pts int) channelUpdate {
+			return channelUpdate{update: &tg.UpdateNewChannelMessage{
+				Message: &tg.Message{ID: pts, PeerID: peer}, Pts: pts, PtsCount: 1,
+			}}
+		}
+		long := &tg.UpdateChannelTooLong{ChannelID: 77}
+		long.SetPts(8)
+		for _, u := range []channelUpdate{
+			message(4),  // Covered by the difference.
+			message(10), // After a gap.
+			message(8),
+			{affected: true, pts: 7, ptsCount: 1},
+			message(6),
+			{update: long},
+			// These have no pts and must not reset the state.
+			{affected: true},
+			{update: &tg.UpdateChannelTooLong{ChannelID: 77}},
+		} {
+			require.NoError(t, ch.Push(ctx, u))
+		}
+		synctest.Wait()
+		require.Empty(t, ch.updates, "the queue must be drained")
+		require.Equal(t, []int{4}, got)
+
+		<-s.internalQueue
+		synctest.Wait()
+		require.Equal(t, []int{4, 6, 8}, got)
+		require.Equal(t, 8, ch.pts.State())
+
+		time.Sleep(fastgapTimeout)
+		synctest.Wait()
+		require.Equal(t, []int{3, 8}, api.chReqs, "the gap must be recovered by its timer")
+		require.Equal(t, []int{4, 6, 8, 9, 10}, got)
+		require.Equal(t, 10, ch.pts.State())
+		require.Empty(t, ch.pts.pending)
+		cancel()
+		require.ErrorIs(t, <-done, context.Canceled)
+	})
+}
+
+// The queue may be drained even if *internalState is idle: select picks at
+// random when both channels are ready. Repeated to get both outcomes.
+func TestChannelDifferenceKeepsQueuedUpdate(t *testing.T) {
+	for range 50 {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			peer := &tg.PeerChannel{ChannelID: 77}
+			api := &seqDiffAPI{chDiffs: []tg.UpdatesChannelDifferenceClass{
+				&tg.UpdatesChannelDifference{
+					Final: true,
+					Pts:   5,
+					OtherUpdates: []tg.UpdateClass{
+						&tg.UpdateDeleteChannelMessages{ChannelID: 77, Messages: []int{1}, Pts: 5, PtsCount: 1},
+					},
+				},
+			}}
+			var got []int
+			ch := newTestChannel(newShortTestState(t, api, recordMessageIDs(t, &got)), 77, 4)
+			require.NoError(t, ch.Push(ctx, channelUpdate{update: &tg.UpdateNewChannelMessage{
+				Message: &tg.Message{ID: 6, PeerID: peer}, Pts: 6, PtsCount: 1,
+			}}))
+			done := make(chan error, 1)
+			go func() { done <- ch.Run(ctx) }()
+			synctest.Wait()
+			require.Equal(t, []int{6}, got)
+			cancel()
+			require.ErrorIs(t, <-done, context.Canceled)
+		})
+	}
+}

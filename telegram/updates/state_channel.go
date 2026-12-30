@@ -633,8 +633,9 @@ func (s *channelState) foreignUpdate(u tg.UpdateClass) bool {
 // goroutine blocks pushing into s.out, producing a deadlock (both queues are
 // bounded and the worker is the only reader of s.out).
 //
-// Drained updates are ignored on purpose: they are restored by a future
-// getChannelDifference call.
+// Drained updates may be newer than the difference, so they become pending:
+// resyncPending in applyDifference drops those that the difference covers and
+// applies the others.
 func (s *channelState) sendOut(ctx context.Context, out tracedUpdate) error {
 	for {
 		select {
@@ -644,13 +645,34 @@ func (s *channelState) sendOut(ctx context.Context, out tracedUpdate) error {
 			if !ok {
 				continue
 			}
-			s.log.Debug(ctx, "Ignoring update while sending channel difference",
-				log.Any("update", u.update),
-			)
+			s.postpone(ctx, u)
 		case <-ctx.Done():
 			return ctx.Err()
 		}
 	}
+}
+
+// postpone makes an update drained by sendOut pending. Updates without pts
+// (updateChannelTooLong, messages.affected* results) are ignored: they have no
+// place in the sequence and would reset its state to 0.
+func (s *channelState) postpone(ctx context.Context, u channelUpdate) {
+	// Affected results and updateChannelTooLong only take part in the pts
+	// sequence and are not dispatched.
+	p := update{Value: affectedPts{}, State: u.pts, Count: u.ptsCount}
+	if !u.affected {
+		// The update was checked by routeChannelUpdate.
+		_, p.State, p.Count, _, _ = tg.IsChannelPtsUpdate(u.update)
+		if _, ok := u.update.(*tg.UpdateChannelTooLong); !ok {
+			p.Value, p.Entities = u.update, u.entities
+		}
+	}
+	if p.State == 0 || validatePts(p.State, p.Count) != nil {
+		s.log.Debug(ctx, "Ignoring update while sending channel difference",
+			log.Any("update", u.update),
+		)
+		return
+	}
+	s.pts.pending = append(s.pts.pending, p)
 }
 
 // channelDiffResult returns the "result" metric attribute of diff.
