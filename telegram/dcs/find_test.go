@@ -41,6 +41,10 @@ func TestFindDCs(t *testing.T) {
 	dc = FindDCs(dcOptions, 2, true)
 	a.True(dc[0].Static)
 	a.True(dc[0].Ipv6)
+
+	// Prefer IPv4 over static IPv6 when preferIPv6 is false.
+	dc = FindDCs(dcOptions, 2, false)
+	a.False(dc[0].Ipv6)
 }
 
 func TestFindPrimaryDCs(t *testing.T) {
