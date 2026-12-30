@@ -2,30 +2,150 @@ package crypto
 
 import (
 	"crypto/rand"
+	"encoding/binary"
+	"errors"
 	"io"
 	"math/big"
 )
 
-// This piece of software can be found in multiple projects, referenced as "splitPQ":
-//	* https://github.com/sdidyk/mtproto/blob/cf2cb57ade6932a7e0854f2e3246492a2028d369/math.go#L44
-//	* https://github.com/cjongseok/mtproto/blob/dab4e1a6538c990d8a4450d700559197c344a63b/crypto.go#L48
-//	* https://gist.github.com/asaelko/6f27c8ccd2edfab4d1efadf80a5221a4
-//	* https://github.com/xelaj/mtproto/blob/13ca2c1b5bfaa249ec925921760be0dc05735915/math.go#L39
-//
-// Also there is StackOverflow question about this part of telegram auth:
-//	* https://stackoverflow.com/questions/31953836/decompose-a-number-into-2-prime-co-factors
-//
-// General information can be found in telegram auth docs:
-//	* https://core.telegram.org/mtproto/auth_key#dh-exchange-initiation
-//	* https://core.telegram.org/mtproto/samples-auth_key#4-encrypted-data-generation
-//
-// Looks like this is some kind of integer factorization algorithm implementation
-// which is used as Proof of Work by Telegram Server for some reason.
-//
-// TODO(ernado): Try https://en.wikipedia.org/wiki/Pollard%27s_rho_algorithm
-
 // DecomposePQ decomposes pq into prime factors such that p < q.
-func DecomposePQ(pq *big.Int, randSource io.Reader) (p, q *big.Int, err error) { // nolint:gocognit
+//
+// In the Telegram auth-key exchange pq is always a 63-bit semiprime, so the
+// common path factors it with uint64 arithmetic only. big.Int division is
+// software-emulated in wasm (no hardware 128/64-bit divide) and makes the
+// original big.Int implementation hundreds of times slower there; the uint64
+// path uses only additions, shifts and a binary GCD, so it stays fast in wasm.
+// A big.Int fallback handles the non-Telegram case where pq does not fit in
+// 63 bits.
+func DecomposePQ(pq *big.Int, randSource io.Reader) (p, q *big.Int, err error) {
+	if pq.BitLen() <= 63 {
+		p64, q64, err := decomposePQ64(pq.Uint64(), randSource)
+		if err != nil {
+			return nil, nil, err
+		}
+		return new(big.Int).SetUint64(p64), new(big.Int).SetUint64(q64), nil
+	}
+	return decomposePQBig(pq, randSource)
+}
+
+func randUint64(r io.Reader) (uint64, error) {
+	var buf [8]byte
+	if _, err := io.ReadFull(r, buf[:]); err != nil {
+		return 0, err
+	}
+	return binary.BigEndian.Uint64(buf[:]), nil
+}
+
+func gcd64(a, b uint64) uint64 {
+	if a == 0 {
+		return b
+	}
+	if b == 0 {
+		return a
+	}
+	shift := uint(0)
+	for (a|b)&1 == 0 {
+		a >>= 1
+		b >>= 1
+		shift++
+	}
+	for a&1 == 0 {
+		a >>= 1
+	}
+	for {
+		for b&1 == 0 {
+			b >>= 1
+		}
+		if a > b {
+			a, b = b, a
+		}
+		b -= a
+		if b == 0 {
+			return a << shift
+		}
+	}
+}
+
+// decomposePQ64 factors a 63-bit semiprime with uint64 arithmetic. It is the
+// splitPQ/Pollard-rho variant, rewritten to avoid big.Int entirely: the
+// iteration function f(x) = x^2 + v (mod pq) is computed with additions only
+// (square-and-multiply), and the per-step GCD is a binary GCD (shifts and
+// subtraction), so no division runs inside the hot loop.
+func decomposePQ64(pq uint64, randSource io.Reader) (p, q uint64, err error) {
+	if pq < 3 {
+		return 0, 0, errors.New("bad pq")
+	}
+	what := pq
+	var g uint64
+	i := uint(0)
+	for !(g > 1 && g < what) {
+		v, err := randUint64(randSource)
+		if err != nil {
+			return 0, 0, err
+		}
+		v = ((v & 15) + 17) % what
+
+		x, err := randUint64(randSource)
+		if err != nil {
+			return 0, 0, err
+		}
+		x = x%(what-1) + 1
+
+		y := x
+		var lim uint64
+		if i+18 >= 64 {
+			lim = ^uint64(0)
+		} else {
+			lim = uint64(1) << (i + 18)
+		}
+		j := uint64(1)
+		flag := true
+		for j < lim && flag {
+			a := x
+			b := x
+			c := v
+			for b > 0 {
+				if b&1 == 1 {
+					c += a
+					if c >= what {
+						c -= what
+					}
+				}
+				a += a
+				if a >= what {
+					a -= what
+				}
+				b >>= 1
+			}
+			x = c
+			var z uint64
+			if x < y {
+				z = what + x - y
+			} else {
+				z = x - y
+			}
+			g = gcd64(z, what)
+			if (j & (j - 1)) == 0 {
+				y = x
+			}
+			j++
+			if g != 1 {
+				flag = false
+			}
+		}
+		i++
+	}
+	p = g
+	q = what / g
+	if p > q {
+		p, q = q, p
+	}
+	return p, q, nil
+}
+
+// decomposePQBig is the original big.Int implementation, kept for pq values
+// that do not fit in 63 bits (Telegram never produces these).
+func decomposePQBig(pq *big.Int, randSource io.Reader) (p, q *big.Int, err error) { // nolint:gocognit
 	var (
 		value0  = big.NewInt(0)
 		value1  = big.NewInt(1)

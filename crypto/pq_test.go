@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	cryptorand "crypto/rand"
 	"math/big"
 	"math/rand"
 	"testing"
@@ -48,6 +49,40 @@ func BenchmarkDecomposePQ(b *testing.B) {
 		}
 		if p == nil || q == nil {
 			b.Fatal("nil")
+		}
+	}
+}
+
+// TestDecomposePQ64RandomSemiprimes exercises the uint64 fast path against
+// random 63-bit semiprimes and checks that the returned factors multiply back
+// to pq, are ordered p < q and are non-trivial.
+func TestDecomposePQ64RandomSemiprimes(t *testing.T) {
+	rng := rand.New(rand.NewSource(1))
+	for i := 0; i < 100; i++ {
+		p1, err := cryptorand.Prime(cryptorand.Reader, 31)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p2, err := cryptorand.Prime(cryptorand.Reader, 31)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for p2.Cmp(p1) == 0 {
+			if p2, err = cryptorand.Prime(cryptorand.Reader, 31); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pq := new(big.Int).Mul(p1, p2)
+
+		p, q, err := DecomposePQ(pq, rng)
+		if err != nil {
+			t.Fatalf("DecomposePQ(%v): %v", pq, err)
+		}
+		if new(big.Int).Mul(p, q).Cmp(pq) != 0 {
+			t.Fatalf("pq mismatch: %v * %v = %v, want %v", p, q, new(big.Int).Mul(p, q), pq)
+		}
+		if p.Cmp(q) >= 0 || p.Cmp(big.NewInt(1)) <= 0 {
+			t.Fatalf("bad factors p=%v q=%v for pq=%v", p, q, pq)
 		}
 	}
 }
