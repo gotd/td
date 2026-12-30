@@ -296,6 +296,7 @@ func (s *internalState) Run(ctx context.Context) error {
 				if isFatalError(err) {
 					return errors.Wrap(err, "fatal error")
 				}
+				s.retryRequestedDifference(ctx, err)
 			}
 		case u := <-s.internalQueue:
 			if s.canceled(ctx) {
@@ -309,6 +310,7 @@ func (s *internalState) Run(ctx context.Context) error {
 				if isFatalError(err) {
 					return errors.Wrap(err, "fatal error")
 				}
+				s.retryRequestedDifference(ctx, err)
 			}
 		case a := <-s.affectedQueue:
 			if s.canceled(ctx) {
@@ -632,8 +634,14 @@ func (s *internalState) newChannelState(channelID, accessHash int64, initialPts 
 	})
 }
 
+// getDifference fetches and applies the difference. A success clears the
+// backoff and a pending retry.
 func (s *internalState) getDifference(ctx context.Context, reason string) error {
-	return s.getDifferenceChain(ctx, reason, false)
+	if err := s.getDifferenceChain(ctx, reason, false); err != nil {
+		return err
+	}
+	s.diffRetry.reset()
+	return nil
 }
 
 // getDifferenceChain fetches and applies the difference, continuing with
@@ -799,7 +807,6 @@ func (s *internalState) getDifferenceLogger(ctx context.Context, reason string) 
 		err = s.resetState(ctx)
 	}
 	if err == nil {
-		s.diffRetry.reset()
 		return nil
 	}
 	if isApplyError(err) {
@@ -817,6 +824,24 @@ func (s *internalState) getDifferenceLogger(ctx context.Context, reason string) 
 		log.Duration("retry_in", delay),
 	)
 	return nil
+}
+
+// retryRequestedDifference schedules a retry of a difference that was requested
+// while handling an update and failed with err, unless one is pending. All
+// errors of handleUpdates, except those that stop the manager, come from such
+// differences.
+//
+// It is called from Run, not where the difference is requested: that may be
+// inside another difference (resyncPending), whose success would clear the
+// retry. A state rejected by the server is reset by the retry itself, see
+// getDifferenceLogger.
+func (s *internalState) retryRequestedDifference(ctx context.Context, err error) {
+	if !retryableDiffError(ctx, err) {
+		return
+	}
+	s.log.Info(ctx, "Retrying requested difference",
+		log.Duration("retry_in", s.diffRetry.scheduleRequested(err)),
+	)
 }
 
 // resetState replaces the common state with the one from updates.getState.
@@ -844,6 +869,7 @@ func (s *internalState) resetState(ctx context.Context) error {
 	s.qts.SetState(st.Qts, "updates.getState (reset)")
 	s.seq.SetState(st.Seq, "updates.getState (reset)")
 	s.date = st.Date
+	s.diffRetry.reset()
 	s.onCommonTooLong()
 	return nil
 }
