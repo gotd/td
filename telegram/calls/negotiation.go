@@ -111,67 +111,115 @@ func signalingType(data []byte) (string, error) {
 	return e.Type, nil
 }
 
-// contentNegotiation tracks the NegotiateChannels handshake and the peer's
-// SSRCs, mirroring tgcalls' ContentNegotiationContext.
+// contentNegotiation tracks the two independent exchanges of a 1:1 call.
+// Each answer identifies streams from the corresponding offer.
 type contentNegotiation struct {
-	localExchangeID string
-	offered         bool
-
-	peerAudio uint32
-	peerVideo uint32
+	localOffer   *negotiateChannelsMessage
+	remoteAnswer *negotiateChannelsMessage
+	localAnswer  *negotiateChannelsMessage
 }
 
 func newContentNegotiation() *contentNegotiation { return &contentNegotiation{} }
 
-func (n *contentNegotiation) peerAudioSSRC() uint32 { return n.peerAudio }
-func (n *contentNegotiation) peerVideoSSRC() uint32 { return n.peerVideo }
-
 // proposeChannels builds our NegotiateChannels offer once.
 func (n *contentNegotiation) proposeChannels(audioSSRC, videoSSRC uint32) *negotiateChannelsMessage {
-	if n.offered {
+	if n.localOffer != nil {
 		return nil
 	}
-	n.offered = true
-	n.localExchangeID = randomExchangeID()
-	return &negotiateChannelsMessage{
+	n.localOffer = &negotiateChannelsMessage{
 		Type:       typeNegotiateChannels,
-		ExchangeID: n.localExchangeID,
+		ExchangeID: randomExchangeID(),
 		Contents:   []mediaContent{audioContent(audioSSRC), videoContent(videoSSRC)},
 	}
+	return n.localOffer
 }
 
-// applyRemoteChannels processes a peer NegotiateChannels message, returning a
-// reply to send (nil if the message answered our own offer) and whether
-// negotiation is complete.
-func (n *contentNegotiation) applyRemoteChannels(msg *negotiateChannelsMessage, audioSSRC, videoSSRC uint32) (reply *negotiateChannelsMessage, ready bool) {
-	n.captureSSRCs(msg)
-	if n.offered && msg.ExchangeID == n.localExchangeID {
-		return nil, true
+// applyRemoteChannels returns a reply only for the peer's own offer.
+func (n *contentNegotiation) applyRemoteChannels(msg *negotiateChannelsMessage) *negotiateChannelsMessage {
+	if n.localOffer != nil && msg.ExchangeID == n.localOffer.ExchangeID {
+		n.applyAnswer(msg)
+		return nil
 	}
-	return &negotiateChannelsMessage{
-		Type:       typeNegotiateChannels,
-		ExchangeID: msg.ExchangeID,
-		Contents:   []mediaContent{audioContent(audioSSRC), videoContent(videoSSRC)},
-	}, true
+
+	return n.createAnswer(msg)
 }
 
-func (n *contentNegotiation) captureSSRCs(msg *negotiateChannelsMessage) {
-	for _, c := range msg.Contents {
-		ssrc := parseSSRC(c.Ssrc)
-		if ssrc == 0 {
+// applyAnswer records which of our streams the peer accepted.
+func (n *contentNegotiation) applyAnswer(msg *negotiateChannelsMessage) {
+	if n.remoteAnswer != nil {
+		return
+	}
+	answer := &negotiateChannelsMessage{Type: typeNegotiateChannels, ExchangeID: msg.ExchangeID}
+	for _, offered := range n.localOffer.Contents {
+		for _, accepted := range msg.Contents {
+			if accepted.Type == offered.Type && accepted.Ssrc == offered.Ssrc {
+				answer.Contents = append(answer.Contents, accepted)
+				break
+			}
+		}
+	}
+	n.remoteAnswer = answer
+}
+
+// createAnswer uses the peer's stream identifiers with our existing media descriptions.
+func (n *contentNegotiation) createAnswer(offer *negotiateChannelsMessage) *negotiateChannelsMessage {
+	if n.localAnswer != nil && n.localAnswer.ExchangeID == offer.ExchangeID {
+		return n.localAnswer
+	}
+	answer := &negotiateChannelsMessage{
+		Type:       typeNegotiateChannels,
+		ExchangeID: offer.ExchangeID,
+		Contents:   make([]mediaContent, 0, 2),
+	}
+	for _, offered := range offer.Contents {
+		ssrc := parseSSRC(offered.Ssrc)
+		if ssrc == 0 || answer.ssrc(offered.Type) != 0 {
 			continue
 		}
-		switch c.Type {
+		var content mediaContent
+		switch offered.Type {
 		case "audio":
-			if n.peerAudio == 0 {
-				n.peerAudio = ssrc
-			}
+			content = audioContent(ssrc)
 		case "video":
-			if n.peerVideo == 0 {
-				n.peerVideo = ssrc
-			}
+			content = videoContent(ssrc)
+		default:
+			continue
+		}
+		content.SsrcGroups = offered.SsrcGroups
+		answer.Contents = append(answer.Contents, content)
+	}
+	n.localAnswer = answer
+	return answer
+}
+
+// negotiatedChannels describes accepted streams from the local client's perspective.
+// The slices share storage with the answers and must be treated as read-only.
+type negotiatedChannels struct {
+	incoming []mediaContent
+	outgoing []mediaContent
+}
+
+func (n *contentNegotiation) negotiatedChannels() negotiatedChannels {
+	var channels negotiatedChannels
+	if n.localAnswer != nil {
+		channels.incoming = n.localAnswer.Contents
+	}
+	if n.remoteAnswer != nil {
+		channels.outgoing = n.remoteAnswer.Contents
+	}
+	return channels
+}
+
+func (m *negotiateChannelsMessage) ssrc(kind string) uint32 {
+	if m == nil {
+		return 0
+	}
+	for _, content := range m.Contents {
+		if content.Type == kind {
+			return parseSSRC(content.Ssrc)
 		}
 	}
+	return 0
 }
 
 func audioContent(ssrc uint32) mediaContent {

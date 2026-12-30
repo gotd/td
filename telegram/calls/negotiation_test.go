@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 // TestNegotiateContentFeedbackSubtype guards against regressing the omitempty
@@ -42,61 +44,77 @@ func TestSignalingType(t *testing.T) {
 	}
 }
 
-// TestNegotiatorOfferAnswer checks that when our offer is echoed back with the
-// same exchange ID, we do not reply again but mark negotiation ready and learn
-// the peer's SSRCs.
+// TestNegotiatorOfferAnswer verifies that an answer confirms our outgoing
+// streams and that a separate peer offer establishes incoming streams.
 func TestNegotiatorOfferAnswer(t *testing.T) {
 	n := newContentNegotiation()
 	offer := n.proposeChannels(1000, 1001)
-	if offer == nil {
-		t.Fatal("first localOffer returned nil")
-	}
-	if again := n.proposeChannels(1000, 1001); again != nil {
-		t.Fatal("second localOffer should return nil")
-	}
+	require.NotNil(t, offer)
+	require.Nil(t, n.proposeChannels(1000, 1001))
+	require.Empty(t, n.negotiatedChannels())
 
 	answer := &negotiateChannelsMessage{
 		Type:       typeNegotiateChannels,
 		ExchangeID: offer.ExchangeID,
-		Contents: []mediaContent{
-			{Type: "audio", Ssrc: "2000"},
-			{Type: "video", Ssrc: "2002"},
-		},
+		Contents:   []mediaContent{audioContent(1000)},
 	}
-	reply, ready := n.applyRemoteChannels(answer, 1000, 1001)
-	if reply != nil {
-		t.Fatal("answer to our own offer should not be replied to")
+	require.Nil(t, n.applyRemoteChannels(answer))
+
+	channels := n.negotiatedChannels()
+	require.Empty(t, channels.incoming)
+	require.Equal(t, answer.Contents, channels.outgoing)
+
+	require.Nil(t, n.applyRemoteChannels(answer))
+
+	peerOffer := &negotiateChannelsMessage{
+		Type:       typeNegotiateChannels,
+		ExchangeID: "4095396201",
+		Contents:   []mediaContent{audioContent(5000)},
 	}
-	if !ready {
-		t.Fatal("negotiation should be ready")
-	}
-	if n.peerAudioSSRC() != 2000 || n.peerVideoSSRC() != 2002 {
-		t.Fatalf("peer ssrcs = %d/%d, want 2000/2002", n.peerAudioSSRC(), n.peerVideoSSRC())
-	}
+	reply := n.applyRemoteChannels(peerOffer)
+	require.NotNil(t, reply)
+	require.Equal(t, peerOffer.ExchangeID, reply.ExchangeID)
+	require.Equal(t, uint32(5000), reply.ssrc("audio"))
+
+	require.Equal(t, negotiatedChannels{
+		incoming: peerOffer.Contents,
+		outgoing: answer.Contents,
+	}, n.negotiatedChannels())
 }
 
-// TestNegotiatorRemoteOffer checks that a peer offer with a different exchange
-// ID produces an answer carrying our SSRCs.
+// TestNegotiatorRemoteOffer verifies that the peer can offer its streams
+// before we propose our own.
 func TestNegotiatorRemoteOffer(t *testing.T) {
 	n := newContentNegotiation()
-	remote := &negotiateChannelsMessage{
+	peerOffer := &negotiateChannelsMessage{
 		Type:       typeNegotiateChannels,
 		ExchangeID: "999",
-		Contents:   []mediaContent{{Type: "audio", Ssrc: "5000"}},
+		Contents:   []mediaContent{audioContent(5000), videoContent(5001)},
 	}
-	reply, ready := n.applyRemoteChannels(remote, 1000, 1001)
-	if !ready {
-		t.Fatal("negotiation should be ready")
+	reply := n.applyRemoteChannels(peerOffer)
+	require.NotNil(t, reply)
+	require.Equal(t, peerOffer.ExchangeID, reply.ExchangeID)
+	require.Equal(t, peerOffer.Contents, reply.Contents)
+	require.Equal(t, reply, n.applyRemoteChannels(peerOffer))
+
+	require.Equal(t, negotiatedChannels{
+		incoming: peerOffer.Contents,
+	}, n.negotiatedChannels())
+
+	offer := n.proposeChannels(1000, 1001)
+	require.NotNil(t, offer)
+
+	answer := &negotiateChannelsMessage{
+		Type:       typeNegotiateChannels,
+		ExchangeID: offer.ExchangeID,
+		Contents:   offer.Contents,
 	}
-	if reply == nil {
-		t.Fatal("expected an answer to remote offer")
-	}
-	if reply.ExchangeID != "999" {
-		t.Fatalf("answer exchange id = %q, want 999", reply.ExchangeID)
-	}
-	if got := reply.Contents[0].Ssrc; got != "1000" {
-		t.Fatalf("answer audio ssrc = %q, want 1000", got)
-	}
+	require.Nil(t, n.applyRemoteChannels(answer))
+
+	require.Equal(t, negotiatedChannels{
+		incoming: peerOffer.Contents,
+		outgoing: offer.Contents,
+	}, n.negotiatedChannels())
 }
 
 func TestParseCandidate(t *testing.T) {

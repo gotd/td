@@ -52,8 +52,9 @@ type Conn struct {
 	neg             *contentNegotiation
 	remoteReady     bool
 	dtlsStarted     bool
-	negotiated      bool
-	channelsCreated bool
+	pendingOffer    *negotiateChannelsMessage
+	senders         map[webrtc.RTPCodecType]*webrtc.RTPSender
+	receivers       map[webrtc.RTPCodecType]*webrtc.RTPReceiver
 	pendingRemote   []candidateDescription
 	iceConnected    bool
 	dtlsConnected   bool
@@ -84,7 +85,11 @@ func (c *Conn) AudioSSRC() uint32 { return c.audioSSRC }
 func (c *Conn) VideoSSRC() uint32 { return c.videoSSRC }
 
 // OnTrack registers a callback invoked for each remote media track.
-func (c *Conn) OnTrack(fn func(*webrtc.TrackRemote, *webrtc.RTPReceiver)) { c.onTrack = fn }
+func (c *Conn) OnTrack(fn func(*webrtc.TrackRemote, *webrtc.RTPReceiver)) {
+	c.mu.Lock()
+	c.onTrack = fn
+	c.mu.Unlock()
+}
 
 // OnConnected registers a callback invoked once the call's media transport is
 // connected. If the connection is already up, fn is called immediately.
@@ -196,6 +201,8 @@ func (c *Conn) open(conns []tg.PhoneConnectionClass) error {
 	})
 
 	c.neg = newContentNegotiation()
+	c.senders = make(map[webrtc.RTPCodecType]*webrtc.RTPSender)
+	c.receivers = make(map[webrtc.RTPCodecType]*webrtc.RTPReceiver)
 	c.addTracks()
 
 	if err := c.gatherer.Gather(); err != nil {
@@ -322,12 +329,17 @@ func (c *Conn) handleInitialSetup(data []byte) error {
 func (c *Conn) onDTLSStarted() {
 	c.mu.Lock()
 	c.dtlsStarted = true
-	offer := c.neg.proposeChannels(c.audioSSRC, c.videoSSRC)
-	c.mu.Unlock()
-	if offer != nil {
-		c.emitJSON(offer)
+
+	var result negotiationResult
+	if c.pendingOffer != nil {
+		result = c.negotiate(c.pendingOffer)
+		c.pendingOffer = nil
+	} else if c.isOutgoing {
+		result.offer = c.neg.proposeChannels(c.audioSSRC, c.videoSSRC)
 	}
-	c.maybeCreateChannels()
+	c.mu.Unlock()
+
+	c.finishNegotiation(result)
 }
 
 func (c *Conn) handleCandidates(data []byte) error {
@@ -384,84 +396,159 @@ func (c *Conn) handleNegotiate(data []byte) error {
 	if err := jsonUnmarshal(data, &msg); err != nil {
 		return errors.Wrap(err, "decode NegotiateChannels")
 	}
+
 	c.mu.Lock()
-	if c.negotiated {
+	if !c.dtlsStarted {
+		// We have not sent our offer yet, so this must be the peer's offer.
+		c.pendingOffer = &msg
 		c.mu.Unlock()
 		return nil
 	}
-	reply, ready := c.neg.applyRemoteChannels(&msg, c.audioSSRC, c.videoSSRC)
-	if ready {
-		c.negotiated = true
-	}
+	result := c.negotiate(&msg)
 	c.mu.Unlock()
-	if reply != nil {
-		c.emitJSON(reply)
-	}
-	if ready {
-		c.maybeCreateChannels()
-	}
+
+	c.finishNegotiation(result)
 	return nil
 }
 
-// maybeCreateChannels wires up RTP senders/receivers once DTLS is up and SSRCs
-// have been negotiated.
-func (c *Conn) maybeCreateChannels() {
-	c.mu.Lock()
-	if c.channelsCreated || !c.dtlsStarted || !c.negotiated {
-		c.mu.Unlock()
-		return
-	}
-	c.channelsCreated = true
-	peerAudio := c.neg.peerAudioSSRC()
-	peerVideo := c.neg.peerVideoSSRC()
-	c.mu.Unlock()
-
-	c.sendTrack(c.audioTrack, c.audioSSRC, 111)
-	c.recvTrack(webrtc.RTPCodecTypeAudio, peerAudio)
-	c.sendTrack(c.videoTrack, c.videoSSRC, 100)
-	c.recvTrack(webrtc.RTPCodecTypeVideo, peerVideo)
-
-	c.sendMediaState()
+// negotiationResult holds signaling and track notifications for delivery outside c.mu.
+type negotiationResult struct {
+	reply, offer   *negotiateChannelsMessage
+	sendMediaState bool
+	receivers      []*webrtc.RTPReceiver
+	onTrack        func(*webrtc.TrackRemote, *webrtc.RTPReceiver)
 }
 
-func (c *Conn) sendTrack(track *webrtc.TrackLocalStaticRTP, ssrc uint32, pt webrtc.PayloadType) {
+// negotiate applies a remote message after DTLS starts.
+// Caller holds c.mu.
+func (c *Conn) negotiate(msg *negotiateChannelsMessage) negotiationResult {
+	reply := c.neg.applyRemoteChannels(msg)
+
+	hadSender := len(c.senders) > 0
+	// Register receivers before replying. RTP can arrive while the
+	// signaling RPC is still in flight.
+	receivers := c.maybeCreateChannels()
+	hasSender := len(c.senders) > 0
+
+	result := negotiationResult{
+		reply:          reply,
+		sendMediaState: !hadSender && hasSender,
+		receivers:      receivers,
+		onTrack:        c.onTrack,
+	}
+	if reply != nil {
+		result.offer = c.neg.proposeChannels(c.audioSSRC, c.videoSSRC)
+	}
+	return result
+}
+
+func (c *Conn) finishNegotiation(result negotiationResult) {
+	if result.reply != nil {
+		c.emitJSON(result.reply)
+	}
+	if result.offer != nil {
+		c.emitJSON(result.offer)
+	}
+	if result.sendMediaState {
+		c.sendMediaState()
+	}
+	if result.onTrack != nil {
+		for _, receiver := range result.receivers {
+			result.onTrack(receiver.Track(), receiver)
+		}
+	}
+}
+
+// maybeCreateChannels returns newly registered receivers for OnTrack.
+// The caller holds c.mu and has already started DTLS.
+func (c *Conn) maybeCreateChannels() []*webrtc.RTPReceiver {
+	channels := c.neg.negotiatedChannels()
+
+	var created []*webrtc.RTPReceiver
+	for _, content := range channels.incoming {
+		kind := webrtc.NewRTPCodecType(content.Type)
+		ssrc := parseSSRC(content.Ssrc)
+		current := c.receivers[kind]
+		if current != nil && uint32(current.Track().SSRC()) == ssrc {
+			continue
+		}
+
+		receiver, err := c.recvTrack(kind, ssrc)
+		if err != nil {
+			c.log.Warn(context.Background(), "Start RTP receiver",
+				log.Stringer("kind", kind),
+				log.String("ssrc", content.Ssrc),
+				log.Error(err),
+			)
+			continue
+		}
+		if current != nil {
+			_ = current.Stop()
+		}
+		c.receivers[kind] = receiver
+		created = append(created, receiver)
+	}
+
+	for _, content := range channels.outgoing {
+		kind := webrtc.NewRTPCodecType(content.Type)
+		if c.senders[kind] != nil {
+			continue
+		}
+
+		sender, err := c.sendTrack(kind, parseSSRC(content.Ssrc))
+		if err != nil {
+			c.log.Warn(context.Background(), "Start RTP sender",
+				log.Stringer("kind", kind),
+				log.String("ssrc", content.Ssrc),
+				log.Error(err),
+			)
+			continue
+		}
+		c.senders[kind] = sender
+	}
+	return created
+}
+
+func (c *Conn) sendTrack(kind webrtc.RTPCodecType, ssrc uint32) (*webrtc.RTPSender, error) {
+	var track *webrtc.TrackLocalStaticRTP
+	switch kind {
+	case webrtc.RTPCodecTypeAudio:
+		track = c.audioTrack
+	case webrtc.RTPCodecTypeVideo:
+		track = c.videoTrack
+	default:
+		return nil, errors.Errorf("unsupported RTP codec type %d", kind)
+	}
+
 	sender, err := c.api.NewRTPSender(track, c.dtls)
 	if err != nil {
-		c.log.Warn(context.Background(), "New RTP sender", log.Error(err))
-		return
+		return nil, errors.Wrap(err, "new RTP sender")
 	}
 	if err := sender.Send(webrtc.RTPSendParameters{
 		Encodings: []webrtc.RTPEncodingParameters{{
-			RTPCodingParameters: webrtc.RTPCodingParameters{SSRC: webrtc.SSRC(ssrc), PayloadType: pt},
+			RTPCodingParameters: webrtc.RTPCodingParameters{SSRC: webrtc.SSRC(ssrc)},
 		}},
 	}); err != nil {
-		c.log.Warn(context.Background(), "RTP sender send", log.Error(err))
-		return
+		return nil, errors.Wrap(err, "send RTP")
 	}
 	go drainSenderRTCP(sender)
+	return sender, nil
 }
 
-func (c *Conn) recvTrack(kind webrtc.RTPCodecType, ssrc uint32) {
-	if ssrc == 0 {
-		return
-	}
+func (c *Conn) recvTrack(kind webrtc.RTPCodecType, ssrc uint32) (*webrtc.RTPReceiver, error) {
 	receiver, err := c.api.NewRTPReceiver(kind, c.dtls)
 	if err != nil {
-		c.log.Warn(context.Background(), "New RTP receiver", log.Error(err))
-		return
+		return nil, errors.Wrap(err, "new RTP receiver")
 	}
 	if err := receiver.Receive(webrtc.RTPReceiveParameters{
 		Encodings: []webrtc.RTPDecodingParameters{{
 			RTPCodingParameters: webrtc.RTPCodingParameters{SSRC: webrtc.SSRC(ssrc)},
 		}},
 	}); err != nil {
-		c.log.Warn(context.Background(), "RTP receiver receive", log.Error(err))
-		return
+		return nil, errors.Wrap(err, "receive RTP")
 	}
 	go drainReceiverRTCP(receiver)
-	if c.onTrack != nil {
-		c.onTrack(receiver.Track(), receiver)
-	}
+	return receiver, nil
 }
 
 func (c *Conn) sendMediaState() {
