@@ -10,7 +10,6 @@ import (
 	"github.com/gotd/td/clock"
 	"github.com/gotd/td/crypto"
 	"github.com/gotd/td/rpc"
-	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
 
@@ -35,7 +34,7 @@ func (c *Conn) bindTempAuthKey(ctx context.Context) error {
 		}
 		lastErr = err
 
-		if tgerr.Is(err, tg.ErrEncryptedMessageInvalid) {
+		if tgerr.Is(err, errEncryptedMessageInvalid) {
 			if err := c.handleBindEncryptedMessageInvalid(ctx, attempt); err != nil {
 				return err
 			}
@@ -108,14 +107,14 @@ func (c *Conn) bindTempAuthKeyAttempt(ctx context.Context) error {
 		return errors.Wrap(err, "encrypt bind message")
 	}
 
-	req := &tg.AuthBindTempAuthKeyRequest{
+	req := &authBindTempAuthKeyRequest{
 		PermAuthKeyID:    s.PermKey.IntID(),
 		Nonce:            nonce,
 		ExpiresAt:        int(expiresAt),
 		EncryptedMessage: encryptedMessage,
 	}
 
-	var result tg.BoolBox
+	var result boolBox
 	call := rpc.Request{
 		MsgID:  msgID,
 		SeqNo:  seqNo,
@@ -148,7 +147,7 @@ func (c *Conn) bindTempAuthKeyAttempt(ctx context.Context) error {
 		return errors.Wrap(err, "invoke auth.bindTempAuthKey")
 	}
 
-	if _, ok := result.Bool.(*tg.BoolTrue); !ok {
+	if !result.Value {
 		return errors.New("temp auth key bind rejected")
 	}
 	c.log.Info(ctx, "Temporary auth key bound",
@@ -249,8 +248,8 @@ func (c *Conn) checkPermKey(ctx context.Context) (unknown bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	runErr := probe.Run(ctx, func(ctx context.Context) error {
-		var out tg.NearestDC
-		err := probe.Invoke(ctx, &tg.HelpGetNearestDCRequest{}, &out)
+		var out nearestDC
+		err := probe.Invoke(ctx, &helpGetNearestDCRequest{}, &out)
 		if _, ok := tgerr.As(err); ok {
 			// Any RPC answer means the request was decrypted.
 			return nil
