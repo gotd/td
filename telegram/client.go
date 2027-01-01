@@ -229,6 +229,8 @@ type Client struct {
 
 	// Telegram updates handler.
 	updateHandler UpdateHandler // immutable
+	// handlers are running updateHandler calls, they may outlive a connection.
+	handlers handlerGroup
 	// Denotes that no update mode is enabled.
 	noUpdatesMode bool // immutable
 

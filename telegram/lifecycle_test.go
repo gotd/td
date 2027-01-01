@@ -541,9 +541,12 @@ func TestClientStopFromOnAuthLost(t *testing.T) {
 
 // updatesCluster returns options of a client whose messages.getDialogs
 // request makes the server send an update handled by h.
-func updatesCluster(t *testing.T, h UpdateHandlerFunc) Options {
+func updatesCluster(t *testing.T, h UpdateHandlerFunc, setup ...func(d *tgtest.Dispatcher)) Options {
 	t.Helper()
 	opts := lifecycleCluster(t, func(d *tgtest.Dispatcher) {
+		for _, f := range setup {
+			f(d)
+		}
 		d.HandleFunc(tg.MessagesGetDialogsRequestTypeID, func(server *tgtest.Server, req *tgtest.Request) error {
 			if err := server.SendUpdates(req.RequestCtx, req.Session, &tg.UpdateConfig{}); err != nil {
 				return err
@@ -646,5 +649,63 @@ func TestClientShutdownStuckHandler(t *testing.T) {
 	}
 	require.NoError(t, client.Close())
 	<-invoked
+	checkLeaks()
+}
+
+// TestClientReconnectBlockedHandler checks that a lost connection is replaced
+// while an update handler waits for the new one, and that the client does not
+// stop before the handler returns.
+func TestClientReconnectBlockedHandler(t *testing.T) {
+	var (
+		client   *Client
+		lost     atomic.Bool
+		once     sync.Once
+		answered = make(chan error, 1)
+		release  = make(chan struct{})
+	)
+	opts := updatesCluster(t, func(ctx context.Context, u tg.UpdatesClass) error {
+		once.Do(func() {
+			_, err := client.API().HelpGetNearestDC(ctx)
+			answered <- err
+			<-release
+		})
+		return nil
+	}, func(d *tgtest.Dispatcher) {
+		d.HandleFunc(tg.HelpGetNearestDCRequestTypeID, func(server *tgtest.Server, req *tgtest.Request) error {
+			if lost.CompareAndSwap(false, true) {
+				server.ForceDisconnect(req.Session)
+				return nil
+			}
+			return server.SendResult(req, &tg.NearestDC{})
+		})
+	})
+	// Notice the lost connection before the request is sent again on it.
+	opts.PingInterval, opts.PingTimeout = time.Second, time.Second
+	checkLeaks := goroutineLeakCheck(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	client = NewClient(1, "hash", opts)
+	require.NoError(t, client.Start(ctx))
+	releaseHandler := sync.OnceFunc(func() { close(release) })
+	defer func() {
+		releaseHandler()
+		_ = client.Close()
+	}()
+
+	// Makes the server send an update. The connection may be lost first.
+	go func() {
+		_, _ = client.API().MessagesGetDialogs(ctx, &tg.MessagesGetDialogsRequest{OffsetPeer: &tg.InputPeerEmpty{}})
+	}()
+	select {
+	case err := <-answered:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("client did not reconnect")
+	}
+
+	require.ErrorIs(t, shortShutdown(client), context.DeadlineExceeded)
+	releaseHandler()
+	require.NoError(t, client.Close())
 	checkLeaks()
 }

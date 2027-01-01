@@ -23,6 +23,9 @@ import (
 )
 
 // Handler will be called on received message from Telegram.
+//
+// Run does not wait for an OnMessage call that is still running when the
+// connection ends: the call may need the next connection to return.
 type Handler interface {
 	OnMessage(b *bin.Buffer) error
 	OnSession(session Session) error
@@ -89,6 +92,8 @@ type Conn struct {
 	log          log.Helper
 	messageID    MessageIDSource
 	messageIDBuf MessageBuf // replay attack protection
+	// readDone is closed when the read loop ends, set by readLoop.
+	readDone chan struct{}
 
 	// use session() to access authKey, salt or sessionID.
 	sessionMux sync.RWMutex

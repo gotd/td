@@ -261,6 +261,9 @@ func (c *Client) run(ctx context.Context, f func(ctx context.Context) error) (er
 		default:
 		}
 	}()
+	// After c.cancel below, which unblocks handlers, and before waitAuthLost:
+	// a handler can report the loss.
+	defer c.handlers.wait()
 	defer func() {
 		subConns := c.subConns.drain()
 		subConns = append(subConns, c.filePools.drain()...)

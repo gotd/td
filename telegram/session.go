@@ -246,7 +246,11 @@ func (c *Client) onPrimaryNewSession() {
 		return
 	}
 	c.log.Info(ctx, "New server session on primary connection, recovering updates")
+	if !c.handlers.start() {
+		return
+	}
 	go func() {
+		defer c.handlers.done()
 		if err := c.updateHandler.Handle(ctx, &tg.UpdatesTooLong{}); err != nil {
 			c.log.Debug(ctx, "Update handler failed on updatesTooLong", log.Error(err))
 		}
