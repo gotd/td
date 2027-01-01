@@ -201,9 +201,12 @@ loop:
 // difference set it, like TDLib process_postponed_pts_updates.
 //
 // Pending updates covered by the state (starting before it) were delivered by
-// the difference and are dropped. If the remaining pending updates continue
-// the state, they are applied. If a gap still separates the state from them,
-// the gap is re-armed with its timer, so a further difference recovers it.
+// the difference and are dropped. An update with no count, such as
+// updateReadChannelInbox, takes no place in the sequence: at exactly the state
+// it is still due, so only one below the state is dropped. If the remaining
+// pending updates continue the state, they are applied. If a gap still
+// separates the state from them, the gap is re-armed with its timer, so a
+// further difference recovers it.
 func (s *sequenceBox) resyncPending(ctx context.Context) error {
 	s.gaps.Clear()
 	_ = s.gapTimeout.Stop()
@@ -215,7 +218,7 @@ func (s *sequenceBox) resyncPending(ctx context.Context) error {
 
 	kept := s.pending[:0]
 	for _, u := range s.pending {
-		if u.start() < s.state || u.end() <= s.state {
+		if u.start() < s.state || (u.Count > 0 && u.end() <= s.state) {
 			continue
 		}
 		kept = append(kept, u)
