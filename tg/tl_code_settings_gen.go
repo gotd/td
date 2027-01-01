@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// CodeSettings represents TL type `codeSettings#ad253d78`.
+// CodeSettings represents TL type `codeSettings#f1313709`.
 // Settings used by telegram servers for sending the confirm code.
 // Example implementations: telegram for android¹, tdlib².
 //
@@ -87,10 +87,14 @@ type CodeSettings struct {
 	//
 	// Use SetAppSandbox and GetAppSandbox helpers.
 	AppSandbox bool
+	// SimStatus field of CodeSettings.
+	//
+	// Use SetSimStatus and GetSimStatus helpers.
+	SimStatus InputSimStatus
 }
 
 // CodeSettingsTypeID is TL type id of CodeSettings.
-const CodeSettingsTypeID = 0xad253d78
+const CodeSettingsTypeID = 0xf1313709
 
 // Ensuring interfaces in compile-time for CodeSettings.
 var (
@@ -134,6 +138,9 @@ func (c *CodeSettings) Zero() bool {
 	if !(c.AppSandbox == false) {
 		return false
 	}
+	if !(c.SimStatus.Zero()) {
+		return false
+	}
 
 	return true
 }
@@ -158,6 +165,7 @@ func (c *CodeSettings) FillFrom(from interface {
 	GetLogoutTokens() (value [][]byte, ok bool)
 	GetToken() (value string, ok bool)
 	GetAppSandbox() (value bool, ok bool)
+	GetSimStatus() (value InputSimStatus, ok bool)
 }) {
 	c.AllowFlashcall = from.GetAllowFlashcall()
 	c.CurrentNumber = from.GetCurrentNumber()
@@ -175,6 +183,10 @@ func (c *CodeSettings) FillFrom(from interface {
 
 	if val, ok := from.GetAppSandbox(); ok {
 		c.AppSandbox = val
+	}
+
+	if val, ok := from.GetSimStatus(); ok {
+		c.SimStatus = val
 	}
 
 }
@@ -247,6 +259,11 @@ func (c *CodeSettings) TypeInfo() tdp.Type {
 			SchemaName: "app_sandbox",
 			Null:       !c.Flags.Has(8),
 		},
+		{
+			Name:       "SimStatus",
+			SchemaName: "sim_status",
+			Null:       !c.Flags.Has(10),
+		},
 	}
 	return typ
 }
@@ -280,12 +297,15 @@ func (c *CodeSettings) SetFlags() {
 	if !(c.AppSandbox == false) {
 		c.Flags.Set(8)
 	}
+	if !(c.SimStatus.Zero()) {
+		c.Flags.Set(10)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (c *CodeSettings) Encode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode codeSettings#ad253d78 as nil")
+		return fmt.Errorf("can't encode codeSettings#f1313709 as nil")
 	}
 	b.PutID(CodeSettingsTypeID)
 	return c.EncodeBare(b)
@@ -294,11 +314,11 @@ func (c *CodeSettings) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (c *CodeSettings) EncodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode codeSettings#ad253d78 as nil")
+		return fmt.Errorf("can't encode codeSettings#f1313709 as nil")
 	}
 	c.SetFlags()
 	if err := c.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode codeSettings#ad253d78: field flags: %w", err)
+		return fmt.Errorf("unable to encode codeSettings#f1313709: field flags: %w", err)
 	}
 	if c.Flags.Has(6) {
 		b.PutVectorHeader(len(c.LogoutTokens))
@@ -312,16 +332,21 @@ func (c *CodeSettings) EncodeBare(b *bin.Buffer) error {
 	if c.Flags.Has(8) {
 		b.PutBool(c.AppSandbox)
 	}
+	if c.Flags.Has(10) {
+		if err := c.SimStatus.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode codeSettings#f1313709: field sim_status: %w", err)
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (c *CodeSettings) Decode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode codeSettings#ad253d78 to nil")
+		return fmt.Errorf("can't decode codeSettings#f1313709 to nil")
 	}
 	if err := b.ConsumeID(CodeSettingsTypeID); err != nil {
-		return fmt.Errorf("unable to decode codeSettings#ad253d78: %w", err)
+		return fmt.Errorf("unable to decode codeSettings#f1313709: %w", err)
 	}
 	return c.DecodeBare(b)
 }
@@ -329,11 +354,11 @@ func (c *CodeSettings) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (c *CodeSettings) DecodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode codeSettings#ad253d78 to nil")
+		return fmt.Errorf("can't decode codeSettings#f1313709 to nil")
 	}
 	{
 		if err := c.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode codeSettings#ad253d78: field flags: %w", err)
+			return fmt.Errorf("unable to decode codeSettings#f1313709: field flags: %w", err)
 		}
 	}
 	c.AllowFlashcall = c.Flags.Has(0)
@@ -345,7 +370,7 @@ func (c *CodeSettings) DecodeBare(b *bin.Buffer) error {
 	if c.Flags.Has(6) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode codeSettings#ad253d78: field logout_tokens: %w", err)
+			return fmt.Errorf("unable to decode codeSettings#f1313709: field logout_tokens: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -354,7 +379,7 @@ func (c *CodeSettings) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := b.Bytes()
 			if err != nil {
-				return fmt.Errorf("unable to decode codeSettings#ad253d78: field logout_tokens: %w", err)
+				return fmt.Errorf("unable to decode codeSettings#f1313709: field logout_tokens: %w", err)
 			}
 			c.LogoutTokens = append(c.LogoutTokens, value)
 		}
@@ -362,16 +387,21 @@ func (c *CodeSettings) DecodeBare(b *bin.Buffer) error {
 	if c.Flags.Has(8) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode codeSettings#ad253d78: field token: %w", err)
+			return fmt.Errorf("unable to decode codeSettings#f1313709: field token: %w", err)
 		}
 		c.Token = value
 	}
 	if c.Flags.Has(8) {
 		value, err := b.Bool()
 		if err != nil {
-			return fmt.Errorf("unable to decode codeSettings#ad253d78: field app_sandbox: %w", err)
+			return fmt.Errorf("unable to decode codeSettings#f1313709: field app_sandbox: %w", err)
 		}
 		c.AppSandbox = value
+	}
+	if c.Flags.Has(10) {
+		if err := c.SimStatus.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode codeSettings#f1313709: field sim_status: %w", err)
+		}
 	}
 	return nil
 }
@@ -542,4 +572,22 @@ func (c *CodeSettings) GetAppSandbox() (value bool, ok bool) {
 		return value, false
 	}
 	return c.AppSandbox, true
+}
+
+// SetSimStatus sets value of SimStatus conditional field.
+func (c *CodeSettings) SetSimStatus(value InputSimStatus) {
+	c.Flags.Set(10)
+	c.SimStatus = value
+}
+
+// GetSimStatus returns value of SimStatus conditional field and
+// boolean which is true if field was set.
+func (c *CodeSettings) GetSimStatus() (value InputSimStatus, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(10) {
+		return value, false
+	}
+	return c.SimStatus, true
 }

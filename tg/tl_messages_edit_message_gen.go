@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesEditMessageRequest represents TL type `messages.editMessage#b106e66c`.
+// MessagesEditMessageRequest represents TL type `messages.editMessage#56a3cbbd`.
 // Edit message
 //
 // See https://core.telegram.org/method/messages.editMessage for reference.
@@ -46,6 +46,8 @@ type MessagesEditMessageRequest struct {
 	// If set, any eventual webpage preview will be shown on top of the message instead of at
 	// the bottom.
 	InvertMedia bool
+	// Transcribed field of MessagesEditMessageRequest.
+	Transcribed bool
 	// Where was the message sent
 	Peer InputPeerClass
 	// ID of the message to edit
@@ -54,6 +56,10 @@ type MessagesEditMessageRequest struct {
 	//
 	// Use SetMessage and GetMessage helpers.
 	Message string
+	// TranscriptionTimestamps field of MessagesEditMessageRequest.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// New attached media
 	//
 	// Use SetMedia and GetMedia helpers.
@@ -99,7 +105,7 @@ type MessagesEditMessageRequest struct {
 }
 
 // MessagesEditMessageRequestTypeID is TL type id of MessagesEditMessageRequest.
-const MessagesEditMessageRequestTypeID = 0xb106e66c
+const MessagesEditMessageRequestTypeID = 0x56a3cbbd
 
 // Ensuring interfaces in compile-time for MessagesEditMessageRequest.
 var (
@@ -122,6 +128,9 @@ func (e *MessagesEditMessageRequest) Zero() bool {
 	if !(e.InvertMedia == false) {
 		return false
 	}
+	if !(e.Transcribed == false) {
+		return false
+	}
 	if !(e.Peer == nil) {
 		return false
 	}
@@ -129,6 +138,9 @@ func (e *MessagesEditMessageRequest) Zero() bool {
 		return false
 	}
 	if !(e.Message == "") {
+		return false
+	}
+	if !(e.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(e.Media == nil) {
@@ -169,9 +181,11 @@ func (e *MessagesEditMessageRequest) String() string {
 func (e *MessagesEditMessageRequest) FillFrom(from interface {
 	GetNoWebpage() (value bool)
 	GetInvertMedia() (value bool)
+	GetTranscribed() (value bool)
 	GetPeer() (value InputPeerClass)
 	GetID() (value int)
 	GetMessage() (value string, ok bool)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetMedia() (value InputMediaClass, ok bool)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
@@ -182,10 +196,15 @@ func (e *MessagesEditMessageRequest) FillFrom(from interface {
 }) {
 	e.NoWebpage = from.GetNoWebpage()
 	e.InvertMedia = from.GetInvertMedia()
+	e.Transcribed = from.GetTranscribed()
 	e.Peer = from.GetPeer()
 	e.ID = from.GetID()
 	if val, ok := from.GetMessage(); ok {
 		e.Message = val
+	}
+
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		e.TranscriptionTimestamps = val
 	}
 
 	if val, ok := from.GetMedia(); ok {
@@ -252,6 +271,11 @@ func (e *MessagesEditMessageRequest) TypeInfo() tdp.Type {
 			Null:       !e.Flags.Has(16),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !e.Flags.Has(24),
+		},
+		{
 			Name:       "Peer",
 			SchemaName: "peer",
 		},
@@ -263,6 +287,11 @@ func (e *MessagesEditMessageRequest) TypeInfo() tdp.Type {
 			Name:       "Message",
 			SchemaName: "message",
 			Null:       !e.Flags.Has(11),
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !e.Flags.Has(25),
 		},
 		{
 			Name:       "Media",
@@ -311,8 +340,14 @@ func (e *MessagesEditMessageRequest) SetFlags() {
 	if !(e.InvertMedia == false) {
 		e.Flags.Set(16)
 	}
+	if !(e.Transcribed == false) {
+		e.Flags.Set(24)
+	}
 	if !(e.Message == "") {
 		e.Flags.Set(11)
+	}
+	if !(e.TranscriptionTimestamps == nil) {
+		e.Flags.Set(25)
 	}
 	if !(e.Media == nil) {
 		e.Flags.Set(14)
@@ -340,7 +375,7 @@ func (e *MessagesEditMessageRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (e *MessagesEditMessageRequest) Encode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode messages.editMessage#b106e66c as nil")
+		return fmt.Errorf("can't encode messages.editMessage#56a3cbbd as nil")
 	}
 	b.PutID(MessagesEditMessageRequestTypeID)
 	return e.EncodeBare(b)
@@ -349,46 +384,54 @@ func (e *MessagesEditMessageRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (e *MessagesEditMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode messages.editMessage#b106e66c as nil")
+		return fmt.Errorf("can't encode messages.editMessage#56a3cbbd as nil")
 	}
 	e.SetFlags()
 	if err := e.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field flags: %w", err)
 	}
 	if e.Peer == nil {
-		return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field peer is nil")
+		return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field peer is nil")
 	}
 	if err := e.Peer.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field peer: %w", err)
+		return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field peer: %w", err)
 	}
 	b.PutInt(e.ID)
 	if e.Flags.Has(11) {
 		b.PutString(e.Message)
 	}
+	if e.Flags.Has(25) {
+		b.PutVectorHeader(len(e.TranscriptionTimestamps))
+		for idx, v := range e.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if e.Flags.Has(14) {
 		if e.Media == nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field media is nil")
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field media is nil")
 		}
 		if err := e.Media.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field media: %w", err)
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field media: %w", err)
 		}
 	}
 	if e.Flags.Has(2) {
 		if e.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field reply_markup is nil")
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field reply_markup is nil")
 		}
 		if err := e.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field reply_markup: %w", err)
 		}
 	}
 	if e.Flags.Has(3) {
 		b.PutVectorHeader(len(e.Entities))
 		for idx, v := range e.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -403,10 +446,10 @@ func (e *MessagesEditMessageRequest) EncodeBare(b *bin.Buffer) error {
 	}
 	if e.Flags.Has(23) {
 		if e.RichMessage == nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field rich_message is nil")
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field rich_message is nil")
 		}
 		if err := e.RichMessage.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editMessage#b106e66c: field rich_message: %w", err)
+			return fmt.Errorf("unable to encode messages.editMessage#56a3cbbd: field rich_message: %w", err)
 		}
 	}
 	return nil
@@ -415,10 +458,10 @@ func (e *MessagesEditMessageRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (e *MessagesEditMessageRequest) Decode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode messages.editMessage#b106e66c to nil")
+		return fmt.Errorf("can't decode messages.editMessage#56a3cbbd to nil")
 	}
 	if err := b.ConsumeID(MessagesEditMessageRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.editMessage#b106e66c: %w", err)
+		return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: %w", err)
 	}
 	return e.DecodeBare(b)
 }
@@ -426,54 +469,72 @@ func (e *MessagesEditMessageRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (e *MessagesEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode messages.editMessage#b106e66c to nil")
+		return fmt.Errorf("can't decode messages.editMessage#56a3cbbd to nil")
 	}
 	{
 		if err := e.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field flags: %w", err)
 		}
 	}
 	e.NoWebpage = e.Flags.Has(1)
 	e.InvertMedia = e.Flags.Has(16)
+	e.Transcribed = e.Flags.Has(24)
 	{
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field peer: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field peer: %w", err)
 		}
 		e.Peer = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field id: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field id: %w", err)
 		}
 		e.ID = value
 	}
 	if e.Flags.Has(11) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field message: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field message: %w", err)
 		}
 		e.Message = value
+	}
+	if e.Flags.Has(25) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			e.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field transcription_timestamps: %w", err)
+			}
+			e.TranscriptionTimestamps = append(e.TranscriptionTimestamps, value)
+		}
 	}
 	if e.Flags.Has(14) {
 		value, err := DecodeInputMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field media: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field media: %w", err)
 		}
 		e.Media = value
 	}
 	if e.Flags.Has(2) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field reply_markup: %w", err)
 		}
 		e.ReplyMarkup = value
 	}
 	if e.Flags.Has(3) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field entities: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -482,7 +543,7 @@ func (e *MessagesEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field entities: %w", err)
+				return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field entities: %w", err)
 			}
 			e.Entities = append(e.Entities, value)
 		}
@@ -490,28 +551,28 @@ func (e *MessagesEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e.Flags.Has(15) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field schedule_date: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field schedule_date: %w", err)
 		}
 		e.ScheduleDate = value
 	}
 	if e.Flags.Has(18) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field schedule_repeat_period: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field schedule_repeat_period: %w", err)
 		}
 		e.ScheduleRepeatPeriod = value
 	}
 	if e.Flags.Has(17) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field quick_reply_shortcut_id: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field quick_reply_shortcut_id: %w", err)
 		}
 		e.QuickReplyShortcutID = value
 	}
 	if e.Flags.Has(23) {
 		value, err := DecodeInputRichMessage(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editMessage#b106e66c: field rich_message: %w", err)
+			return fmt.Errorf("unable to decode messages.editMessage#56a3cbbd: field rich_message: %w", err)
 		}
 		e.RichMessage = value
 	}
@@ -556,6 +617,25 @@ func (e *MessagesEditMessageRequest) GetInvertMedia() (value bool) {
 	return e.Flags.Has(16)
 }
 
+// SetTranscribed sets value of Transcribed conditional field.
+func (e *MessagesEditMessageRequest) SetTranscribed(value bool) {
+	if value {
+		e.Flags.Set(24)
+		e.Transcribed = true
+	} else {
+		e.Flags.Unset(24)
+		e.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (e *MessagesEditMessageRequest) GetTranscribed() (value bool) {
+	if e == nil {
+		return
+	}
+	return e.Flags.Has(24)
+}
+
 // GetPeer returns value of Peer field.
 func (e *MessagesEditMessageRequest) GetPeer() (value InputPeerClass) {
 	if e == nil {
@@ -588,6 +668,24 @@ func (e *MessagesEditMessageRequest) GetMessage() (value string, ok bool) {
 		return value, false
 	}
 	return e.Message, true
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (e *MessagesEditMessageRequest) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	e.Flags.Set(25)
+	e.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (e *MessagesEditMessageRequest) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if e == nil {
+		return
+	}
+	if !e.Flags.Has(25) {
+		return value, false
+	}
+	return e.TranscriptionTimestamps, true
 }
 
 // SetMedia sets value of Media conditional field.
@@ -724,7 +822,7 @@ func (e *MessagesEditMessageRequest) MapEntities() (value MessageEntityClassArra
 	return MessageEntityClassArray(e.Entities), true
 }
 
-// MessagesEditMessage invokes method messages.editMessage#b106e66c returning error if any.
+// MessagesEditMessage invokes method messages.editMessage#56a3cbbd returning error if any.
 // Edit message
 //
 // Possible errors:

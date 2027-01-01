@@ -53,6 +53,8 @@ func IsPtsUpdate(u UpdateClass) (pts, ptsCount int, ok bool) {
 		return u.Pts, u.PtsCount, true
 	case *UpdateMessageWidgetData:
 		return u.Pts, u.PtsCount, true
+	case *UpdateDeleteMessagesUpTo:
+		return u.Pts, u.PtsCount, true
 	}
 
 	return

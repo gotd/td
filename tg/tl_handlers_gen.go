@@ -2009,6 +2009,26 @@ func (u UpdateDispatcher) OnForYouSettings(handler ForYouSettingsHandler) {
 	})
 }
 
+// DeleteMessagesUpToHandler is a DeleteMessagesUpTo event handler.
+type DeleteMessagesUpToHandler func(ctx context.Context, e Entities, update *UpdateDeleteMessagesUpTo) error
+
+// OnDeleteMessagesUpTo sets DeleteMessagesUpTo handler.
+func (u UpdateDispatcher) OnDeleteMessagesUpTo(handler DeleteMessagesUpToHandler) {
+	u.state.set(UpdateDeleteMessagesUpToTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateDeleteMessagesUpTo))
+	})
+}
+
+// AgentSettingsHandler is a AgentSettings event handler.
+type AgentSettingsHandler func(ctx context.Context, e Entities, update *UpdateAgentSettings) error
+
+// OnAgentSettings sets AgentSettings handler.
+func (u UpdateDispatcher) OnAgentSettings(handler AgentSettingsHandler) {
+	u.state.set(UpdateAgentSettingsTypeID, func(ctx context.Context, e Entities, update UpdateClass) error {
+		return handler(ctx, e, update.(*UpdateAgentSettings))
+	})
+}
+
 // OnFallback sets fallback handler, called for updates without handler.
 func (u UpdateDispatcher) OnFallback(handler Handler) {
 	u.state.setFallback(handler)

@@ -1435,7 +1435,7 @@ func (s *StarGift) GetBackground() (value StarGiftBackground, ok bool) {
 	return s.Background, true
 }
 
-// StarGiftUnique represents TL type `starGiftUnique#87214192`.
+// StarGiftUnique represents TL type `starGiftUnique#c6f3afb3`.
 // Represents a collectible star gift, see here »¹ for more info.
 // The sticker that represents the gift is contained in a starGiftAttributeModel¹ object
 // in attributes.
@@ -1599,10 +1599,14 @@ type StarGiftUnique struct {
 	//
 	// Use SetCraftChancePermille and GetCraftChancePermille helpers.
 	CraftChancePermille int
+	// ValueWeekAgoUsdAmount field of StarGiftUnique.
+	//
+	// Use SetValueWeekAgoUsdAmount and GetValueWeekAgoUsdAmount helpers.
+	ValueWeekAgoUsdAmount int64
 }
 
 // StarGiftUniqueTypeID is TL type id of StarGiftUnique.
-const StarGiftUniqueTypeID = 0x87214192
+const StarGiftUniqueTypeID = 0xc6f3afb3
 
 // construct implements constructor of StarGiftClass.
 func (s StarGiftUnique) construct() StarGiftClass { return &s }
@@ -1720,6 +1724,9 @@ func (s *StarGiftUnique) Zero() bool {
 	if !(s.CraftChancePermille == 0) {
 		return false
 	}
+	if !(s.ValueWeekAgoUsdAmount == 0) {
+		return false
+	}
 
 	return true
 }
@@ -1767,6 +1774,7 @@ func (s *StarGiftUnique) FillFrom(from interface {
 	GetHostID() (value PeerClass, ok bool)
 	GetOfferMinStars() (value int, ok bool)
 	GetCraftChancePermille() (value int, ok bool)
+	GetValueWeekAgoUsdAmount() (value int64, ok bool)
 }) {
 	s.RequirePremium = from.GetRequirePremium()
 	s.ResaleTonOnly = from.GetResaleTonOnly()
@@ -1846,6 +1854,10 @@ func (s *StarGiftUnique) FillFrom(from interface {
 
 	if val, ok := from.GetCraftChancePermille(); ok {
 		s.CraftChancePermille = val
+	}
+
+	if val, ok := from.GetValueWeekAgoUsdAmount(); ok {
+		s.ValueWeekAgoUsdAmount = val
 	}
 
 }
@@ -2025,6 +2037,11 @@ func (s *StarGiftUnique) TypeInfo() tdp.Type {
 			SchemaName: "craft_chance_permille",
 			Null:       !s.Flags.Has(16),
 		},
+		{
+			Name:       "ValueWeekAgoUsdAmount",
+			SchemaName: "value_week_ago_usd_amount",
+			Null:       !s.Flags.Has(22),
+		},
 	}
 	return typ
 }
@@ -2103,12 +2120,15 @@ func (s *StarGiftUnique) SetFlags() {
 	if !(s.CraftChancePermille == 0) {
 		s.Flags.Set(16)
 	}
+	if !(s.ValueWeekAgoUsdAmount == 0) {
+		s.Flags.Set(22)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (s *StarGiftUnique) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode starGiftUnique#87214192 as nil")
+		return fmt.Errorf("can't encode starGiftUnique#c6f3afb3 as nil")
 	}
 	b.PutID(StarGiftUniqueTypeID)
 	return s.EncodeBare(b)
@@ -2117,11 +2137,11 @@ func (s *StarGiftUnique) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode starGiftUnique#87214192 as nil")
+		return fmt.Errorf("can't encode starGiftUnique#c6f3afb3 as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode starGiftUnique#87214192: field flags: %w", err)
+		return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field flags: %w", err)
 	}
 	if s.Flags.Has(18) {
 		b.PutLong(s.OfferMinAmount)
@@ -2136,10 +2156,10 @@ func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	b.PutInt(s.Num)
 	if s.Flags.Has(0) {
 		if s.OwnerID == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field owner_id is nil")
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field owner_id is nil")
 		}
 		if err := s.OwnerID.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field owner_id: %w", err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field owner_id: %w", err)
 		}
 	}
 	if s.Flags.Has(1) {
@@ -2151,10 +2171,10 @@ func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	b.PutVectorHeader(len(s.Attributes))
 	for idx, v := range s.Attributes {
 		if v == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field attributes element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field attributes element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field attributes element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field attributes element with index %d: %w", idx, err)
 		}
 	}
 	b.PutInt(s.AvailabilityIssued)
@@ -2166,19 +2186,19 @@ func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 		b.PutVectorHeader(len(s.ResellAmount))
 		for idx, v := range s.ResellAmount {
 			if v == nil {
-				return fmt.Errorf("unable to encode starGiftUnique#87214192: field resell_amount element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field resell_amount element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode starGiftUnique#87214192: field resell_amount element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field resell_amount element with index %d: %w", idx, err)
 			}
 		}
 	}
 	if s.Flags.Has(5) {
 		if s.ReleasedBy == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field released_by is nil")
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field released_by is nil")
 		}
 		if err := s.ReleasedBy.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field released_by: %w", err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field released_by: %w", err)
 		}
 	}
 	if s.Flags.Has(8) {
@@ -2192,26 +2212,26 @@ func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	}
 	if s.Flags.Has(10) {
 		if s.ThemePeer == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field theme_peer is nil")
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field theme_peer is nil")
 		}
 		if err := s.ThemePeer.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field theme_peer: %w", err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field theme_peer: %w", err)
 		}
 	}
 	if s.Flags.Has(11) {
 		if s.PeerColor == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field peer_color is nil")
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field peer_color is nil")
 		}
 		if err := s.PeerColor.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field peer_color: %w", err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field peer_color: %w", err)
 		}
 	}
 	if s.Flags.Has(12) {
 		if s.HostID == nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field host_id is nil")
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field host_id is nil")
 		}
 		if err := s.HostID.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode starGiftUnique#87214192: field host_id: %w", err)
+			return fmt.Errorf("unable to encode starGiftUnique#c6f3afb3: field host_id: %w", err)
 		}
 	}
 	if s.Flags.Has(13) {
@@ -2220,16 +2240,19 @@ func (s *StarGiftUnique) EncodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(16) {
 		b.PutInt(s.CraftChancePermille)
 	}
+	if s.Flags.Has(22) {
+		b.PutLong(s.ValueWeekAgoUsdAmount)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (s *StarGiftUnique) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode starGiftUnique#87214192 to nil")
+		return fmt.Errorf("can't decode starGiftUnique#c6f3afb3 to nil")
 	}
 	if err := b.ConsumeID(StarGiftUniqueTypeID); err != nil {
-		return fmt.Errorf("unable to decode starGiftUnique#87214192: %w", err)
+		return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -2237,11 +2260,11 @@ func (s *StarGiftUnique) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode starGiftUnique#87214192 to nil")
+		return fmt.Errorf("can't decode starGiftUnique#c6f3afb3 to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field flags: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field flags: %w", err)
 		}
 	}
 	s.RequirePremium = s.Flags.Has(6)
@@ -2255,77 +2278,77 @@ func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(18) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field offer_min_amount: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field offer_min_amount: %w", err)
 		}
 		s.OfferMinAmount = value
 	}
 	if s.Flags.Has(20) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field fee_bps: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field fee_bps: %w", err)
 		}
 		s.FeeBps = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field id: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field id: %w", err)
 		}
 		s.ID = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field gift_id: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field gift_id: %w", err)
 		}
 		s.GiftID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field title: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field title: %w", err)
 		}
 		s.Title = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field slug: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field slug: %w", err)
 		}
 		s.Slug = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field num: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field num: %w", err)
 		}
 		s.Num = value
 	}
 	if s.Flags.Has(0) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field owner_id: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field owner_id: %w", err)
 		}
 		s.OwnerID = value
 	}
 	if s.Flags.Has(1) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field owner_name: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field owner_name: %w", err)
 		}
 		s.OwnerName = value
 	}
 	if s.Flags.Has(2) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field owner_address: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field owner_address: %w", err)
 		}
 		s.OwnerAddress = value
 	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field attributes: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field attributes: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -2334,7 +2357,7 @@ func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeStarGiftAttribute(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode starGiftUnique#87214192: field attributes: %w", err)
+				return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field attributes: %w", err)
 			}
 			s.Attributes = append(s.Attributes, value)
 		}
@@ -2342,28 +2365,28 @@ func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field availability_issued: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field availability_issued: %w", err)
 		}
 		s.AvailabilityIssued = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field availability_total: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field availability_total: %w", err)
 		}
 		s.AvailabilityTotal = value
 	}
 	if s.Flags.Has(3) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field gift_address: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field gift_address: %w", err)
 		}
 		s.GiftAddress = value
 	}
 	if s.Flags.Has(4) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field resell_amount: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field resell_amount: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -2372,7 +2395,7 @@ func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeStarsAmount(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode starGiftUnique#87214192: field resell_amount: %w", err)
+				return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field resell_amount: %w", err)
 			}
 			s.ResellAmount = append(s.ResellAmount, value)
 		}
@@ -2380,65 +2403,72 @@ func (s *StarGiftUnique) DecodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(5) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field released_by: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field released_by: %w", err)
 		}
 		s.ReleasedBy = value
 	}
 	if s.Flags.Has(8) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field value_amount: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field value_amount: %w", err)
 		}
 		s.ValueAmount = value
 	}
 	if s.Flags.Has(8) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field value_currency: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field value_currency: %w", err)
 		}
 		s.ValueCurrency = value
 	}
 	if s.Flags.Has(8) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field value_usd_amount: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field value_usd_amount: %w", err)
 		}
 		s.ValueUsdAmount = value
 	}
 	if s.Flags.Has(10) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field theme_peer: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field theme_peer: %w", err)
 		}
 		s.ThemePeer = value
 	}
 	if s.Flags.Has(11) {
 		value, err := DecodePeerColor(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field peer_color: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field peer_color: %w", err)
 		}
 		s.PeerColor = value
 	}
 	if s.Flags.Has(12) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field host_id: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field host_id: %w", err)
 		}
 		s.HostID = value
 	}
 	if s.Flags.Has(13) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field offer_min_stars: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field offer_min_stars: %w", err)
 		}
 		s.OfferMinStars = value
 	}
 	if s.Flags.Has(16) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode starGiftUnique#87214192: field craft_chance_permille: %w", err)
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field craft_chance_permille: %w", err)
 		}
 		s.CraftChancePermille = value
+	}
+	if s.Flags.Has(22) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode starGiftUnique#c6f3afb3: field value_week_ago_usd_amount: %w", err)
+		}
+		s.ValueWeekAgoUsdAmount = value
 	}
 	return nil
 }
@@ -2947,6 +2977,24 @@ func (s *StarGiftUnique) GetCraftChancePermille() (value int, ok bool) {
 	return s.CraftChancePermille, true
 }
 
+// SetValueWeekAgoUsdAmount sets value of ValueWeekAgoUsdAmount conditional field.
+func (s *StarGiftUnique) SetValueWeekAgoUsdAmount(value int64) {
+	s.Flags.Set(22)
+	s.ValueWeekAgoUsdAmount = value
+}
+
+// GetValueWeekAgoUsdAmount returns value of ValueWeekAgoUsdAmount conditional field and
+// boolean which is true if field was set.
+func (s *StarGiftUnique) GetValueWeekAgoUsdAmount() (value int64, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(22) {
+		return value, false
+	}
+	return s.ValueWeekAgoUsdAmount, true
+}
+
 // MapAttributes returns field Attributes wrapped in StarGiftAttributeClassArray helper.
 func (s *StarGiftUnique) MapAttributes() (value StarGiftAttributeClassArray) {
 	return StarGiftAttributeClassArray(s.Attributes)
@@ -2979,7 +3027,7 @@ const StarGiftClassName = "StarGift"
 //	}
 //	switch v := g.(type) {
 //	case *tg.StarGift: // starGift#313a9547
-//	case *tg.StarGiftUnique: // starGiftUnique#87214192
+//	case *tg.StarGiftUnique: // starGiftUnique#c6f3afb3
 //	default: panic(v)
 //	}
 type StarGiftClass interface {
@@ -3036,7 +3084,7 @@ func DecodeStarGift(buf *bin.Buffer) (StarGiftClass, error) {
 		}
 		return &v, nil
 	case StarGiftUniqueTypeID:
-		// Decoding starGiftUnique#87214192.
+		// Decoding starGiftUnique#c6f3afb3.
 		v := StarGiftUnique{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode StarGiftClass: %w", err)

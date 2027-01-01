@@ -1194,6 +1194,90 @@ func (s *AccountGetWebBrowserSettings) Fetch(ctx context.Context) (bool, error) 
 	}
 }
 
+type innerAgentGetProviders struct {
+	// Last received hash.
+	hash int64
+	// Last received result.
+	value *tg.AgentProviders
+}
+
+type AgentGetProviders struct {
+	// Result state.
+	last atomic.Value
+
+	// Reference to RPC client to make requests.
+	raw *tg.Client
+}
+
+// NewAgentGetProviders creates new AgentGetProviders.
+func NewAgentGetProviders(raw *tg.Client) *AgentGetProviders {
+	q := &AgentGetProviders{
+		raw: raw,
+	}
+
+	return q
+}
+
+func (s *AgentGetProviders) store(v innerAgentGetProviders) {
+	s.last.Store(v)
+}
+
+func (s *AgentGetProviders) load() (innerAgentGetProviders, bool) {
+	v, ok := s.last.Load().(innerAgentGetProviders)
+	return v, ok
+}
+
+// Value returns last received result.
+// NB: May be nil. Returned AgentProviders must not be mutated.
+func (s *AgentGetProviders) Value() *tg.AgentProviders {
+	inner, _ := s.load()
+	return inner.value
+}
+
+// Hash returns last received hash.
+func (s *AgentGetProviders) Hash() int64 {
+	inner, _ := s.load()
+	return inner.hash
+}
+
+// Get updates data if needed and returns it.
+func (s *AgentGetProviders) Get(ctx context.Context) (*tg.AgentProviders, error) {
+	if _, err := s.Fetch(ctx); err != nil {
+		return nil, err
+	}
+
+	return s.Value(), nil
+}
+
+// Fetch updates data if needed and returns true if data was modified.
+func (s *AgentGetProviders) Fetch(ctx context.Context) (bool, error) {
+	lastHash := s.Hash()
+
+	req := lastHash
+	result, err := s.raw.AgentGetProviders(ctx, req)
+	if err != nil {
+		return false, errors.Wrap(err, "execute AgentGetProviders")
+	}
+
+	switch variant := result.(type) {
+	case *tg.AgentProviders:
+		hash := variant.Hash
+
+		s.store(innerAgentGetProviders{
+			hash:  hash,
+			value: variant,
+		})
+		return true, nil
+	case *tg.AgentProvidersNotModified:
+		if lastHash == 0 {
+			return false, errors.Errorf("got unexpected %T result", result)
+		}
+		return false, nil
+	default:
+		return false, errors.Errorf("unexpected type %T", result)
+	}
+}
+
 type innerAicomposeGetTones struct {
 	// Last received hash.
 	hash int64

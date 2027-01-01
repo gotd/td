@@ -718,7 +718,7 @@ func (i *InputBotInlineResultPhoto) GetSendMessage() (value InputBotInlineMessag
 	return i.SendMessage
 }
 
-// InputBotInlineResultDocument represents TL type `inputBotInlineResultDocument#fff8fdc4`.
+// InputBotInlineResultDocument represents TL type `inputBotInlineResultDocument#61fe255a`.
 // Document (media of any type except for photos)
 //
 // See https://core.telegram.org/constructor/inputBotInlineResultDocument for reference.
@@ -728,6 +728,8 @@ type InputBotInlineResultDocument struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
+	// Transcribed field of InputBotInlineResultDocument.
+	Transcribed bool
 	// Result ID
 	ID string
 	// Result type (see bot API docs¹)
@@ -743,6 +745,10 @@ type InputBotInlineResultDocument struct {
 	//
 	// Use SetDescription and GetDescription helpers.
 	Description string
+	// TranscriptionTimestamps field of InputBotInlineResultDocument.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Document to send
 	Document InputDocumentClass
 	// Message to send when the result is selected
@@ -750,7 +756,7 @@ type InputBotInlineResultDocument struct {
 }
 
 // InputBotInlineResultDocumentTypeID is TL type id of InputBotInlineResultDocument.
-const InputBotInlineResultDocumentTypeID = 0xfff8fdc4
+const InputBotInlineResultDocumentTypeID = 0x61fe255a
 
 // construct implements constructor of InputBotInlineResultClass.
 func (i InputBotInlineResultDocument) construct() InputBotInlineResultClass { return &i }
@@ -772,6 +778,9 @@ func (i *InputBotInlineResultDocument) Zero() bool {
 	if !(i.Flags.Zero()) {
 		return false
 	}
+	if !(i.Transcribed == false) {
+		return false
+	}
 	if !(i.ID == "") {
 		return false
 	}
@@ -782,6 +791,9 @@ func (i *InputBotInlineResultDocument) Zero() bool {
 		return false
 	}
 	if !(i.Description == "") {
+		return false
+	}
+	if !(i.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(i.Document == nil) {
@@ -805,13 +817,16 @@ func (i *InputBotInlineResultDocument) String() string {
 
 // FillFrom fills InputBotInlineResultDocument from given interface.
 func (i *InputBotInlineResultDocument) FillFrom(from interface {
+	GetTranscribed() (value bool)
 	GetID() (value string)
 	GetType() (value string)
 	GetTitle() (value string, ok bool)
 	GetDescription() (value string, ok bool)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetDocument() (value InputDocumentClass)
 	GetSendMessage() (value InputBotInlineMessageClass)
 }) {
+	i.Transcribed = from.GetTranscribed()
 	i.ID = from.GetID()
 	i.Type = from.GetType()
 	if val, ok := from.GetTitle(); ok {
@@ -820,6 +835,10 @@ func (i *InputBotInlineResultDocument) FillFrom(from interface {
 
 	if val, ok := from.GetDescription(); ok {
 		i.Description = val
+	}
+
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		i.TranscriptionTimestamps = val
 	}
 
 	i.Document = from.GetDocument()
@@ -850,6 +869,11 @@ func (i *InputBotInlineResultDocument) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !i.Flags.Has(3),
+		},
+		{
 			Name:       "ID",
 			SchemaName: "id",
 		},
@@ -868,6 +892,11 @@ func (i *InputBotInlineResultDocument) TypeInfo() tdp.Type {
 			Null:       !i.Flags.Has(2),
 		},
 		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !i.Flags.Has(4),
+		},
+		{
 			Name:       "Document",
 			SchemaName: "document",
 		},
@@ -881,18 +910,24 @@ func (i *InputBotInlineResultDocument) TypeInfo() tdp.Type {
 
 // SetFlags sets flags for non-zero fields.
 func (i *InputBotInlineResultDocument) SetFlags() {
+	if !(i.Transcribed == false) {
+		i.Flags.Set(3)
+	}
 	if !(i.Title == "") {
 		i.Flags.Set(1)
 	}
 	if !(i.Description == "") {
 		i.Flags.Set(2)
 	}
+	if !(i.TranscriptionTimestamps == nil) {
+		i.Flags.Set(4)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (i *InputBotInlineResultDocument) Encode(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't encode inputBotInlineResultDocument#fff8fdc4 as nil")
+		return fmt.Errorf("can't encode inputBotInlineResultDocument#61fe255a as nil")
 	}
 	b.PutID(InputBotInlineResultDocumentTypeID)
 	return i.EncodeBare(b)
@@ -901,11 +936,11 @@ func (i *InputBotInlineResultDocument) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (i *InputBotInlineResultDocument) EncodeBare(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't encode inputBotInlineResultDocument#fff8fdc4 as nil")
+		return fmt.Errorf("can't encode inputBotInlineResultDocument#61fe255a as nil")
 	}
 	i.SetFlags()
 	if err := i.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode inputBotInlineResultDocument#fff8fdc4: field flags: %w", err)
+		return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field flags: %w", err)
 	}
 	b.PutString(i.ID)
 	b.PutString(i.Type)
@@ -915,17 +950,25 @@ func (i *InputBotInlineResultDocument) EncodeBare(b *bin.Buffer) error {
 	if i.Flags.Has(2) {
 		b.PutString(i.Description)
 	}
+	if i.Flags.Has(4) {
+		b.PutVectorHeader(len(i.TranscriptionTimestamps))
+		for idx, v := range i.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if i.Document == nil {
-		return fmt.Errorf("unable to encode inputBotInlineResultDocument#fff8fdc4: field document is nil")
+		return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field document is nil")
 	}
 	if err := i.Document.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode inputBotInlineResultDocument#fff8fdc4: field document: %w", err)
+		return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field document: %w", err)
 	}
 	if i.SendMessage == nil {
-		return fmt.Errorf("unable to encode inputBotInlineResultDocument#fff8fdc4: field send_message is nil")
+		return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field send_message is nil")
 	}
 	if err := i.SendMessage.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode inputBotInlineResultDocument#fff8fdc4: field send_message: %w", err)
+		return fmt.Errorf("unable to encode inputBotInlineResultDocument#61fe255a: field send_message: %w", err)
 	}
 	return nil
 }
@@ -933,10 +976,10 @@ func (i *InputBotInlineResultDocument) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (i *InputBotInlineResultDocument) Decode(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't decode inputBotInlineResultDocument#fff8fdc4 to nil")
+		return fmt.Errorf("can't decode inputBotInlineResultDocument#61fe255a to nil")
 	}
 	if err := b.ConsumeID(InputBotInlineResultDocumentTypeID); err != nil {
-		return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: %w", err)
+		return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: %w", err)
 	}
 	return i.DecodeBare(b)
 }
@@ -944,56 +987,93 @@ func (i *InputBotInlineResultDocument) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (i *InputBotInlineResultDocument) DecodeBare(b *bin.Buffer) error {
 	if i == nil {
-		return fmt.Errorf("can't decode inputBotInlineResultDocument#fff8fdc4 to nil")
+		return fmt.Errorf("can't decode inputBotInlineResultDocument#61fe255a to nil")
 	}
 	{
 		if err := i.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field flags: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field flags: %w", err)
 		}
 	}
+	i.Transcribed = i.Flags.Has(3)
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field id: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field id: %w", err)
 		}
 		i.ID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field type: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field type: %w", err)
 		}
 		i.Type = value
 	}
 	if i.Flags.Has(1) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field title: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field title: %w", err)
 		}
 		i.Title = value
 	}
 	if i.Flags.Has(2) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field description: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field description: %w", err)
 		}
 		i.Description = value
+	}
+	if i.Flags.Has(4) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			i.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field transcription_timestamps: %w", err)
+			}
+			i.TranscriptionTimestamps = append(i.TranscriptionTimestamps, value)
+		}
 	}
 	{
 		value, err := DecodeInputDocument(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field document: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field document: %w", err)
 		}
 		i.Document = value
 	}
 	{
 		value, err := DecodeInputBotInlineMessage(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode inputBotInlineResultDocument#fff8fdc4: field send_message: %w", err)
+			return fmt.Errorf("unable to decode inputBotInlineResultDocument#61fe255a: field send_message: %w", err)
 		}
 		i.SendMessage = value
 	}
 	return nil
+}
+
+// SetTranscribed sets value of Transcribed conditional field.
+func (i *InputBotInlineResultDocument) SetTranscribed(value bool) {
+	if value {
+		i.Flags.Set(3)
+		i.Transcribed = true
+	} else {
+		i.Flags.Unset(3)
+		i.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (i *InputBotInlineResultDocument) GetTranscribed() (value bool) {
+	if i == nil {
+		return
+	}
+	return i.Flags.Has(3)
 }
 
 // GetID returns value of ID field.
@@ -1046,6 +1126,24 @@ func (i *InputBotInlineResultDocument) GetDescription() (value string, ok bool) 
 		return value, false
 	}
 	return i.Description, true
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (i *InputBotInlineResultDocument) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	i.Flags.Set(4)
+	i.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (i *InputBotInlineResultDocument) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if i == nil {
+		return
+	}
+	if !i.Flags.Has(4) {
+		return value, false
+	}
+	return i.TranscriptionTimestamps, true
 }
 
 // GetDocument returns value of Document field.
@@ -1280,7 +1378,7 @@ const InputBotInlineResultClassName = "InputBotInlineResult"
 //	switch v := g.(type) {
 //	case *tg.InputBotInlineResult: // inputBotInlineResult#88bf9319
 //	case *tg.InputBotInlineResultPhoto: // inputBotInlineResultPhoto#a8d864a7
-//	case *tg.InputBotInlineResultDocument: // inputBotInlineResultDocument#fff8fdc4
+//	case *tg.InputBotInlineResultDocument: // inputBotInlineResultDocument#61fe255a
 //	case *tg.InputBotInlineResultGame: // inputBotInlineResultGame#4fa417f2
 //	default: panic(v)
 //	}
@@ -1331,7 +1429,7 @@ func DecodeInputBotInlineResult(buf *bin.Buffer) (InputBotInlineResultClass, err
 		}
 		return &v, nil
 	case InputBotInlineResultDocumentTypeID:
-		// Decoding inputBotInlineResultDocument#fff8fdc4.
+		// Decoding inputBotInlineResultDocument#61fe255a.
 		v := InputBotInlineResultDocument{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode InputBotInlineResultClass: %w", err)

@@ -499,7 +499,7 @@ func (b *BotInlineResult) GetSendMessage() (value BotInlineMessageClass) {
 	return b.SendMessage
 }
 
-// BotInlineMediaResult represents TL type `botInlineMediaResult#17db940b`.
+// BotInlineMediaResult represents TL type `botInlineMediaResult#92c86cf3`.
 // Media result
 //
 // See https://core.telegram.org/constructor/botInlineMediaResult for reference.
@@ -509,6 +509,8 @@ type BotInlineMediaResult struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
+	// Transcribed field of BotInlineMediaResult.
+	Transcribed bool
 	// Result ID
 	ID string
 	// Result type (see bot API docs¹)
@@ -532,6 +534,10 @@ type BotInlineMediaResult struct {
 	//
 	// Use SetDescription and GetDescription helpers.
 	Description string
+	// TranscriptionTimestamps field of BotInlineMediaResult.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Depending on the type and on the constructor¹, contains the caption of the media or
 	// the content of the message to be sent instead of the media
 	//
@@ -541,7 +547,7 @@ type BotInlineMediaResult struct {
 }
 
 // BotInlineMediaResultTypeID is TL type id of BotInlineMediaResult.
-const BotInlineMediaResultTypeID = 0x17db940b
+const BotInlineMediaResultTypeID = 0x92c86cf3
 
 // construct implements constructor of BotInlineResultClass.
 func (b BotInlineMediaResult) construct() BotInlineResultClass { return &b }
@@ -563,6 +569,9 @@ func (b *BotInlineMediaResult) Zero() bool {
 	if !(b.Flags.Zero()) {
 		return false
 	}
+	if !(b.Transcribed == false) {
+		return false
+	}
 	if !(b.ID == "") {
 		return false
 	}
@@ -579,6 +588,9 @@ func (b *BotInlineMediaResult) Zero() bool {
 		return false
 	}
 	if !(b.Description == "") {
+		return false
+	}
+	if !(b.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(b.SendMessage == nil) {
@@ -599,14 +611,17 @@ func (b *BotInlineMediaResult) String() string {
 
 // FillFrom fills BotInlineMediaResult from given interface.
 func (b *BotInlineMediaResult) FillFrom(from interface {
+	GetTranscribed() (value bool)
 	GetID() (value string)
 	GetType() (value string)
 	GetPhoto() (value PhotoClass, ok bool)
 	GetDocument() (value DocumentClass, ok bool)
 	GetTitle() (value string, ok bool)
 	GetDescription() (value string, ok bool)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetSendMessage() (value BotInlineMessageClass)
 }) {
+	b.Transcribed = from.GetTranscribed()
 	b.ID = from.GetID()
 	b.Type = from.GetType()
 	if val, ok := from.GetPhoto(); ok {
@@ -623,6 +638,10 @@ func (b *BotInlineMediaResult) FillFrom(from interface {
 
 	if val, ok := from.GetDescription(); ok {
 		b.Description = val
+	}
+
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		b.TranscriptionTimestamps = val
 	}
 
 	b.SendMessage = from.GetSendMessage()
@@ -652,6 +671,11 @@ func (b *BotInlineMediaResult) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !b.Flags.Has(4),
+		},
+		{
 			Name:       "ID",
 			SchemaName: "id",
 		},
@@ -680,6 +704,11 @@ func (b *BotInlineMediaResult) TypeInfo() tdp.Type {
 			Null:       !b.Flags.Has(3),
 		},
 		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !b.Flags.Has(5),
+		},
+		{
 			Name:       "SendMessage",
 			SchemaName: "send_message",
 		},
@@ -689,6 +718,9 @@ func (b *BotInlineMediaResult) TypeInfo() tdp.Type {
 
 // SetFlags sets flags for non-zero fields.
 func (b *BotInlineMediaResult) SetFlags() {
+	if !(b.Transcribed == false) {
+		b.Flags.Set(4)
+	}
 	if !(b.Photo == nil) {
 		b.Flags.Set(0)
 	}
@@ -701,12 +733,15 @@ func (b *BotInlineMediaResult) SetFlags() {
 	if !(b.Description == "") {
 		b.Flags.Set(3)
 	}
+	if !(b.TranscriptionTimestamps == nil) {
+		b.Flags.Set(5)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (b *BotInlineMediaResult) Encode(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't encode botInlineMediaResult#17db940b as nil")
+		return fmt.Errorf("can't encode botInlineMediaResult#92c86cf3 as nil")
 	}
 	buf.PutID(BotInlineMediaResultTypeID)
 	return b.EncodeBare(buf)
@@ -715,28 +750,28 @@ func (b *BotInlineMediaResult) Encode(buf *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (b *BotInlineMediaResult) EncodeBare(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't encode botInlineMediaResult#17db940b as nil")
+		return fmt.Errorf("can't encode botInlineMediaResult#92c86cf3 as nil")
 	}
 	b.SetFlags()
 	if err := b.Flags.Encode(buf); err != nil {
-		return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field flags: %w", err)
+		return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field flags: %w", err)
 	}
 	buf.PutString(b.ID)
 	buf.PutString(b.Type)
 	if b.Flags.Has(0) {
 		if b.Photo == nil {
-			return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field photo is nil")
+			return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field photo is nil")
 		}
 		if err := b.Photo.Encode(buf); err != nil {
-			return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field photo: %w", err)
+			return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field photo: %w", err)
 		}
 	}
 	if b.Flags.Has(1) {
 		if b.Document == nil {
-			return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field document is nil")
+			return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field document is nil")
 		}
 		if err := b.Document.Encode(buf); err != nil {
-			return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field document: %w", err)
+			return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field document: %w", err)
 		}
 	}
 	if b.Flags.Has(2) {
@@ -745,11 +780,19 @@ func (b *BotInlineMediaResult) EncodeBare(buf *bin.Buffer) error {
 	if b.Flags.Has(3) {
 		buf.PutString(b.Description)
 	}
+	if b.Flags.Has(5) {
+		buf.PutVectorHeader(len(b.TranscriptionTimestamps))
+		for idx, v := range b.TranscriptionTimestamps {
+			if err := v.Encode(buf); err != nil {
+				return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if b.SendMessage == nil {
-		return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field send_message is nil")
+		return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field send_message is nil")
 	}
 	if err := b.SendMessage.Encode(buf); err != nil {
-		return fmt.Errorf("unable to encode botInlineMediaResult#17db940b: field send_message: %w", err)
+		return fmt.Errorf("unable to encode botInlineMediaResult#92c86cf3: field send_message: %w", err)
 	}
 	return nil
 }
@@ -757,10 +800,10 @@ func (b *BotInlineMediaResult) EncodeBare(buf *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (b *BotInlineMediaResult) Decode(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't decode botInlineMediaResult#17db940b to nil")
+		return fmt.Errorf("can't decode botInlineMediaResult#92c86cf3 to nil")
 	}
 	if err := buf.ConsumeID(BotInlineMediaResultTypeID); err != nil {
-		return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: %w", err)
+		return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: %w", err)
 	}
 	return b.DecodeBare(buf)
 }
@@ -768,63 +811,100 @@ func (b *BotInlineMediaResult) Decode(buf *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (b *BotInlineMediaResult) DecodeBare(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't decode botInlineMediaResult#17db940b to nil")
+		return fmt.Errorf("can't decode botInlineMediaResult#92c86cf3 to nil")
 	}
 	{
 		if err := b.Flags.Decode(buf); err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field flags: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field flags: %w", err)
 		}
 	}
+	b.Transcribed = b.Flags.Has(4)
 	{
 		value, err := buf.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field id: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field id: %w", err)
 		}
 		b.ID = value
 	}
 	{
 		value, err := buf.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field type: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field type: %w", err)
 		}
 		b.Type = value
 	}
 	if b.Flags.Has(0) {
 		value, err := DecodePhoto(buf)
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field photo: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field photo: %w", err)
 		}
 		b.Photo = value
 	}
 	if b.Flags.Has(1) {
 		value, err := DecodeDocument(buf)
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field document: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field document: %w", err)
 		}
 		b.Document = value
 	}
 	if b.Flags.Has(2) {
 		value, err := buf.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field title: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field title: %w", err)
 		}
 		b.Title = value
 	}
 	if b.Flags.Has(3) {
 		value, err := buf.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field description: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field description: %w", err)
 		}
 		b.Description = value
+	}
+	if b.Flags.Has(5) {
+		headerLen, err := buf.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			b.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(buf); err != nil {
+				return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field transcription_timestamps: %w", err)
+			}
+			b.TranscriptionTimestamps = append(b.TranscriptionTimestamps, value)
+		}
 	}
 	{
 		value, err := DecodeBotInlineMessage(buf)
 		if err != nil {
-			return fmt.Errorf("unable to decode botInlineMediaResult#17db940b: field send_message: %w", err)
+			return fmt.Errorf("unable to decode botInlineMediaResult#92c86cf3: field send_message: %w", err)
 		}
 		b.SendMessage = value
 	}
 	return nil
+}
+
+// SetTranscribed sets value of Transcribed conditional field.
+func (b *BotInlineMediaResult) SetTranscribed(value bool) {
+	if value {
+		b.Flags.Set(4)
+		b.Transcribed = true
+	} else {
+		b.Flags.Unset(4)
+		b.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (b *BotInlineMediaResult) GetTranscribed() (value bool) {
+	if b == nil {
+		return
+	}
+	return b.Flags.Has(4)
 }
 
 // GetID returns value of ID field.
@@ -915,6 +995,24 @@ func (b *BotInlineMediaResult) GetDescription() (value string, ok bool) {
 	return b.Description, true
 }
 
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (b *BotInlineMediaResult) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	b.Flags.Set(5)
+	b.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (b *BotInlineMediaResult) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if b == nil {
+		return
+	}
+	if !b.Flags.Has(5) {
+		return value, false
+	}
+	return b.TranscriptionTimestamps, true
+}
+
 // GetSendMessage returns value of SendMessage field.
 func (b *BotInlineMediaResult) GetSendMessage() (value BotInlineMessageClass) {
 	if b == nil {
@@ -942,7 +1040,7 @@ const BotInlineResultClassName = "BotInlineResult"
 //	}
 //	switch v := g.(type) {
 //	case *tg.BotInlineResult: // botInlineResult#11965f3a
-//	case *tg.BotInlineMediaResult: // botInlineMediaResult#17db940b
+//	case *tg.BotInlineMediaResult: // botInlineMediaResult#92c86cf3
 //	default: panic(v)
 //	}
 type BotInlineResultClass interface {
@@ -997,7 +1095,7 @@ func DecodeBotInlineResult(buf *bin.Buffer) (BotInlineResultClass, error) {
 		}
 		return &v, nil
 	case BotInlineMediaResultTypeID:
-		// Decoding botInlineMediaResult#17db940b.
+		// Decoding botInlineMediaResult#92c86cf3.
 		v := BotInlineMediaResult{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode BotInlineResultClass: %w", err)

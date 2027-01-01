@@ -44,6 +44,8 @@ type AuthSignUpRequest struct {
 	// If set, users on Telegram that have already added phone_number to their contacts will
 	// not receive signup notifications about this user.
 	NoJoinedNotifications bool
+	// AutoCodeEntry field of AuthSignUpRequest.
+	AutoCodeEntry bool
 	// Phone number in the international format
 	PhoneNumber string
 	// SMS-message ID
@@ -75,6 +77,9 @@ func (s *AuthSignUpRequest) Zero() bool {
 	if !(s.NoJoinedNotifications == false) {
 		return false
 	}
+	if !(s.AutoCodeEntry == false) {
+		return false
+	}
 	if !(s.PhoneNumber == "") {
 		return false
 	}
@@ -103,12 +108,14 @@ func (s *AuthSignUpRequest) String() string {
 // FillFrom fills AuthSignUpRequest from given interface.
 func (s *AuthSignUpRequest) FillFrom(from interface {
 	GetNoJoinedNotifications() (value bool)
+	GetAutoCodeEntry() (value bool)
 	GetPhoneNumber() (value string)
 	GetPhoneCodeHash() (value string)
 	GetFirstName() (value string)
 	GetLastName() (value string)
 }) {
 	s.NoJoinedNotifications = from.GetNoJoinedNotifications()
+	s.AutoCodeEntry = from.GetAutoCodeEntry()
 	s.PhoneNumber = from.GetPhoneNumber()
 	s.PhoneCodeHash = from.GetPhoneCodeHash()
 	s.FirstName = from.GetFirstName()
@@ -144,6 +151,11 @@ func (s *AuthSignUpRequest) TypeInfo() tdp.Type {
 			Null:       !s.Flags.Has(0),
 		},
 		{
+			Name:       "AutoCodeEntry",
+			SchemaName: "auto_code_entry",
+			Null:       !s.Flags.Has(1),
+		},
+		{
 			Name:       "PhoneNumber",
 			SchemaName: "phone_number",
 		},
@@ -167,6 +179,9 @@ func (s *AuthSignUpRequest) TypeInfo() tdp.Type {
 func (s *AuthSignUpRequest) SetFlags() {
 	if !(s.NoJoinedNotifications == false) {
 		s.Flags.Set(0)
+	}
+	if !(s.AutoCodeEntry == false) {
+		s.Flags.Set(1)
 	}
 }
 
@@ -217,6 +232,7 @@ func (s *AuthSignUpRequest) DecodeBare(b *bin.Buffer) error {
 		}
 	}
 	s.NoJoinedNotifications = s.Flags.Has(0)
+	s.AutoCodeEntry = s.Flags.Has(1)
 	{
 		value, err := b.String()
 		if err != nil {
@@ -265,6 +281,25 @@ func (s *AuthSignUpRequest) GetNoJoinedNotifications() (value bool) {
 		return
 	}
 	return s.Flags.Has(0)
+}
+
+// SetAutoCodeEntry sets value of AutoCodeEntry conditional field.
+func (s *AuthSignUpRequest) SetAutoCodeEntry(value bool) {
+	if value {
+		s.Flags.Set(1)
+		s.AutoCodeEntry = true
+	} else {
+		s.Flags.Unset(1)
+		s.AutoCodeEntry = false
+	}
+}
+
+// GetAutoCodeEntry returns value of AutoCodeEntry conditional field.
+func (s *AuthSignUpRequest) GetAutoCodeEntry() (value bool) {
+	if s == nil {
+		return
+	}
+	return s.Flags.Has(1)
 }
 
 // GetPhoneNumber returns value of PhoneNumber field.

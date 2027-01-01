@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// PaymentsResaleStarGifts represents TL type `payments.resaleStarGifts#947a12df`.
+// PaymentsResaleStarGifts represents TL type `payments.resaleStarGifts#4f4956e5`.
 // List of gifts currently on resale »¹.
 //
 // Links:
@@ -85,12 +85,16 @@ type PaymentsResaleStarGifts struct {
 	//
 	// Use SetCounters and GetCounters helpers.
 	Counters []StarGiftAttributeCounter
+	// UnlistedCount field of PaymentsResaleStarGifts.
+	//
+	// Use SetUnlistedCount and GetUnlistedCount helpers.
+	UnlistedCount int
 	// Users mentioned in the attributes.
 	Users []UserClass
 }
 
 // PaymentsResaleStarGiftsTypeID is TL type id of PaymentsResaleStarGifts.
-const PaymentsResaleStarGiftsTypeID = 0x947a12df
+const PaymentsResaleStarGiftsTypeID = 0x4f4956e5
 
 // Ensuring interfaces in compile-time for PaymentsResaleStarGifts.
 var (
@@ -128,6 +132,9 @@ func (r *PaymentsResaleStarGifts) Zero() bool {
 	if !(r.Counters == nil) {
 		return false
 	}
+	if !(r.UnlistedCount == 0) {
+		return false
+	}
 	if !(r.Users == nil) {
 		return false
 	}
@@ -153,6 +160,7 @@ func (r *PaymentsResaleStarGifts) FillFrom(from interface {
 	GetAttributesHash() (value int64, ok bool)
 	GetChats() (value []ChatClass)
 	GetCounters() (value []StarGiftAttributeCounter, ok bool)
+	GetUnlistedCount() (value int, ok bool)
 	GetUsers() (value []UserClass)
 }) {
 	r.Count = from.GetCount()
@@ -172,6 +180,10 @@ func (r *PaymentsResaleStarGifts) FillFrom(from interface {
 	r.Chats = from.GetChats()
 	if val, ok := from.GetCounters(); ok {
 		r.Counters = val
+	}
+
+	if val, ok := from.GetUnlistedCount(); ok {
+		r.UnlistedCount = val
 	}
 
 	r.Users = from.GetUsers()
@@ -233,6 +245,11 @@ func (r *PaymentsResaleStarGifts) TypeInfo() tdp.Type {
 			Null:       !r.Flags.Has(2),
 		},
 		{
+			Name:       "UnlistedCount",
+			SchemaName: "unlisted_count",
+			Null:       !r.Flags.Has(3),
+		},
+		{
 			Name:       "Users",
 			SchemaName: "users",
 		},
@@ -254,12 +271,15 @@ func (r *PaymentsResaleStarGifts) SetFlags() {
 	if !(r.Counters == nil) {
 		r.Flags.Set(2)
 	}
+	if !(r.UnlistedCount == 0) {
+		r.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (r *PaymentsResaleStarGifts) Encode(b *bin.Buffer) error {
 	if r == nil {
-		return fmt.Errorf("can't encode payments.resaleStarGifts#947a12df as nil")
+		return fmt.Errorf("can't encode payments.resaleStarGifts#4f4956e5 as nil")
 	}
 	b.PutID(PaymentsResaleStarGiftsTypeID)
 	return r.EncodeBare(b)
@@ -268,20 +288,20 @@ func (r *PaymentsResaleStarGifts) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (r *PaymentsResaleStarGifts) EncodeBare(b *bin.Buffer) error {
 	if r == nil {
-		return fmt.Errorf("can't encode payments.resaleStarGifts#947a12df as nil")
+		return fmt.Errorf("can't encode payments.resaleStarGifts#4f4956e5 as nil")
 	}
 	r.SetFlags()
 	if err := r.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field flags: %w", err)
+		return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field flags: %w", err)
 	}
 	b.PutInt(r.Count)
 	b.PutVectorHeader(len(r.Gifts))
 	for idx, v := range r.Gifts {
 		if v == nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field gifts element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field gifts element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field gifts element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field gifts element with index %d: %w", idx, err)
 		}
 	}
 	if r.Flags.Has(0) {
@@ -291,10 +311,10 @@ func (r *PaymentsResaleStarGifts) EncodeBare(b *bin.Buffer) error {
 		b.PutVectorHeader(len(r.Attributes))
 		for idx, v := range r.Attributes {
 			if v == nil {
-				return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field attributes element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field attributes element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field attributes element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field attributes element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -304,27 +324,30 @@ func (r *PaymentsResaleStarGifts) EncodeBare(b *bin.Buffer) error {
 	b.PutVectorHeader(len(r.Chats))
 	for idx, v := range r.Chats {
 		if v == nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field chats element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field chats element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field chats element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field chats element with index %d: %w", idx, err)
 		}
 	}
 	if r.Flags.Has(2) {
 		b.PutVectorHeader(len(r.Counters))
 		for idx, v := range r.Counters {
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field counters element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field counters element with index %d: %w", idx, err)
 			}
 		}
+	}
+	if r.Flags.Has(3) {
+		b.PutInt(r.UnlistedCount)
 	}
 	b.PutVectorHeader(len(r.Users))
 	for idx, v := range r.Users {
 		if v == nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field users element with index %d is nil", idx)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field users element with index %d is nil", idx)
 		}
 		if err := v.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode payments.resaleStarGifts#947a12df: field users element with index %d: %w", idx, err)
+			return fmt.Errorf("unable to encode payments.resaleStarGifts#4f4956e5: field users element with index %d: %w", idx, err)
 		}
 	}
 	return nil
@@ -333,10 +356,10 @@ func (r *PaymentsResaleStarGifts) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (r *PaymentsResaleStarGifts) Decode(b *bin.Buffer) error {
 	if r == nil {
-		return fmt.Errorf("can't decode payments.resaleStarGifts#947a12df to nil")
+		return fmt.Errorf("can't decode payments.resaleStarGifts#4f4956e5 to nil")
 	}
 	if err := b.ConsumeID(PaymentsResaleStarGiftsTypeID); err != nil {
-		return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: %w", err)
+		return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: %w", err)
 	}
 	return r.DecodeBare(b)
 }
@@ -344,24 +367,24 @@ func (r *PaymentsResaleStarGifts) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 	if r == nil {
-		return fmt.Errorf("can't decode payments.resaleStarGifts#947a12df to nil")
+		return fmt.Errorf("can't decode payments.resaleStarGifts#4f4956e5 to nil")
 	}
 	{
 		if err := r.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field flags: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field flags: %w", err)
 		}
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field count: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field count: %w", err)
 		}
 		r.Count = value
 	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field gifts: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field gifts: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -370,7 +393,7 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeStarGift(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field gifts: %w", err)
+				return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field gifts: %w", err)
 			}
 			r.Gifts = append(r.Gifts, value)
 		}
@@ -378,14 +401,14 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 	if r.Flags.Has(0) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field next_offset: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field next_offset: %w", err)
 		}
 		r.NextOffset = value
 	}
 	if r.Flags.Has(1) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field attributes: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field attributes: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -394,7 +417,7 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeStarGiftAttribute(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field attributes: %w", err)
+				return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field attributes: %w", err)
 			}
 			r.Attributes = append(r.Attributes, value)
 		}
@@ -402,14 +425,14 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 	if r.Flags.Has(1) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field attributes_hash: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field attributes_hash: %w", err)
 		}
 		r.AttributesHash = value
 	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field chats: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field chats: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -418,7 +441,7 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeChat(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field chats: %w", err)
+				return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field chats: %w", err)
 			}
 			r.Chats = append(r.Chats, value)
 		}
@@ -426,7 +449,7 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 	if r.Flags.Has(2) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field counters: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field counters: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -435,15 +458,22 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			var value StarGiftAttributeCounter
 			if err := value.Decode(b); err != nil {
-				return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field counters: %w", err)
+				return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field counters: %w", err)
 			}
 			r.Counters = append(r.Counters, value)
 		}
 	}
+	if r.Flags.Has(3) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field unlisted_count: %w", err)
+		}
+		r.UnlistedCount = value
+	}
 	{
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field users: %w", err)
+			return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field users: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -452,7 +482,7 @@ func (r *PaymentsResaleStarGifts) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeUser(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode payments.resaleStarGifts#947a12df: field users: %w", err)
+				return fmt.Errorf("unable to decode payments.resaleStarGifts#4f4956e5: field users: %w", err)
 			}
 			r.Users = append(r.Users, value)
 		}
@@ -554,6 +584,24 @@ func (r *PaymentsResaleStarGifts) GetCounters() (value []StarGiftAttributeCounte
 		return value, false
 	}
 	return r.Counters, true
+}
+
+// SetUnlistedCount sets value of UnlistedCount conditional field.
+func (r *PaymentsResaleStarGifts) SetUnlistedCount(value int) {
+	r.Flags.Set(3)
+	r.UnlistedCount = value
+}
+
+// GetUnlistedCount returns value of UnlistedCount conditional field and
+// boolean which is true if field was set.
+func (r *PaymentsResaleStarGifts) GetUnlistedCount() (value int, ok bool) {
+	if r == nil {
+		return
+	}
+	if !r.Flags.Has(3) {
+		return value, false
+	}
+	return r.UnlistedCount, true
 }
 
 // GetUsers returns value of Users field.

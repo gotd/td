@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// EphemeralEditMessageRequest represents TL type `ephemeral.editMessage#cf9c725b`.
+// EphemeralEditMessageRequest represents TL type `ephemeral.editMessage#22bae135`.
 //
 // See https://core.telegram.org/method/ephemeral.editMessage for reference.
 type EphemeralEditMessageRequest struct {
@@ -41,6 +41,8 @@ type EphemeralEditMessageRequest struct {
 	InvertMedia bool
 	// Welcome field of EphemeralEditMessageRequest.
 	Welcome bool
+	// Transcribed field of EphemeralEditMessageRequest.
+	Transcribed bool
 	// Peer field of EphemeralEditMessageRequest.
 	//
 	// Use SetPeer and GetPeer helpers.
@@ -53,6 +55,10 @@ type EphemeralEditMessageRequest struct {
 	//
 	// Use SetMessage and GetMessage helpers.
 	Message string
+	// TranscriptionTimestamps field of EphemeralEditMessageRequest.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Media field of EphemeralEditMessageRequest.
 	//
 	// Use SetMedia and GetMedia helpers.
@@ -72,7 +78,7 @@ type EphemeralEditMessageRequest struct {
 }
 
 // EphemeralEditMessageRequestTypeID is TL type id of EphemeralEditMessageRequest.
-const EphemeralEditMessageRequestTypeID = 0xcf9c725b
+const EphemeralEditMessageRequestTypeID = 0x22bae135
 
 // Ensuring interfaces in compile-time for EphemeralEditMessageRequest.
 var (
@@ -95,6 +101,9 @@ func (e *EphemeralEditMessageRequest) Zero() bool {
 	if !(e.Welcome == false) {
 		return false
 	}
+	if !(e.Transcribed == false) {
+		return false
+	}
 	if !(e.Peer == nil) {
 		return false
 	}
@@ -105,6 +114,9 @@ func (e *EphemeralEditMessageRequest) Zero() bool {
 		return false
 	}
 	if !(e.Message == "") {
+		return false
+	}
+	if !(e.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(e.Media == nil) {
@@ -136,10 +148,12 @@ func (e *EphemeralEditMessageRequest) String() string {
 func (e *EphemeralEditMessageRequest) FillFrom(from interface {
 	GetInvertMedia() (value bool)
 	GetWelcome() (value bool)
+	GetTranscribed() (value bool)
 	GetPeer() (value InputPeerClass, ok bool)
 	GetReceiverID() (value InputUserClass)
 	GetID() (value int)
 	GetMessage() (value string, ok bool)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetMedia() (value InputMediaClass, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
@@ -147,6 +161,7 @@ func (e *EphemeralEditMessageRequest) FillFrom(from interface {
 }) {
 	e.InvertMedia = from.GetInvertMedia()
 	e.Welcome = from.GetWelcome()
+	e.Transcribed = from.GetTranscribed()
 	if val, ok := from.GetPeer(); ok {
 		e.Peer = val
 	}
@@ -155,6 +170,10 @@ func (e *EphemeralEditMessageRequest) FillFrom(from interface {
 	e.ID = from.GetID()
 	if val, ok := from.GetMessage(); ok {
 		e.Message = val
+	}
+
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		e.TranscriptionTimestamps = val
 	}
 
 	if val, ok := from.GetMedia(); ok {
@@ -209,6 +228,11 @@ func (e *EphemeralEditMessageRequest) TypeInfo() tdp.Type {
 			Null:       !e.Flags.Has(6),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !e.Flags.Has(8),
+		},
+		{
 			Name:       "Peer",
 			SchemaName: "peer",
 			Null:       !e.Flags.Has(7),
@@ -225,6 +249,11 @@ func (e *EphemeralEditMessageRequest) TypeInfo() tdp.Type {
 			Name:       "Message",
 			SchemaName: "message",
 			Null:       !e.Flags.Has(0),
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !e.Flags.Has(9),
 		},
 		{
 			Name:       "Media",
@@ -258,11 +287,17 @@ func (e *EphemeralEditMessageRequest) SetFlags() {
 	if !(e.Welcome == false) {
 		e.Flags.Set(6)
 	}
+	if !(e.Transcribed == false) {
+		e.Flags.Set(8)
+	}
 	if !(e.Peer == nil) {
 		e.Flags.Set(7)
 	}
 	if !(e.Message == "") {
 		e.Flags.Set(0)
+	}
+	if !(e.TranscriptionTimestamps == nil) {
+		e.Flags.Set(9)
 	}
 	if !(e.Media == nil) {
 		e.Flags.Set(3)
@@ -281,7 +316,7 @@ func (e *EphemeralEditMessageRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (e *EphemeralEditMessageRequest) Encode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode ephemeral.editMessage#cf9c725b as nil")
+		return fmt.Errorf("can't encode ephemeral.editMessage#22bae135 as nil")
 	}
 	b.PutID(EphemeralEditMessageRequestTypeID)
 	return e.EncodeBare(b)
@@ -290,63 +325,71 @@ func (e *EphemeralEditMessageRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (e *EphemeralEditMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode ephemeral.editMessage#cf9c725b as nil")
+		return fmt.Errorf("can't encode ephemeral.editMessage#22bae135 as nil")
 	}
 	e.SetFlags()
 	if err := e.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field flags: %w", err)
+		return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field flags: %w", err)
 	}
 	if e.Flags.Has(7) {
 		if e.Peer == nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field peer is nil")
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field peer is nil")
 		}
 		if err := e.Peer.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field peer: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field peer: %w", err)
 		}
 	}
 	if e.ReceiverID == nil {
-		return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field receiver_id is nil")
+		return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field receiver_id is nil")
 	}
 	if err := e.ReceiverID.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field receiver_id: %w", err)
+		return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field receiver_id: %w", err)
 	}
 	b.PutInt(e.ID)
 	if e.Flags.Has(0) {
 		b.PutString(e.Message)
 	}
+	if e.Flags.Has(9) {
+		b.PutVectorHeader(len(e.TranscriptionTimestamps))
+		for idx, v := range e.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if e.Flags.Has(3) {
 		if e.Media == nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field media is nil")
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field media is nil")
 		}
 		if err := e.Media.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field media: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field media: %w", err)
 		}
 	}
 	if e.Flags.Has(1) {
 		b.PutVectorHeader(len(e.Entities))
 		for idx, v := range e.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
 	if e.Flags.Has(2) {
 		if e.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field reply_markup is nil")
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field reply_markup is nil")
 		}
 		if err := e.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field reply_markup: %w", err)
 		}
 	}
 	if e.Flags.Has(4) {
 		if e.RichMessage == nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field rich_message is nil")
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field rich_message is nil")
 		}
 		if err := e.RichMessage.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.editMessage#cf9c725b: field rich_message: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.editMessage#22bae135: field rich_message: %w", err)
 		}
 	}
 	return nil
@@ -355,10 +398,10 @@ func (e *EphemeralEditMessageRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (e *EphemeralEditMessageRequest) Decode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode ephemeral.editMessage#cf9c725b to nil")
+		return fmt.Errorf("can't decode ephemeral.editMessage#22bae135 to nil")
 	}
 	if err := b.ConsumeID(EphemeralEditMessageRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: %w", err)
+		return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: %w", err)
 	}
 	return e.DecodeBare(b)
 }
@@ -366,54 +409,72 @@ func (e *EphemeralEditMessageRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (e *EphemeralEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode ephemeral.editMessage#cf9c725b to nil")
+		return fmt.Errorf("can't decode ephemeral.editMessage#22bae135 to nil")
 	}
 	{
 		if err := e.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field flags: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field flags: %w", err)
 		}
 	}
 	e.InvertMedia = e.Flags.Has(5)
 	e.Welcome = e.Flags.Has(6)
+	e.Transcribed = e.Flags.Has(8)
 	if e.Flags.Has(7) {
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field peer: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field peer: %w", err)
 		}
 		e.Peer = value
 	}
 	{
 		value, err := DecodeInputUser(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field receiver_id: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field receiver_id: %w", err)
 		}
 		e.ReceiverID = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field id: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field id: %w", err)
 		}
 		e.ID = value
 	}
 	if e.Flags.Has(0) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field message: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field message: %w", err)
 		}
 		e.Message = value
+	}
+	if e.Flags.Has(9) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			e.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field transcription_timestamps: %w", err)
+			}
+			e.TranscriptionTimestamps = append(e.TranscriptionTimestamps, value)
+		}
 	}
 	if e.Flags.Has(3) {
 		value, err := DecodeInputMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field media: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field media: %w", err)
 		}
 		e.Media = value
 	}
 	if e.Flags.Has(1) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field entities: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -422,7 +483,7 @@ func (e *EphemeralEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field entities: %w", err)
+				return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field entities: %w", err)
 			}
 			e.Entities = append(e.Entities, value)
 		}
@@ -430,14 +491,14 @@ func (e *EphemeralEditMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e.Flags.Has(2) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field reply_markup: %w", err)
 		}
 		e.ReplyMarkup = value
 	}
 	if e.Flags.Has(4) {
 		value, err := DecodeInputRichMessage(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.editMessage#cf9c725b: field rich_message: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.editMessage#22bae135: field rich_message: %w", err)
 		}
 		e.RichMessage = value
 	}
@@ -480,6 +541,25 @@ func (e *EphemeralEditMessageRequest) GetWelcome() (value bool) {
 		return
 	}
 	return e.Flags.Has(6)
+}
+
+// SetTranscribed sets value of Transcribed conditional field.
+func (e *EphemeralEditMessageRequest) SetTranscribed(value bool) {
+	if value {
+		e.Flags.Set(8)
+		e.Transcribed = true
+	} else {
+		e.Flags.Unset(8)
+		e.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (e *EphemeralEditMessageRequest) GetTranscribed() (value bool) {
+	if e == nil {
+		return
+	}
+	return e.Flags.Has(8)
 }
 
 // SetPeer sets value of Peer conditional field.
@@ -532,6 +612,24 @@ func (e *EphemeralEditMessageRequest) GetMessage() (value string, ok bool) {
 		return value, false
 	}
 	return e.Message, true
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (e *EphemeralEditMessageRequest) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	e.Flags.Set(9)
+	e.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (e *EphemeralEditMessageRequest) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if e == nil {
+		return
+	}
+	if !e.Flags.Has(9) {
+		return value, false
+	}
+	return e.TranscriptionTimestamps, true
 }
 
 // SetMedia sets value of Media conditional field.
@@ -614,7 +712,7 @@ func (e *EphemeralEditMessageRequest) MapEntities() (value MessageEntityClassArr
 	return MessageEntityClassArray(e.Entities), true
 }
 
-// EphemeralEditMessage invokes method ephemeral.editMessage#cf9c725b returning error if any.
+// EphemeralEditMessage invokes method ephemeral.editMessage#22bae135 returning error if any.
 //
 // See https://core.telegram.org/method/ephemeral.editMessage for reference.
 func (c *Client) EphemeralEditMessage(ctx context.Context, request *EphemeralEditMessageRequest) (UpdatesClass, error) {

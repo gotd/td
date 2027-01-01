@@ -41,6 +41,8 @@ type AuthSignInRequest struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
+	// AutoCodeEntry field of AuthSignInRequest.
+	AutoCodeEntry bool
 	// Phone number in the international format
 	PhoneNumber string
 	// SMS-message ID, obtained from auth.sendCode¹
@@ -76,6 +78,9 @@ func (s *AuthSignInRequest) Zero() bool {
 	if !(s.Flags.Zero()) {
 		return false
 	}
+	if !(s.AutoCodeEntry == false) {
+		return false
+	}
 	if !(s.PhoneNumber == "") {
 		return false
 	}
@@ -103,11 +108,13 @@ func (s *AuthSignInRequest) String() string {
 
 // FillFrom fills AuthSignInRequest from given interface.
 func (s *AuthSignInRequest) FillFrom(from interface {
+	GetAutoCodeEntry() (value bool)
 	GetPhoneNumber() (value string)
 	GetPhoneCodeHash() (value string)
 	GetPhoneCode() (value string, ok bool)
 	GetEmailVerification() (value EmailVerificationClass, ok bool)
 }) {
+	s.AutoCodeEntry = from.GetAutoCodeEntry()
 	s.PhoneNumber = from.GetPhoneNumber()
 	s.PhoneCodeHash = from.GetPhoneCodeHash()
 	if val, ok := from.GetPhoneCode(); ok {
@@ -144,6 +151,11 @@ func (s *AuthSignInRequest) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "AutoCodeEntry",
+			SchemaName: "auto_code_entry",
+			Null:       !s.Flags.Has(2),
+		},
+		{
 			Name:       "PhoneNumber",
 			SchemaName: "phone_number",
 		},
@@ -167,6 +179,9 @@ func (s *AuthSignInRequest) TypeInfo() tdp.Type {
 
 // SetFlags sets flags for non-zero fields.
 func (s *AuthSignInRequest) SetFlags() {
+	if !(s.AutoCodeEntry == false) {
+		s.Flags.Set(2)
+	}
 	if !(s.PhoneCode == "") {
 		s.Flags.Set(0)
 	}
@@ -230,6 +245,7 @@ func (s *AuthSignInRequest) DecodeBare(b *bin.Buffer) error {
 			return fmt.Errorf("unable to decode auth.signIn#8d52a951: field flags: %w", err)
 		}
 	}
+	s.AutoCodeEntry = s.Flags.Has(2)
 	{
 		value, err := b.String()
 		if err != nil {
@@ -259,6 +275,25 @@ func (s *AuthSignInRequest) DecodeBare(b *bin.Buffer) error {
 		s.EmailVerification = value
 	}
 	return nil
+}
+
+// SetAutoCodeEntry sets value of AutoCodeEntry conditional field.
+func (s *AuthSignInRequest) SetAutoCodeEntry(value bool) {
+	if value {
+		s.Flags.Set(2)
+		s.AutoCodeEntry = true
+	} else {
+		s.Flags.Unset(2)
+		s.AutoCodeEntry = false
+	}
+}
+
+// GetAutoCodeEntry returns value of AutoCodeEntry conditional field.
+func (s *AuthSignInRequest) GetAutoCodeEntry() (value bool) {
+	if s == nil {
+		return
+	}
+	return s.Flags.Has(2)
 }
 
 // GetPhoneNumber returns value of PhoneNumber field.

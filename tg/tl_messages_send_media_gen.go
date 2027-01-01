@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesSendMediaRequest represents TL type `messages.sendMedia#330e77f`.
+// MessagesSendMediaRequest represents TL type `messages.sendMedia#57af76ca`.
 // Send a media
 //
 // See https://core.telegram.org/method/messages.sendMedia for reference.
@@ -68,6 +68,8 @@ type MessagesSendMediaRequest struct {
 	// Links:
 	//  1) https://core.telegram.org/bots/faq#how-can-i-message-all-of-my-bot-39s-subscribers-at-once
 	AllowPaidFloodskip bool
+	// Transcribed field of MessagesSendMediaRequest.
+	Transcribed bool
 	// Destination
 	Peer InputPeerClass
 	// If set, indicates that the message should be sent in reply to the specified message or
@@ -79,6 +81,10 @@ type MessagesSendMediaRequest struct {
 	Media InputMediaClass
 	// Caption
 	Message string
+	// TranscriptionTimestamps field of MessagesSendMediaRequest.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Random ID to avoid resending the same message. See here »¹ for more info on random
 	// ID deduplication and updateMessageID mapping.
 	//
@@ -149,7 +155,7 @@ type MessagesSendMediaRequest struct {
 }
 
 // MessagesSendMediaRequestTypeID is TL type id of MessagesSendMediaRequest.
-const MessagesSendMediaRequestTypeID = 0x330e77f
+const MessagesSendMediaRequestTypeID = 0x57af76ca
 
 // Ensuring interfaces in compile-time for MessagesSendMediaRequest.
 var (
@@ -187,6 +193,9 @@ func (s *MessagesSendMediaRequest) Zero() bool {
 	if !(s.AllowPaidFloodskip == false) {
 		return false
 	}
+	if !(s.Transcribed == false) {
+		return false
+	}
 	if !(s.Peer == nil) {
 		return false
 	}
@@ -197,6 +206,9 @@ func (s *MessagesSendMediaRequest) Zero() bool {
 		return false
 	}
 	if !(s.Message == "") {
+		return false
+	}
+	if !(s.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(s.RandomID == 0) {
@@ -251,10 +263,12 @@ func (s *MessagesSendMediaRequest) FillFrom(from interface {
 	GetUpdateStickersetsOrder() (value bool)
 	GetInvertMedia() (value bool)
 	GetAllowPaidFloodskip() (value bool)
+	GetTranscribed() (value bool)
 	GetPeer() (value InputPeerClass)
 	GetReplyTo() (value InputReplyToClass, ok bool)
 	GetMedia() (value InputMediaClass)
 	GetMessage() (value string)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetRandomID() (value int64)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
@@ -273,6 +287,7 @@ func (s *MessagesSendMediaRequest) FillFrom(from interface {
 	s.UpdateStickersetsOrder = from.GetUpdateStickersetsOrder()
 	s.InvertMedia = from.GetInvertMedia()
 	s.AllowPaidFloodskip = from.GetAllowPaidFloodskip()
+	s.Transcribed = from.GetTranscribed()
 	s.Peer = from.GetPeer()
 	if val, ok := from.GetReplyTo(); ok {
 		s.ReplyTo = val
@@ -280,6 +295,10 @@ func (s *MessagesSendMediaRequest) FillFrom(from interface {
 
 	s.Media = from.GetMedia()
 	s.Message = from.GetMessage()
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		s.TranscriptionTimestamps = val
+	}
+
 	s.RandomID = from.GetRandomID()
 	if val, ok := from.GetReplyMarkup(); ok {
 		s.ReplyMarkup = val
@@ -378,6 +397,11 @@ func (s *MessagesSendMediaRequest) TypeInfo() tdp.Type {
 			Null:       !s.Flags.Has(19),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !s.Flags.Has(25),
+		},
+		{
 			Name:       "Peer",
 			SchemaName: "peer",
 		},
@@ -393,6 +417,11 @@ func (s *MessagesSendMediaRequest) TypeInfo() tdp.Type {
 		{
 			Name:       "Message",
 			SchemaName: "message",
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !s.Flags.Has(26),
 		},
 		{
 			Name:       "RandomID",
@@ -470,8 +499,14 @@ func (s *MessagesSendMediaRequest) SetFlags() {
 	if !(s.AllowPaidFloodskip == false) {
 		s.Flags.Set(19)
 	}
+	if !(s.Transcribed == false) {
+		s.Flags.Set(25)
+	}
 	if !(s.ReplyTo == nil) {
 		s.Flags.Set(0)
+	}
+	if !(s.TranscriptionTimestamps == nil) {
+		s.Flags.Set(26)
 	}
 	if !(s.ReplyMarkup == nil) {
 		s.Flags.Set(2)
@@ -505,7 +540,7 @@ func (s *MessagesSendMediaRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (s *MessagesSendMediaRequest) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode messages.sendMedia#330e77f as nil")
+		return fmt.Errorf("can't encode messages.sendMedia#57af76ca as nil")
 	}
 	b.PutID(MessagesSendMediaRequestTypeID)
 	return s.EncodeBare(b)
@@ -514,50 +549,58 @@ func (s *MessagesSendMediaRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *MessagesSendMediaRequest) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode messages.sendMedia#330e77f as nil")
+		return fmt.Errorf("can't encode messages.sendMedia#57af76ca as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field flags: %w", err)
 	}
 	if s.Peer == nil {
-		return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field peer is nil")
+		return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field peer is nil")
 	}
 	if err := s.Peer.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field peer: %w", err)
+		return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field peer: %w", err)
 	}
 	if s.Flags.Has(0) {
 		if s.ReplyTo == nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field reply_to is nil")
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field reply_to is nil")
 		}
 		if err := s.ReplyTo.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field reply_to: %w", err)
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field reply_to: %w", err)
 		}
 	}
 	if s.Media == nil {
-		return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field media is nil")
+		return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field media is nil")
 	}
 	if err := s.Media.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field media: %w", err)
+		return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field media: %w", err)
 	}
 	b.PutString(s.Message)
+	if s.Flags.Has(26) {
+		b.PutVectorHeader(len(s.TranscriptionTimestamps))
+		for idx, v := range s.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	b.PutLong(s.RandomID)
 	if s.Flags.Has(2) {
 		if s.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field reply_markup is nil")
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field reply_markup is nil")
 		}
 		if err := s.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field reply_markup: %w", err)
 		}
 	}
 	if s.Flags.Has(3) {
 		b.PutVectorHeader(len(s.Entities))
 		for idx, v := range s.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -569,18 +612,18 @@ func (s *MessagesSendMediaRequest) EncodeBare(b *bin.Buffer) error {
 	}
 	if s.Flags.Has(13) {
 		if s.SendAs == nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field send_as is nil")
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field send_as is nil")
 		}
 		if err := s.SendAs.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field send_as: %w", err)
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field send_as: %w", err)
 		}
 	}
 	if s.Flags.Has(17) {
 		if s.QuickReplyShortcut == nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field quick_reply_shortcut is nil")
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field quick_reply_shortcut is nil")
 		}
 		if err := s.QuickReplyShortcut.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field quick_reply_shortcut: %w", err)
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field quick_reply_shortcut: %w", err)
 		}
 	}
 	if s.Flags.Has(18) {
@@ -591,7 +634,7 @@ func (s *MessagesSendMediaRequest) EncodeBare(b *bin.Buffer) error {
 	}
 	if s.Flags.Has(22) {
 		if err := s.SuggestedPost.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.sendMedia#330e77f: field suggested_post: %w", err)
+			return fmt.Errorf("unable to encode messages.sendMedia#57af76ca: field suggested_post: %w", err)
 		}
 	}
 	return nil
@@ -600,10 +643,10 @@ func (s *MessagesSendMediaRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (s *MessagesSendMediaRequest) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode messages.sendMedia#330e77f to nil")
+		return fmt.Errorf("can't decode messages.sendMedia#57af76ca to nil")
 	}
 	if err := b.ConsumeID(MessagesSendMediaRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.sendMedia#330e77f: %w", err)
+		return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -611,11 +654,11 @@ func (s *MessagesSendMediaRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *MessagesSendMediaRequest) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode messages.sendMedia#330e77f to nil")
+		return fmt.Errorf("can't decode messages.sendMedia#57af76ca to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field flags: %w", err)
 		}
 	}
 	s.Silent = s.Flags.Has(5)
@@ -625,52 +668,70 @@ func (s *MessagesSendMediaRequest) DecodeBare(b *bin.Buffer) error {
 	s.UpdateStickersetsOrder = s.Flags.Has(15)
 	s.InvertMedia = s.Flags.Has(16)
 	s.AllowPaidFloodskip = s.Flags.Has(19)
+	s.Transcribed = s.Flags.Has(25)
 	{
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field peer: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field peer: %w", err)
 		}
 		s.Peer = value
 	}
 	if s.Flags.Has(0) {
 		value, err := DecodeInputReplyTo(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field reply_to: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field reply_to: %w", err)
 		}
 		s.ReplyTo = value
 	}
 	{
 		value, err := DecodeInputMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field media: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field media: %w", err)
 		}
 		s.Media = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field message: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field message: %w", err)
 		}
 		s.Message = value
+	}
+	if s.Flags.Has(26) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			s.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field transcription_timestamps: %w", err)
+			}
+			s.TranscriptionTimestamps = append(s.TranscriptionTimestamps, value)
+		}
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field random_id: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field random_id: %w", err)
 		}
 		s.RandomID = value
 	}
 	if s.Flags.Has(2) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field reply_markup: %w", err)
 		}
 		s.ReplyMarkup = value
 	}
 	if s.Flags.Has(3) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field entities: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -679,7 +740,7 @@ func (s *MessagesSendMediaRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field entities: %w", err)
+				return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field entities: %w", err)
 			}
 			s.Entities = append(s.Entities, value)
 		}
@@ -687,48 +748,48 @@ func (s *MessagesSendMediaRequest) DecodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(10) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field schedule_date: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field schedule_date: %w", err)
 		}
 		s.ScheduleDate = value
 	}
 	if s.Flags.Has(24) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field schedule_repeat_period: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field schedule_repeat_period: %w", err)
 		}
 		s.ScheduleRepeatPeriod = value
 	}
 	if s.Flags.Has(13) {
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field send_as: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field send_as: %w", err)
 		}
 		s.SendAs = value
 	}
 	if s.Flags.Has(17) {
 		value, err := DecodeInputQuickReplyShortcut(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field quick_reply_shortcut: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field quick_reply_shortcut: %w", err)
 		}
 		s.QuickReplyShortcut = value
 	}
 	if s.Flags.Has(18) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field effect: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field effect: %w", err)
 		}
 		s.Effect = value
 	}
 	if s.Flags.Has(21) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field allow_paid_stars: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field allow_paid_stars: %w", err)
 		}
 		s.AllowPaidStars = value
 	}
 	if s.Flags.Has(22) {
 		if err := s.SuggestedPost.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.sendMedia#330e77f: field suggested_post: %w", err)
+			return fmt.Errorf("unable to decode messages.sendMedia#57af76ca: field suggested_post: %w", err)
 		}
 	}
 	return nil
@@ -867,6 +928,25 @@ func (s *MessagesSendMediaRequest) GetAllowPaidFloodskip() (value bool) {
 	return s.Flags.Has(19)
 }
 
+// SetTranscribed sets value of Transcribed conditional field.
+func (s *MessagesSendMediaRequest) SetTranscribed(value bool) {
+	if value {
+		s.Flags.Set(25)
+		s.Transcribed = true
+	} else {
+		s.Flags.Unset(25)
+		s.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (s *MessagesSendMediaRequest) GetTranscribed() (value bool) {
+	if s == nil {
+		return
+	}
+	return s.Flags.Has(25)
+}
+
 // GetPeer returns value of Peer field.
 func (s *MessagesSendMediaRequest) GetPeer() (value InputPeerClass) {
 	if s == nil {
@@ -907,6 +987,24 @@ func (s *MessagesSendMediaRequest) GetMessage() (value string) {
 		return
 	}
 	return s.Message
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (s *MessagesSendMediaRequest) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	s.Flags.Set(26)
+	s.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (s *MessagesSendMediaRequest) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(26) {
+		return value, false
+	}
+	return s.TranscriptionTimestamps, true
 }
 
 // GetRandomID returns value of RandomID field.
@@ -1087,7 +1185,7 @@ func (s *MessagesSendMediaRequest) MapEntities() (value MessageEntityClassArray,
 	return MessageEntityClassArray(s.Entities), true
 }
 
-// MessagesSendMedia invokes method messages.sendMedia#330e77f returning error if any.
+// MessagesSendMedia invokes method messages.sendMedia#57af76ca returning error if any.
 // Send a media
 //
 // Possible errors:

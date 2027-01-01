@@ -394,6 +394,8 @@ type AuthAuthorizationSignUpRequired struct {
 	// Links:
 	//  1) https://core.telegram.org/mtproto/TL-combinators#conditional-fields
 	Flags bin.Fields
+	// SimCheckRequired field of AuthAuthorizationSignUpRequired.
+	SimCheckRequired bool
 	// Telegram's terms of service: the user must read and accept the terms of service before
 	// signing up to telegram
 	//
@@ -424,6 +426,9 @@ func (a *AuthAuthorizationSignUpRequired) Zero() bool {
 	if !(a.Flags.Zero()) {
 		return false
 	}
+	if !(a.SimCheckRequired == false) {
+		return false
+	}
 	if !(a.TermsOfService.Zero()) {
 		return false
 	}
@@ -442,8 +447,10 @@ func (a *AuthAuthorizationSignUpRequired) String() string {
 
 // FillFrom fills AuthAuthorizationSignUpRequired from given interface.
 func (a *AuthAuthorizationSignUpRequired) FillFrom(from interface {
+	GetSimCheckRequired() (value bool)
 	GetTermsOfService() (value HelpTermsOfService, ok bool)
 }) {
+	a.SimCheckRequired = from.GetSimCheckRequired()
 	if val, ok := from.GetTermsOfService(); ok {
 		a.TermsOfService = val
 	}
@@ -474,6 +481,11 @@ func (a *AuthAuthorizationSignUpRequired) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "SimCheckRequired",
+			SchemaName: "sim_check_required",
+			Null:       !a.Flags.Has(1),
+		},
+		{
 			Name:       "TermsOfService",
 			SchemaName: "terms_of_service",
 			Null:       !a.Flags.Has(0),
@@ -484,6 +496,9 @@ func (a *AuthAuthorizationSignUpRequired) TypeInfo() tdp.Type {
 
 // SetFlags sets flags for non-zero fields.
 func (a *AuthAuthorizationSignUpRequired) SetFlags() {
+	if !(a.SimCheckRequired == false) {
+		a.Flags.Set(1)
+	}
 	if !(a.TermsOfService.Zero()) {
 		a.Flags.Set(0)
 	}
@@ -536,12 +551,32 @@ func (a *AuthAuthorizationSignUpRequired) DecodeBare(b *bin.Buffer) error {
 			return fmt.Errorf("unable to decode auth.authorizationSignUpRequired#44747e9a: field flags: %w", err)
 		}
 	}
+	a.SimCheckRequired = a.Flags.Has(1)
 	if a.Flags.Has(0) {
 		if err := a.TermsOfService.Decode(b); err != nil {
 			return fmt.Errorf("unable to decode auth.authorizationSignUpRequired#44747e9a: field terms_of_service: %w", err)
 		}
 	}
 	return nil
+}
+
+// SetSimCheckRequired sets value of SimCheckRequired conditional field.
+func (a *AuthAuthorizationSignUpRequired) SetSimCheckRequired(value bool) {
+	if value {
+		a.Flags.Set(1)
+		a.SimCheckRequired = true
+	} else {
+		a.Flags.Unset(1)
+		a.SimCheckRequired = false
+	}
+}
+
+// GetSimCheckRequired returns value of SimCheckRequired conditional field.
+func (a *AuthAuthorizationSignUpRequired) GetSimCheckRequired() (value bool) {
+	if a == nil {
+		return
+	}
+	return a.Flags.Has(1)
 }
 
 // SetTermsOfService sets value of TermsOfService conditional field.
