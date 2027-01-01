@@ -45,7 +45,9 @@ func (c *Conn) processContainerMessage(ctx context.Context, received time.Time, 
 	// Acknowledging even on handling error or duplicate, same as for
 	// top-level messages.
 	if needAck(msg.SeqNo) {
-		if err := c.enqueueAck(ctx, msg.ID); err != nil {
+		// No acks after the connection ended, but the rest of the container is
+		// still handled.
+		if err := c.enqueueAck(ctx, msg.ID); err != nil && ctx.Err() == nil {
 			return err
 		}
 	}

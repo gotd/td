@@ -23,11 +23,15 @@ func (c clientHandler) OnSession(cfg tg.Config, s mtproto.Session) error {
 }
 
 func (c clientHandler) OnMessage(b *bin.Buffer) error {
-	return c.client.handleUpdates(b)
+	return c.OnMessageInfo(mtproto.MessageInfo{}, b)
 }
 
 // OnMessageInfo implements mtproto.MessageInfoHandler.
 func (c clientHandler) OnMessageInfo(info mtproto.MessageInfo, b *bin.Buffer) error {
+	if !c.client.handlers.start() {
+		return nil
+	}
+	defer c.client.handlers.done()
 	return c.client.handleUpdatesInfo(info, b)
 }
 

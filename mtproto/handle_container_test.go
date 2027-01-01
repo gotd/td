@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"io"
 	"testing"
+	"time"
 
 	"github.com/gotd/log"
 	"github.com/gotd/neo"
@@ -137,4 +138,50 @@ func TestConnContainerInnerDedup(t *testing.T) {
 	}
 	a.Equal(1, h.n, "inner message handled once")
 	a.Equal([]int64{contentID, contentID}, got, "acked on every delivery")
+}
+
+type blockedHandler struct {
+	nopHandler
+	calls   chan struct{}
+	release chan struct{}
+}
+
+func (h *blockedHandler) OnMessage(*bin.Buffer) error {
+	h.calls <- struct{}{}
+	<-h.release
+	return nil
+}
+
+// The connection ends while the handler is blocked on the first message: the
+// rest of the container is still handled.
+func TestConnContainerReadDone(t *testing.T) {
+	a := require.New(t)
+	b := new(bin.Buffer)
+	b.PutID(0xdeadbeef) // handled by Handler.OnMessage
+	container := proto.MessageContainer{Messages: []proto.Message{
+		{ID: 1, SeqNo: 1, Bytes: b.Len(), Body: b.Copy()},
+		{ID: 5, SeqNo: 3, Bytes: b.Len(), Body: b.Copy()},
+	}}
+	plain := new(bin.Buffer)
+	a.NoError(container.Encode(plain))
+
+	h := &blockedHandler{calls: make(chan struct{}, 2), release: make(chan struct{})}
+	defer close(h.release)
+	c := &Conn{
+		handler:     h,
+		clock:       neo.NewTime(testutil.Date()),
+		log:         log.For(log.Nop),
+		ackSendChan: make(chan int64), // nobody sends acks anymore
+		readDone:    make(chan struct{}),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- c.handleContainer(ctx, testutil.Date(), plain) }()
+
+	a.Eventually(func() bool { return len(h.calls) == 1 }, 5*time.Second, time.Millisecond)
+	cancel()
+	close(c.readDone)
+	a.Eventually(func() bool { return len(h.calls) == 2 && len(done) == 1 }, 5*time.Second, time.Millisecond)
+	a.NoError(<-done)
 }

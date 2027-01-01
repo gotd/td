@@ -228,6 +228,9 @@ func (c *Conn) readLoop(ctx context.Context) (err error) {
 		handlers sync.WaitGroup
 	)
 	defer handlers.Wait()
+	// Closed before Wait, see handleApplication.
+	c.readDone = make(chan struct{})
+	defer close(c.readDone)
 
 	for {
 		// We've tried multiple ways to reduce allocations via reusing buffer,
