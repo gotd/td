@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// AccountSimBindState represents TL type `account.simBindState#ea80490`.
+// AccountSimBindState represents TL type `account.simBindState#61636c5`.
 //
 // See https://core.telegram.org/constructor/account.simBindState for reference.
 type AccountSimBindState struct {
@@ -47,14 +47,28 @@ type AccountSimBindState struct {
 	Required bool
 	// Restricted field of AccountSimBindState.
 	Restricted bool
+	// Limited field of AccountSimBindState.
+	Limited bool
 	// UntilDate field of AccountSimBindState.
 	//
 	// Use SetUntilDate and GetUntilDate helpers.
 	UntilDate int
+	// Prompt field of AccountSimBindState.
+	//
+	// Use SetPrompt and GetPrompt helpers.
+	Prompt SimBindPromptClass
+	// NextCheck field of AccountSimBindState.
+	//
+	// Use SetNextCheck and GetNextCheck helpers.
+	NextCheck int
+	// LastSeq field of AccountSimBindState.
+	//
+	// Use SetLastSeq and GetLastSeq helpers.
+	LastSeq int64
 }
 
 // AccountSimBindStateTypeID is TL type id of AccountSimBindState.
-const AccountSimBindStateTypeID = 0xea80490
+const AccountSimBindStateTypeID = 0x61636c5
 
 // Ensuring interfaces in compile-time for AccountSimBindState.
 var (
@@ -86,7 +100,19 @@ func (s *AccountSimBindState) Zero() bool {
 	if !(s.Restricted == false) {
 		return false
 	}
+	if !(s.Limited == false) {
+		return false
+	}
 	if !(s.UntilDate == 0) {
+		return false
+	}
+	if !(s.Prompt == nil) {
+		return false
+	}
+	if !(s.NextCheck == 0) {
+		return false
+	}
+	if !(s.LastSeq == 0) {
 		return false
 	}
 
@@ -109,15 +135,32 @@ func (s *AccountSimBindState) FillFrom(from interface {
 	GetWeak() (value bool)
 	GetRequired() (value bool)
 	GetRestricted() (value bool)
+	GetLimited() (value bool)
 	GetUntilDate() (value int, ok bool)
+	GetPrompt() (value SimBindPromptClass, ok bool)
+	GetNextCheck() (value int, ok bool)
+	GetLastSeq() (value int64, ok bool)
 }) {
 	s.Bound = from.GetBound()
 	s.Primary = from.GetPrimary()
 	s.Weak = from.GetWeak()
 	s.Required = from.GetRequired()
 	s.Restricted = from.GetRestricted()
+	s.Limited = from.GetLimited()
 	if val, ok := from.GetUntilDate(); ok {
 		s.UntilDate = val
+	}
+
+	if val, ok := from.GetPrompt(); ok {
+		s.Prompt = val
+	}
+
+	if val, ok := from.GetNextCheck(); ok {
+		s.NextCheck = val
+	}
+
+	if val, ok := from.GetLastSeq(); ok {
+		s.LastSeq = val
 	}
 
 }
@@ -171,9 +214,29 @@ func (s *AccountSimBindState) TypeInfo() tdp.Type {
 			Null:       !s.Flags.Has(5),
 		},
 		{
+			Name:       "Limited",
+			SchemaName: "limited",
+			Null:       !s.Flags.Has(6),
+		},
+		{
 			Name:       "UntilDate",
 			SchemaName: "until_date",
 			Null:       !s.Flags.Has(3),
+		},
+		{
+			Name:       "Prompt",
+			SchemaName: "prompt",
+			Null:       !s.Flags.Has(7),
+		},
+		{
+			Name:       "NextCheck",
+			SchemaName: "next_check",
+			Null:       !s.Flags.Has(8),
+		},
+		{
+			Name:       "LastSeq",
+			SchemaName: "last_seq",
+			Null:       !s.Flags.Has(9),
 		},
 	}
 	return typ
@@ -196,15 +259,27 @@ func (s *AccountSimBindState) SetFlags() {
 	if !(s.Restricted == false) {
 		s.Flags.Set(5)
 	}
+	if !(s.Limited == false) {
+		s.Flags.Set(6)
+	}
 	if !(s.UntilDate == 0) {
 		s.Flags.Set(3)
+	}
+	if !(s.Prompt == nil) {
+		s.Flags.Set(7)
+	}
+	if !(s.NextCheck == 0) {
+		s.Flags.Set(8)
+	}
+	if !(s.LastSeq == 0) {
+		s.Flags.Set(9)
 	}
 }
 
 // Encode implements bin.Encoder.
 func (s *AccountSimBindState) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode account.simBindState#ea80490 as nil")
+		return fmt.Errorf("can't encode account.simBindState#61636c5 as nil")
 	}
 	b.PutID(AccountSimBindStateTypeID)
 	return s.EncodeBare(b)
@@ -213,14 +288,28 @@ func (s *AccountSimBindState) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *AccountSimBindState) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode account.simBindState#ea80490 as nil")
+		return fmt.Errorf("can't encode account.simBindState#61636c5 as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode account.simBindState#ea80490: field flags: %w", err)
+		return fmt.Errorf("unable to encode account.simBindState#61636c5: field flags: %w", err)
 	}
 	if s.Flags.Has(3) {
 		b.PutInt(s.UntilDate)
+	}
+	if s.Flags.Has(7) {
+		if s.Prompt == nil {
+			return fmt.Errorf("unable to encode account.simBindState#61636c5: field prompt is nil")
+		}
+		if err := s.Prompt.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode account.simBindState#61636c5: field prompt: %w", err)
+		}
+	}
+	if s.Flags.Has(8) {
+		b.PutInt(s.NextCheck)
+	}
+	if s.Flags.Has(9) {
+		b.PutLong(s.LastSeq)
 	}
 	return nil
 }
@@ -228,10 +317,10 @@ func (s *AccountSimBindState) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (s *AccountSimBindState) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode account.simBindState#ea80490 to nil")
+		return fmt.Errorf("can't decode account.simBindState#61636c5 to nil")
 	}
 	if err := b.ConsumeID(AccountSimBindStateTypeID); err != nil {
-		return fmt.Errorf("unable to decode account.simBindState#ea80490: %w", err)
+		return fmt.Errorf("unable to decode account.simBindState#61636c5: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -239,11 +328,11 @@ func (s *AccountSimBindState) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *AccountSimBindState) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode account.simBindState#ea80490 to nil")
+		return fmt.Errorf("can't decode account.simBindState#61636c5 to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode account.simBindState#ea80490: field flags: %w", err)
+			return fmt.Errorf("unable to decode account.simBindState#61636c5: field flags: %w", err)
 		}
 	}
 	s.Bound = s.Flags.Has(0)
@@ -251,12 +340,34 @@ func (s *AccountSimBindState) DecodeBare(b *bin.Buffer) error {
 	s.Weak = s.Flags.Has(2)
 	s.Required = s.Flags.Has(4)
 	s.Restricted = s.Flags.Has(5)
+	s.Limited = s.Flags.Has(6)
 	if s.Flags.Has(3) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode account.simBindState#ea80490: field until_date: %w", err)
+			return fmt.Errorf("unable to decode account.simBindState#61636c5: field until_date: %w", err)
 		}
 		s.UntilDate = value
+	}
+	if s.Flags.Has(7) {
+		value, err := DecodeSimBindPrompt(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode account.simBindState#61636c5: field prompt: %w", err)
+		}
+		s.Prompt = value
+	}
+	if s.Flags.Has(8) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode account.simBindState#61636c5: field next_check: %w", err)
+		}
+		s.NextCheck = value
+	}
+	if s.Flags.Has(9) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode account.simBindState#61636c5: field last_seq: %w", err)
+		}
+		s.LastSeq = value
 	}
 	return nil
 }
@@ -356,6 +467,25 @@ func (s *AccountSimBindState) GetRestricted() (value bool) {
 	return s.Flags.Has(5)
 }
 
+// SetLimited sets value of Limited conditional field.
+func (s *AccountSimBindState) SetLimited(value bool) {
+	if value {
+		s.Flags.Set(6)
+		s.Limited = true
+	} else {
+		s.Flags.Unset(6)
+		s.Limited = false
+	}
+}
+
+// GetLimited returns value of Limited conditional field.
+func (s *AccountSimBindState) GetLimited() (value bool) {
+	if s == nil {
+		return
+	}
+	return s.Flags.Has(6)
+}
+
 // SetUntilDate sets value of UntilDate conditional field.
 func (s *AccountSimBindState) SetUntilDate(value int) {
 	s.Flags.Set(3)
@@ -372,4 +502,58 @@ func (s *AccountSimBindState) GetUntilDate() (value int, ok bool) {
 		return value, false
 	}
 	return s.UntilDate, true
+}
+
+// SetPrompt sets value of Prompt conditional field.
+func (s *AccountSimBindState) SetPrompt(value SimBindPromptClass) {
+	s.Flags.Set(7)
+	s.Prompt = value
+}
+
+// GetPrompt returns value of Prompt conditional field and
+// boolean which is true if field was set.
+func (s *AccountSimBindState) GetPrompt() (value SimBindPromptClass, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(7) {
+		return value, false
+	}
+	return s.Prompt, true
+}
+
+// SetNextCheck sets value of NextCheck conditional field.
+func (s *AccountSimBindState) SetNextCheck(value int) {
+	s.Flags.Set(8)
+	s.NextCheck = value
+}
+
+// GetNextCheck returns value of NextCheck conditional field and
+// boolean which is true if field was set.
+func (s *AccountSimBindState) GetNextCheck() (value int, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(8) {
+		return value, false
+	}
+	return s.NextCheck, true
+}
+
+// SetLastSeq sets value of LastSeq conditional field.
+func (s *AccountSimBindState) SetLastSeq(value int64) {
+	s.Flags.Set(9)
+	s.LastSeq = value
+}
+
+// GetLastSeq returns value of LastSeq conditional field and
+// boolean which is true if field was set.
+func (s *AccountSimBindState) GetLastSeq() (value int64, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(9) {
+		return value, false
+	}
+	return s.LastSeq, true
 }

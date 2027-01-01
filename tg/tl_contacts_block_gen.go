@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// ContactsBlockRequest represents TL type `contacts.block#2e2e8734`.
+// ContactsBlockRequest represents TL type `contacts.block#74cf44fe`.
 // Adds a peer to a blocklist, see here »¹ for more info.
 //
 // Links:
@@ -50,12 +50,16 @@ type ContactsBlockRequest struct {
 	// Links:
 	//  1) https://core.telegram.org/api/block
 	MyStoriesFrom bool
+	// UntilDate field of ContactsBlockRequest.
+	//
+	// Use SetUntilDate and GetUntilDate helpers.
+	UntilDate int
 	// Peer
 	ID InputPeerClass
 }
 
 // ContactsBlockRequestTypeID is TL type id of ContactsBlockRequest.
-const ContactsBlockRequestTypeID = 0x2e2e8734
+const ContactsBlockRequestTypeID = 0x74cf44fe
 
 // Ensuring interfaces in compile-time for ContactsBlockRequest.
 var (
@@ -73,6 +77,9 @@ func (b *ContactsBlockRequest) Zero() bool {
 		return false
 	}
 	if !(b.MyStoriesFrom == false) {
+		return false
+	}
+	if !(b.UntilDate == 0) {
 		return false
 	}
 	if !(b.ID == nil) {
@@ -94,9 +101,14 @@ func (b *ContactsBlockRequest) String() string {
 // FillFrom fills ContactsBlockRequest from given interface.
 func (b *ContactsBlockRequest) FillFrom(from interface {
 	GetMyStoriesFrom() (value bool)
+	GetUntilDate() (value int, ok bool)
 	GetID() (value InputPeerClass)
 }) {
 	b.MyStoriesFrom = from.GetMyStoriesFrom()
+	if val, ok := from.GetUntilDate(); ok {
+		b.UntilDate = val
+	}
+
 	b.ID = from.GetID()
 }
 
@@ -129,6 +141,11 @@ func (b *ContactsBlockRequest) TypeInfo() tdp.Type {
 			Null:       !b.Flags.Has(0),
 		},
 		{
+			Name:       "UntilDate",
+			SchemaName: "until_date",
+			Null:       !b.Flags.Has(1),
+		},
+		{
 			Name:       "ID",
 			SchemaName: "id",
 		},
@@ -141,12 +158,15 @@ func (b *ContactsBlockRequest) SetFlags() {
 	if !(b.MyStoriesFrom == false) {
 		b.Flags.Set(0)
 	}
+	if !(b.UntilDate == 0) {
+		b.Flags.Set(1)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (b *ContactsBlockRequest) Encode(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't encode contacts.block#2e2e8734 as nil")
+		return fmt.Errorf("can't encode contacts.block#74cf44fe as nil")
 	}
 	buf.PutID(ContactsBlockRequestTypeID)
 	return b.EncodeBare(buf)
@@ -155,17 +175,20 @@ func (b *ContactsBlockRequest) Encode(buf *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (b *ContactsBlockRequest) EncodeBare(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't encode contacts.block#2e2e8734 as nil")
+		return fmt.Errorf("can't encode contacts.block#74cf44fe as nil")
 	}
 	b.SetFlags()
 	if err := b.Flags.Encode(buf); err != nil {
-		return fmt.Errorf("unable to encode contacts.block#2e2e8734: field flags: %w", err)
+		return fmt.Errorf("unable to encode contacts.block#74cf44fe: field flags: %w", err)
+	}
+	if b.Flags.Has(1) {
+		buf.PutInt(b.UntilDate)
 	}
 	if b.ID == nil {
-		return fmt.Errorf("unable to encode contacts.block#2e2e8734: field id is nil")
+		return fmt.Errorf("unable to encode contacts.block#74cf44fe: field id is nil")
 	}
 	if err := b.ID.Encode(buf); err != nil {
-		return fmt.Errorf("unable to encode contacts.block#2e2e8734: field id: %w", err)
+		return fmt.Errorf("unable to encode contacts.block#74cf44fe: field id: %w", err)
 	}
 	return nil
 }
@@ -173,10 +196,10 @@ func (b *ContactsBlockRequest) EncodeBare(buf *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (b *ContactsBlockRequest) Decode(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't decode contacts.block#2e2e8734 to nil")
+		return fmt.Errorf("can't decode contacts.block#74cf44fe to nil")
 	}
 	if err := buf.ConsumeID(ContactsBlockRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode contacts.block#2e2e8734: %w", err)
+		return fmt.Errorf("unable to decode contacts.block#74cf44fe: %w", err)
 	}
 	return b.DecodeBare(buf)
 }
@@ -184,18 +207,25 @@ func (b *ContactsBlockRequest) Decode(buf *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (b *ContactsBlockRequest) DecodeBare(buf *bin.Buffer) error {
 	if b == nil {
-		return fmt.Errorf("can't decode contacts.block#2e2e8734 to nil")
+		return fmt.Errorf("can't decode contacts.block#74cf44fe to nil")
 	}
 	{
 		if err := b.Flags.Decode(buf); err != nil {
-			return fmt.Errorf("unable to decode contacts.block#2e2e8734: field flags: %w", err)
+			return fmt.Errorf("unable to decode contacts.block#74cf44fe: field flags: %w", err)
 		}
 	}
 	b.MyStoriesFrom = b.Flags.Has(0)
+	if b.Flags.Has(1) {
+		value, err := buf.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode contacts.block#74cf44fe: field until_date: %w", err)
+		}
+		b.UntilDate = value
+	}
 	{
 		value, err := DecodeInputPeer(buf)
 		if err != nil {
-			return fmt.Errorf("unable to decode contacts.block#2e2e8734: field id: %w", err)
+			return fmt.Errorf("unable to decode contacts.block#74cf44fe: field id: %w", err)
 		}
 		b.ID = value
 	}
@@ -221,6 +251,24 @@ func (b *ContactsBlockRequest) GetMyStoriesFrom() (value bool) {
 	return b.Flags.Has(0)
 }
 
+// SetUntilDate sets value of UntilDate conditional field.
+func (b *ContactsBlockRequest) SetUntilDate(value int) {
+	b.Flags.Set(1)
+	b.UntilDate = value
+}
+
+// GetUntilDate returns value of UntilDate conditional field and
+// boolean which is true if field was set.
+func (b *ContactsBlockRequest) GetUntilDate() (value int, ok bool) {
+	if b == nil {
+		return
+	}
+	if !b.Flags.Has(1) {
+		return value, false
+	}
+	return b.UntilDate, true
+}
+
 // GetID returns value of ID field.
 func (b *ContactsBlockRequest) GetID() (value InputPeerClass) {
 	if b == nil {
@@ -229,7 +277,7 @@ func (b *ContactsBlockRequest) GetID() (value InputPeerClass) {
 	return b.ID
 }
 
-// ContactsBlock invokes method contacts.block#2e2e8734 returning error if any.
+// ContactsBlock invokes method contacts.block#74cf44fe returning error if any.
 // Adds a peer to a blocklist, see here »¹ for more info.
 //
 // Links:

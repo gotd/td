@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesEditInlineBotMessageRequest represents TL type `messages.editInlineBotMessage#a423bb51`.
+// MessagesEditInlineBotMessageRequest represents TL type `messages.editInlineBotMessage#33908b3e`.
 // Edit an inline bot message
 //
 // See https://core.telegram.org/method/messages.editInlineBotMessage for reference.
@@ -46,12 +46,18 @@ type MessagesEditInlineBotMessageRequest struct {
 	// If set, any eventual webpage preview will be shown on top of the message instead of at
 	// the bottom.
 	InvertMedia bool
+	// Transcribed field of MessagesEditInlineBotMessageRequest.
+	Transcribed bool
 	// Sent inline message ID
 	ID InputBotInlineMessageIDClass
 	// Message
 	//
 	// Use SetMessage and GetMessage helpers.
 	Message string
+	// TranscriptionTimestamps field of MessagesEditInlineBotMessageRequest.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Media
 	//
 	// Use SetMedia and GetMedia helpers.
@@ -74,7 +80,7 @@ type MessagesEditInlineBotMessageRequest struct {
 }
 
 // MessagesEditInlineBotMessageRequestTypeID is TL type id of MessagesEditInlineBotMessageRequest.
-const MessagesEditInlineBotMessageRequestTypeID = 0xa423bb51
+const MessagesEditInlineBotMessageRequestTypeID = 0x33908b3e
 
 // Ensuring interfaces in compile-time for MessagesEditInlineBotMessageRequest.
 var (
@@ -97,10 +103,16 @@ func (e *MessagesEditInlineBotMessageRequest) Zero() bool {
 	if !(e.InvertMedia == false) {
 		return false
 	}
+	if !(e.Transcribed == false) {
+		return false
+	}
 	if !(e.ID == nil) {
 		return false
 	}
 	if !(e.Message == "") {
+		return false
+	}
+	if !(e.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(e.Media == nil) {
@@ -132,8 +144,10 @@ func (e *MessagesEditInlineBotMessageRequest) String() string {
 func (e *MessagesEditInlineBotMessageRequest) FillFrom(from interface {
 	GetNoWebpage() (value bool)
 	GetInvertMedia() (value bool)
+	GetTranscribed() (value bool)
 	GetID() (value InputBotInlineMessageIDClass)
 	GetMessage() (value string, ok bool)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetMedia() (value InputMediaClass, ok bool)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
@@ -141,9 +155,14 @@ func (e *MessagesEditInlineBotMessageRequest) FillFrom(from interface {
 }) {
 	e.NoWebpage = from.GetNoWebpage()
 	e.InvertMedia = from.GetInvertMedia()
+	e.Transcribed = from.GetTranscribed()
 	e.ID = from.GetID()
 	if val, ok := from.GetMessage(); ok {
 		e.Message = val
+	}
+
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		e.TranscriptionTimestamps = val
 	}
 
 	if val, ok := from.GetMedia(); ok {
@@ -198,6 +217,11 @@ func (e *MessagesEditInlineBotMessageRequest) TypeInfo() tdp.Type {
 			Null:       !e.Flags.Has(16),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !e.Flags.Has(24),
+		},
+		{
 			Name:       "ID",
 			SchemaName: "id",
 		},
@@ -205,6 +229,11 @@ func (e *MessagesEditInlineBotMessageRequest) TypeInfo() tdp.Type {
 			Name:       "Message",
 			SchemaName: "message",
 			Null:       !e.Flags.Has(11),
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !e.Flags.Has(25),
 		},
 		{
 			Name:       "Media",
@@ -238,8 +267,14 @@ func (e *MessagesEditInlineBotMessageRequest) SetFlags() {
 	if !(e.InvertMedia == false) {
 		e.Flags.Set(16)
 	}
+	if !(e.Transcribed == false) {
+		e.Flags.Set(24)
+	}
 	if !(e.Message == "") {
 		e.Flags.Set(11)
+	}
+	if !(e.TranscriptionTimestamps == nil) {
+		e.Flags.Set(25)
 	}
 	if !(e.Media == nil) {
 		e.Flags.Set(14)
@@ -258,7 +293,7 @@ func (e *MessagesEditInlineBotMessageRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (e *MessagesEditInlineBotMessageRequest) Encode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode messages.editInlineBotMessage#a423bb51 as nil")
+		return fmt.Errorf("can't encode messages.editInlineBotMessage#33908b3e as nil")
 	}
 	b.PutID(MessagesEditInlineBotMessageRequestTypeID)
 	return e.EncodeBare(b)
@@ -267,54 +302,62 @@ func (e *MessagesEditInlineBotMessageRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (e *MessagesEditInlineBotMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't encode messages.editInlineBotMessage#a423bb51 as nil")
+		return fmt.Errorf("can't encode messages.editInlineBotMessage#33908b3e as nil")
 	}
 	e.SetFlags()
 	if err := e.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field flags: %w", err)
 	}
 	if e.ID == nil {
-		return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field id is nil")
+		return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field id is nil")
 	}
 	if err := e.ID.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field id: %w", err)
+		return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field id: %w", err)
 	}
 	if e.Flags.Has(11) {
 		b.PutString(e.Message)
 	}
+	if e.Flags.Has(25) {
+		b.PutVectorHeader(len(e.TranscriptionTimestamps))
+		for idx, v := range e.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if e.Flags.Has(14) {
 		if e.Media == nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field media is nil")
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field media is nil")
 		}
 		if err := e.Media.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field media: %w", err)
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field media: %w", err)
 		}
 	}
 	if e.Flags.Has(2) {
 		if e.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field reply_markup is nil")
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field reply_markup is nil")
 		}
 		if err := e.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field reply_markup: %w", err)
 		}
 	}
 	if e.Flags.Has(3) {
 		b.PutVectorHeader(len(e.Entities))
 		for idx, v := range e.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
 	if e.Flags.Has(23) {
 		if e.RichMessage == nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field rich_message is nil")
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field rich_message is nil")
 		}
 		if err := e.RichMessage.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.editInlineBotMessage#a423bb51: field rich_message: %w", err)
+			return fmt.Errorf("unable to encode messages.editInlineBotMessage#33908b3e: field rich_message: %w", err)
 		}
 	}
 	return nil
@@ -323,10 +366,10 @@ func (e *MessagesEditInlineBotMessageRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (e *MessagesEditInlineBotMessageRequest) Decode(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode messages.editInlineBotMessage#a423bb51 to nil")
+		return fmt.Errorf("can't decode messages.editInlineBotMessage#33908b3e to nil")
 	}
 	if err := b.ConsumeID(MessagesEditInlineBotMessageRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: %w", err)
+		return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: %w", err)
 	}
 	return e.DecodeBare(b)
 }
@@ -334,47 +377,65 @@ func (e *MessagesEditInlineBotMessageRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (e *MessagesEditInlineBotMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e == nil {
-		return fmt.Errorf("can't decode messages.editInlineBotMessage#a423bb51 to nil")
+		return fmt.Errorf("can't decode messages.editInlineBotMessage#33908b3e to nil")
 	}
 	{
 		if err := e.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field flags: %w", err)
 		}
 	}
 	e.NoWebpage = e.Flags.Has(1)
 	e.InvertMedia = e.Flags.Has(16)
+	e.Transcribed = e.Flags.Has(24)
 	{
 		value, err := DecodeInputBotInlineMessageID(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field id: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field id: %w", err)
 		}
 		e.ID = value
 	}
 	if e.Flags.Has(11) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field message: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field message: %w", err)
 		}
 		e.Message = value
+	}
+	if e.Flags.Has(25) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			e.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field transcription_timestamps: %w", err)
+			}
+			e.TranscriptionTimestamps = append(e.TranscriptionTimestamps, value)
+		}
 	}
 	if e.Flags.Has(14) {
 		value, err := DecodeInputMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field media: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field media: %w", err)
 		}
 		e.Media = value
 	}
 	if e.Flags.Has(2) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field reply_markup: %w", err)
 		}
 		e.ReplyMarkup = value
 	}
 	if e.Flags.Has(3) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field entities: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -383,7 +444,7 @@ func (e *MessagesEditInlineBotMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field entities: %w", err)
+				return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field entities: %w", err)
 			}
 			e.Entities = append(e.Entities, value)
 		}
@@ -391,7 +452,7 @@ func (e *MessagesEditInlineBotMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if e.Flags.Has(23) {
 		value, err := DecodeInputRichMessage(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.editInlineBotMessage#a423bb51: field rich_message: %w", err)
+			return fmt.Errorf("unable to decode messages.editInlineBotMessage#33908b3e: field rich_message: %w", err)
 		}
 		e.RichMessage = value
 	}
@@ -436,6 +497,25 @@ func (e *MessagesEditInlineBotMessageRequest) GetInvertMedia() (value bool) {
 	return e.Flags.Has(16)
 }
 
+// SetTranscribed sets value of Transcribed conditional field.
+func (e *MessagesEditInlineBotMessageRequest) SetTranscribed(value bool) {
+	if value {
+		e.Flags.Set(24)
+		e.Transcribed = true
+	} else {
+		e.Flags.Unset(24)
+		e.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (e *MessagesEditInlineBotMessageRequest) GetTranscribed() (value bool) {
+	if e == nil {
+		return
+	}
+	return e.Flags.Has(24)
+}
+
 // GetID returns value of ID field.
 func (e *MessagesEditInlineBotMessageRequest) GetID() (value InputBotInlineMessageIDClass) {
 	if e == nil {
@@ -460,6 +540,24 @@ func (e *MessagesEditInlineBotMessageRequest) GetMessage() (value string, ok boo
 		return value, false
 	}
 	return e.Message, true
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (e *MessagesEditInlineBotMessageRequest) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	e.Flags.Set(25)
+	e.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (e *MessagesEditInlineBotMessageRequest) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if e == nil {
+		return
+	}
+	if !e.Flags.Has(25) {
+		return value, false
+	}
+	return e.TranscriptionTimestamps, true
 }
 
 // SetMedia sets value of Media conditional field.
@@ -542,7 +640,7 @@ func (e *MessagesEditInlineBotMessageRequest) MapEntities() (value MessageEntity
 	return MessageEntityClassArray(e.Entities), true
 }
 
-// MessagesEditInlineBotMessage invokes method messages.editInlineBotMessage#a423bb51 returning error if any.
+// MessagesEditInlineBotMessage invokes method messages.editInlineBotMessage#33908b3e returning error if any.
 // Edit an inline bot message
 //
 // Possible errors:

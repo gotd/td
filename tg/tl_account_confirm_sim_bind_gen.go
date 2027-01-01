@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// AccountConfirmSimBindRequest represents TL type `account.confirmSimBind#6dbb3e3e`.
+// AccountConfirmSimBindRequest represents TL type `account.confirmSimBind#5a552844`.
 //
 // See https://core.telegram.org/method/account.confirmSimBind for reference.
 type AccountConfirmSimBindRequest struct {
@@ -45,10 +45,14 @@ type AccountConfirmSimBindRequest struct {
 	//
 	// Use SetSim and GetSim helpers.
 	Sim InputSimInfo
+	// Status field of AccountConfirmSimBindRequest.
+	//
+	// Use SetStatus and GetStatus helpers.
+	Status InputSimStatus
 }
 
 // AccountConfirmSimBindRequestTypeID is TL type id of AccountConfirmSimBindRequest.
-const AccountConfirmSimBindRequestTypeID = 0x6dbb3e3e
+const AccountConfirmSimBindRequestTypeID = 0x5a552844
 
 // Ensuring interfaces in compile-time for AccountConfirmSimBindRequest.
 var (
@@ -74,6 +78,9 @@ func (c *AccountConfirmSimBindRequest) Zero() bool {
 	if !(c.Sim.Zero()) {
 		return false
 	}
+	if !(c.Status.Zero()) {
+		return false
+	}
 
 	return true
 }
@@ -92,11 +99,16 @@ func (c *AccountConfirmSimBindRequest) FillFrom(from interface {
 	GetPhoneCodeHash() (value string)
 	GetPhoneCode() (value string)
 	GetSim() (value InputSimInfo, ok bool)
+	GetStatus() (value InputSimStatus, ok bool)
 }) {
 	c.PhoneCodeHash = from.GetPhoneCodeHash()
 	c.PhoneCode = from.GetPhoneCode()
 	if val, ok := from.GetSim(); ok {
 		c.Sim = val
+	}
+
+	if val, ok := from.GetStatus(); ok {
+		c.Status = val
 	}
 
 }
@@ -137,6 +149,11 @@ func (c *AccountConfirmSimBindRequest) TypeInfo() tdp.Type {
 			SchemaName: "sim",
 			Null:       !c.Flags.Has(0),
 		},
+		{
+			Name:       "Status",
+			SchemaName: "status",
+			Null:       !c.Flags.Has(1),
+		},
 	}
 	return typ
 }
@@ -146,12 +163,15 @@ func (c *AccountConfirmSimBindRequest) SetFlags() {
 	if !(c.Sim.Zero()) {
 		c.Flags.Set(0)
 	}
+	if !(c.Status.Zero()) {
+		c.Flags.Set(1)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (c *AccountConfirmSimBindRequest) Encode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode account.confirmSimBind#6dbb3e3e as nil")
+		return fmt.Errorf("can't encode account.confirmSimBind#5a552844 as nil")
 	}
 	b.PutID(AccountConfirmSimBindRequestTypeID)
 	return c.EncodeBare(b)
@@ -160,17 +180,22 @@ func (c *AccountConfirmSimBindRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (c *AccountConfirmSimBindRequest) EncodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode account.confirmSimBind#6dbb3e3e as nil")
+		return fmt.Errorf("can't encode account.confirmSimBind#5a552844 as nil")
 	}
 	c.SetFlags()
 	if err := c.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode account.confirmSimBind#6dbb3e3e: field flags: %w", err)
+		return fmt.Errorf("unable to encode account.confirmSimBind#5a552844: field flags: %w", err)
 	}
 	b.PutString(c.PhoneCodeHash)
 	b.PutString(c.PhoneCode)
 	if c.Flags.Has(0) {
 		if err := c.Sim.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode account.confirmSimBind#6dbb3e3e: field sim: %w", err)
+			return fmt.Errorf("unable to encode account.confirmSimBind#5a552844: field sim: %w", err)
+		}
+	}
+	if c.Flags.Has(1) {
+		if err := c.Status.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode account.confirmSimBind#5a552844: field status: %w", err)
 		}
 	}
 	return nil
@@ -179,10 +204,10 @@ func (c *AccountConfirmSimBindRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (c *AccountConfirmSimBindRequest) Decode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode account.confirmSimBind#6dbb3e3e to nil")
+		return fmt.Errorf("can't decode account.confirmSimBind#5a552844 to nil")
 	}
 	if err := b.ConsumeID(AccountConfirmSimBindRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode account.confirmSimBind#6dbb3e3e: %w", err)
+		return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: %w", err)
 	}
 	return c.DecodeBare(b)
 }
@@ -190,30 +215,35 @@ func (c *AccountConfirmSimBindRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (c *AccountConfirmSimBindRequest) DecodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode account.confirmSimBind#6dbb3e3e to nil")
+		return fmt.Errorf("can't decode account.confirmSimBind#5a552844 to nil")
 	}
 	{
 		if err := c.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode account.confirmSimBind#6dbb3e3e: field flags: %w", err)
+			return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: field flags: %w", err)
 		}
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode account.confirmSimBind#6dbb3e3e: field phone_code_hash: %w", err)
+			return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: field phone_code_hash: %w", err)
 		}
 		c.PhoneCodeHash = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode account.confirmSimBind#6dbb3e3e: field phone_code: %w", err)
+			return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: field phone_code: %w", err)
 		}
 		c.PhoneCode = value
 	}
 	if c.Flags.Has(0) {
 		if err := c.Sim.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode account.confirmSimBind#6dbb3e3e: field sim: %w", err)
+			return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: field sim: %w", err)
+		}
+	}
+	if c.Flags.Has(1) {
+		if err := c.Status.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode account.confirmSimBind#5a552844: field status: %w", err)
 		}
 	}
 	return nil
@@ -253,7 +283,25 @@ func (c *AccountConfirmSimBindRequest) GetSim() (value InputSimInfo, ok bool) {
 	return c.Sim, true
 }
 
-// AccountConfirmSimBind invokes method account.confirmSimBind#6dbb3e3e returning error if any.
+// SetStatus sets value of Status conditional field.
+func (c *AccountConfirmSimBindRequest) SetStatus(value InputSimStatus) {
+	c.Flags.Set(1)
+	c.Status = value
+}
+
+// GetStatus returns value of Status conditional field and
+// boolean which is true if field was set.
+func (c *AccountConfirmSimBindRequest) GetStatus() (value InputSimStatus, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(1) {
+		return value, false
+	}
+	return c.Status, true
+}
+
+// AccountConfirmSimBind invokes method account.confirmSimBind#5a552844 returning error if any.
 //
 // See https://core.telegram.org/method/account.confirmSimBind for reference.
 func (c *Client) AccountConfirmSimBind(ctx context.Context, request *AccountConfirmSimBindRequest) (UpdatesClass, error) {

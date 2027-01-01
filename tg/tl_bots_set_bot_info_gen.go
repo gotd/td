@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// BotsSetBotInfoRequest represents TL type `bots.setBotInfo#10cf3123`.
+// BotsSetBotInfoRequest represents TL type `bots.setBotInfo#b8dc973e`.
 // Set localized name, about text and description of a bot (or of the current account, if
 // called by a bot).
 //
@@ -60,10 +60,18 @@ type BotsSetBotInfoRequest struct {
 	//
 	// Use SetDescription and GetDescription helpers.
 	Description string
+	// DescriptionPhoto field of BotsSetBotInfoRequest.
+	//
+	// Use SetDescriptionPhoto and GetDescriptionPhoto helpers.
+	DescriptionPhoto InputPhotoClass
+	// DescriptionDocument field of BotsSetBotInfoRequest.
+	//
+	// Use SetDescriptionDocument and GetDescriptionDocument helpers.
+	DescriptionDocument InputDocumentClass
 }
 
 // BotsSetBotInfoRequestTypeID is TL type id of BotsSetBotInfoRequest.
-const BotsSetBotInfoRequestTypeID = 0x10cf3123
+const BotsSetBotInfoRequestTypeID = 0xb8dc973e
 
 // Ensuring interfaces in compile-time for BotsSetBotInfoRequest.
 var (
@@ -95,6 +103,12 @@ func (s *BotsSetBotInfoRequest) Zero() bool {
 	if !(s.Description == "") {
 		return false
 	}
+	if !(s.DescriptionPhoto == nil) {
+		return false
+	}
+	if !(s.DescriptionDocument == nil) {
+		return false
+	}
 
 	return true
 }
@@ -115,6 +129,8 @@ func (s *BotsSetBotInfoRequest) FillFrom(from interface {
 	GetName() (value string, ok bool)
 	GetAbout() (value string, ok bool)
 	GetDescription() (value string, ok bool)
+	GetDescriptionPhoto() (value InputPhotoClass, ok bool)
+	GetDescriptionDocument() (value InputDocumentClass, ok bool)
 }) {
 	if val, ok := from.GetBot(); ok {
 		s.Bot = val
@@ -131,6 +147,14 @@ func (s *BotsSetBotInfoRequest) FillFrom(from interface {
 
 	if val, ok := from.GetDescription(); ok {
 		s.Description = val
+	}
+
+	if val, ok := from.GetDescriptionPhoto(); ok {
+		s.DescriptionPhoto = val
+	}
+
+	if val, ok := from.GetDescriptionDocument(); ok {
+		s.DescriptionDocument = val
 	}
 
 }
@@ -182,6 +206,16 @@ func (s *BotsSetBotInfoRequest) TypeInfo() tdp.Type {
 			SchemaName: "description",
 			Null:       !s.Flags.Has(1),
 		},
+		{
+			Name:       "DescriptionPhoto",
+			SchemaName: "description_photo",
+			Null:       !s.Flags.Has(4),
+		},
+		{
+			Name:       "DescriptionDocument",
+			SchemaName: "description_document",
+			Null:       !s.Flags.Has(5),
+		},
 	}
 	return typ
 }
@@ -200,12 +234,18 @@ func (s *BotsSetBotInfoRequest) SetFlags() {
 	if !(s.Description == "") {
 		s.Flags.Set(1)
 	}
+	if !(s.DescriptionPhoto == nil) {
+		s.Flags.Set(4)
+	}
+	if !(s.DescriptionDocument == nil) {
+		s.Flags.Set(5)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (s *BotsSetBotInfoRequest) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode bots.setBotInfo#10cf3123 as nil")
+		return fmt.Errorf("can't encode bots.setBotInfo#b8dc973e as nil")
 	}
 	b.PutID(BotsSetBotInfoRequestTypeID)
 	return s.EncodeBare(b)
@@ -214,18 +254,18 @@ func (s *BotsSetBotInfoRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *BotsSetBotInfoRequest) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode bots.setBotInfo#10cf3123 as nil")
+		return fmt.Errorf("can't encode bots.setBotInfo#b8dc973e as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode bots.setBotInfo#10cf3123: field flags: %w", err)
+		return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field flags: %w", err)
 	}
 	if s.Flags.Has(2) {
 		if s.Bot == nil {
-			return fmt.Errorf("unable to encode bots.setBotInfo#10cf3123: field bot is nil")
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field bot is nil")
 		}
 		if err := s.Bot.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode bots.setBotInfo#10cf3123: field bot: %w", err)
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field bot: %w", err)
 		}
 	}
 	b.PutString(s.LangCode)
@@ -238,16 +278,32 @@ func (s *BotsSetBotInfoRequest) EncodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(1) {
 		b.PutString(s.Description)
 	}
+	if s.Flags.Has(4) {
+		if s.DescriptionPhoto == nil {
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field description_photo is nil")
+		}
+		if err := s.DescriptionPhoto.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field description_photo: %w", err)
+		}
+	}
+	if s.Flags.Has(5) {
+		if s.DescriptionDocument == nil {
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field description_document is nil")
+		}
+		if err := s.DescriptionDocument.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode bots.setBotInfo#b8dc973e: field description_document: %w", err)
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (s *BotsSetBotInfoRequest) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode bots.setBotInfo#10cf3123 to nil")
+		return fmt.Errorf("can't decode bots.setBotInfo#b8dc973e to nil")
 	}
 	if err := b.ConsumeID(BotsSetBotInfoRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: %w", err)
+		return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -255,47 +311,61 @@ func (s *BotsSetBotInfoRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *BotsSetBotInfoRequest) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode bots.setBotInfo#10cf3123 to nil")
+		return fmt.Errorf("can't decode bots.setBotInfo#b8dc973e to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field flags: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field flags: %w", err)
 		}
 	}
 	if s.Flags.Has(2) {
 		value, err := DecodeInputUser(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field bot: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field bot: %w", err)
 		}
 		s.Bot = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field lang_code: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field lang_code: %w", err)
 		}
 		s.LangCode = value
 	}
 	if s.Flags.Has(3) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field name: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field name: %w", err)
 		}
 		s.Name = value
 	}
 	if s.Flags.Has(0) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field about: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field about: %w", err)
 		}
 		s.About = value
 	}
 	if s.Flags.Has(1) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode bots.setBotInfo#10cf3123: field description: %w", err)
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field description: %w", err)
 		}
 		s.Description = value
+	}
+	if s.Flags.Has(4) {
+		value, err := DecodeInputPhoto(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field description_photo: %w", err)
+		}
+		s.DescriptionPhoto = value
+	}
+	if s.Flags.Has(5) {
+		value, err := DecodeInputDocument(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode bots.setBotInfo#b8dc973e: field description_document: %w", err)
+		}
+		s.DescriptionDocument = value
 	}
 	return nil
 }
@@ -380,7 +450,61 @@ func (s *BotsSetBotInfoRequest) GetDescription() (value string, ok bool) {
 	return s.Description, true
 }
 
-// BotsSetBotInfo invokes method bots.setBotInfo#10cf3123 returning error if any.
+// SetDescriptionPhoto sets value of DescriptionPhoto conditional field.
+func (s *BotsSetBotInfoRequest) SetDescriptionPhoto(value InputPhotoClass) {
+	s.Flags.Set(4)
+	s.DescriptionPhoto = value
+}
+
+// GetDescriptionPhoto returns value of DescriptionPhoto conditional field and
+// boolean which is true if field was set.
+func (s *BotsSetBotInfoRequest) GetDescriptionPhoto() (value InputPhotoClass, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(4) {
+		return value, false
+	}
+	return s.DescriptionPhoto, true
+}
+
+// SetDescriptionDocument sets value of DescriptionDocument conditional field.
+func (s *BotsSetBotInfoRequest) SetDescriptionDocument(value InputDocumentClass) {
+	s.Flags.Set(5)
+	s.DescriptionDocument = value
+}
+
+// GetDescriptionDocument returns value of DescriptionDocument conditional field and
+// boolean which is true if field was set.
+func (s *BotsSetBotInfoRequest) GetDescriptionDocument() (value InputDocumentClass, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(5) {
+		return value, false
+	}
+	return s.DescriptionDocument, true
+}
+
+// GetDescriptionPhotoAsNotEmpty returns mapped value of DescriptionPhoto conditional field and
+// boolean which is true if field was set.
+func (s *BotsSetBotInfoRequest) GetDescriptionPhotoAsNotEmpty() (*InputPhoto, bool) {
+	if value, ok := s.GetDescriptionPhoto(); ok {
+		return value.AsNotEmpty()
+	}
+	return nil, false
+}
+
+// GetDescriptionDocumentAsNotEmpty returns mapped value of DescriptionDocument conditional field and
+// boolean which is true if field was set.
+func (s *BotsSetBotInfoRequest) GetDescriptionDocumentAsNotEmpty() (*InputDocument, bool) {
+	if value, ok := s.GetDescriptionDocument(); ok {
+		return value.AsNotEmpty()
+	}
+	return nil, false
+}
+
+// BotsSetBotInfo invokes method bots.setBotInfo#b8dc973e returning error if any.
 // Set localized name, about text and description of a bot (or of the current account, if
 // called by a bot).
 //

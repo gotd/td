@@ -5202,7 +5202,7 @@ func (u *UpdateReadMessagesContents) GetDate() (value int, ok bool) {
 	return u.Date, true
 }
 
-// UpdateChannelTooLong represents TL type `updateChannelTooLong#f4e4e5a`.
+// UpdateChannelTooLong represents TL type `updateChannelTooLong#54dec275`.
 // There are new updates in the specified channel, the client must fetch them manually by
 // invoking updates.getChannelDifference¹ as specified in the documentation »².
 // If the channel's PTS isn't currently stored in the database (i.e. we joined this
@@ -5241,10 +5241,22 @@ type UpdateChannelTooLong struct {
 	//
 	// Use SetLastMsgDate and GetLastMsgDate helpers.
 	LastMsgDate int
+	// LastMessage field of UpdateChannelTooLong.
+	//
+	// Use SetLastMessage and GetLastMessage helpers.
+	LastMessage MessageClass
+	// ReadInboxMaxID field of UpdateChannelTooLong.
+	//
+	// Use SetReadInboxMaxID and GetReadInboxMaxID helpers.
+	ReadInboxMaxID int
+	// ReadOutboxMaxID field of UpdateChannelTooLong.
+	//
+	// Use SetReadOutboxMaxID and GetReadOutboxMaxID helpers.
+	ReadOutboxMaxID int
 }
 
 // UpdateChannelTooLongTypeID is TL type id of UpdateChannelTooLong.
-const UpdateChannelTooLongTypeID = 0xf4e4e5a
+const UpdateChannelTooLongTypeID = 0x54dec275
 
 // construct implements constructor of UpdateClass.
 func (u UpdateChannelTooLong) construct() UpdateClass { return &u }
@@ -5278,6 +5290,15 @@ func (u *UpdateChannelTooLong) Zero() bool {
 	if !(u.LastMsgDate == 0) {
 		return false
 	}
+	if !(u.LastMessage == nil) {
+		return false
+	}
+	if !(u.ReadInboxMaxID == 0) {
+		return false
+	}
+	if !(u.ReadOutboxMaxID == 0) {
+		return false
+	}
 
 	return true
 }
@@ -5297,6 +5318,9 @@ func (u *UpdateChannelTooLong) FillFrom(from interface {
 	GetPts() (value int, ok bool)
 	GetLastMsgID() (value int, ok bool)
 	GetLastMsgDate() (value int, ok bool)
+	GetLastMessage() (value MessageClass, ok bool)
+	GetReadInboxMaxID() (value int, ok bool)
+	GetReadOutboxMaxID() (value int, ok bool)
 }) {
 	u.ChannelID = from.GetChannelID()
 	if val, ok := from.GetPts(); ok {
@@ -5309,6 +5333,18 @@ func (u *UpdateChannelTooLong) FillFrom(from interface {
 
 	if val, ok := from.GetLastMsgDate(); ok {
 		u.LastMsgDate = val
+	}
+
+	if val, ok := from.GetLastMessage(); ok {
+		u.LastMessage = val
+	}
+
+	if val, ok := from.GetReadInboxMaxID(); ok {
+		u.ReadInboxMaxID = val
+	}
+
+	if val, ok := from.GetReadOutboxMaxID(); ok {
+		u.ReadOutboxMaxID = val
 	}
 
 }
@@ -5355,6 +5391,21 @@ func (u *UpdateChannelTooLong) TypeInfo() tdp.Type {
 			SchemaName: "last_msg_date",
 			Null:       !u.Flags.Has(1),
 		},
+		{
+			Name:       "LastMessage",
+			SchemaName: "last_message",
+			Null:       !u.Flags.Has(2),
+		},
+		{
+			Name:       "ReadInboxMaxID",
+			SchemaName: "read_inbox_max_id",
+			Null:       !u.Flags.Has(3),
+		},
+		{
+			Name:       "ReadOutboxMaxID",
+			SchemaName: "read_outbox_max_id",
+			Null:       !u.Flags.Has(3),
+		},
 	}
 	return typ
 }
@@ -5370,12 +5421,21 @@ func (u *UpdateChannelTooLong) SetFlags() {
 	if !(u.LastMsgDate == 0) {
 		u.Flags.Set(1)
 	}
+	if !(u.LastMessage == nil) {
+		u.Flags.Set(2)
+	}
+	if !(u.ReadInboxMaxID == 0) {
+		u.Flags.Set(3)
+	}
+	if !(u.ReadOutboxMaxID == 0) {
+		u.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (u *UpdateChannelTooLong) Encode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateChannelTooLong#f4e4e5a as nil")
+		return fmt.Errorf("can't encode updateChannelTooLong#54dec275 as nil")
 	}
 	b.PutID(UpdateChannelTooLongTypeID)
 	return u.EncodeBare(b)
@@ -5384,11 +5444,11 @@ func (u *UpdateChannelTooLong) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (u *UpdateChannelTooLong) EncodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateChannelTooLong#f4e4e5a as nil")
+		return fmt.Errorf("can't encode updateChannelTooLong#54dec275 as nil")
 	}
 	u.SetFlags()
 	if err := u.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode updateChannelTooLong#f4e4e5a: field flags: %w", err)
+		return fmt.Errorf("unable to encode updateChannelTooLong#54dec275: field flags: %w", err)
 	}
 	b.PutLong(u.ChannelID)
 	if u.Flags.Has(0) {
@@ -5400,16 +5460,30 @@ func (u *UpdateChannelTooLong) EncodeBare(b *bin.Buffer) error {
 	if u.Flags.Has(1) {
 		b.PutInt(u.LastMsgDate)
 	}
+	if u.Flags.Has(2) {
+		if u.LastMessage == nil {
+			return fmt.Errorf("unable to encode updateChannelTooLong#54dec275: field last_message is nil")
+		}
+		if err := u.LastMessage.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode updateChannelTooLong#54dec275: field last_message: %w", err)
+		}
+	}
+	if u.Flags.Has(3) {
+		b.PutInt(u.ReadInboxMaxID)
+	}
+	if u.Flags.Has(3) {
+		b.PutInt(u.ReadOutboxMaxID)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (u *UpdateChannelTooLong) Decode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateChannelTooLong#f4e4e5a to nil")
+		return fmt.Errorf("can't decode updateChannelTooLong#54dec275 to nil")
 	}
 	if err := b.ConsumeID(UpdateChannelTooLongTypeID); err != nil {
-		return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: %w", err)
+		return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: %w", err)
 	}
 	return u.DecodeBare(b)
 }
@@ -5417,40 +5491,61 @@ func (u *UpdateChannelTooLong) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (u *UpdateChannelTooLong) DecodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateChannelTooLong#f4e4e5a to nil")
+		return fmt.Errorf("can't decode updateChannelTooLong#54dec275 to nil")
 	}
 	{
 		if err := u.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field flags: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field flags: %w", err)
 		}
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field channel_id: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field channel_id: %w", err)
 		}
 		u.ChannelID = value
 	}
 	if u.Flags.Has(0) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field pts: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field pts: %w", err)
 		}
 		u.Pts = value
 	}
 	if u.Flags.Has(1) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field last_msg_id: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field last_msg_id: %w", err)
 		}
 		u.LastMsgID = value
 	}
 	if u.Flags.Has(1) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateChannelTooLong#f4e4e5a: field last_msg_date: %w", err)
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field last_msg_date: %w", err)
 		}
 		u.LastMsgDate = value
+	}
+	if u.Flags.Has(2) {
+		value, err := DecodeMessage(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field last_message: %w", err)
+		}
+		u.LastMessage = value
+	}
+	if u.Flags.Has(3) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field read_inbox_max_id: %w", err)
+		}
+		u.ReadInboxMaxID = value
+	}
+	if u.Flags.Has(3) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateChannelTooLong#54dec275: field read_outbox_max_id: %w", err)
+		}
+		u.ReadOutboxMaxID = value
 	}
 	return nil
 }
@@ -5515,6 +5610,60 @@ func (u *UpdateChannelTooLong) GetLastMsgDate() (value int, ok bool) {
 		return value, false
 	}
 	return u.LastMsgDate, true
+}
+
+// SetLastMessage sets value of LastMessage conditional field.
+func (u *UpdateChannelTooLong) SetLastMessage(value MessageClass) {
+	u.Flags.Set(2)
+	u.LastMessage = value
+}
+
+// GetLastMessage returns value of LastMessage conditional field and
+// boolean which is true if field was set.
+func (u *UpdateChannelTooLong) GetLastMessage() (value MessageClass, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(2) {
+		return value, false
+	}
+	return u.LastMessage, true
+}
+
+// SetReadInboxMaxID sets value of ReadInboxMaxID conditional field.
+func (u *UpdateChannelTooLong) SetReadInboxMaxID(value int) {
+	u.Flags.Set(3)
+	u.ReadInboxMaxID = value
+}
+
+// GetReadInboxMaxID returns value of ReadInboxMaxID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateChannelTooLong) GetReadInboxMaxID() (value int, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(3) {
+		return value, false
+	}
+	return u.ReadInboxMaxID, true
+}
+
+// SetReadOutboxMaxID sets value of ReadOutboxMaxID conditional field.
+func (u *UpdateChannelTooLong) SetReadOutboxMaxID(value int) {
+	u.Flags.Set(3)
+	u.ReadOutboxMaxID = value
+}
+
+// GetReadOutboxMaxID returns value of ReadOutboxMaxID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateChannelTooLong) GetReadOutboxMaxID() (value int, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(3) {
+		return value, false
+	}
+	return u.ReadOutboxMaxID, true
 }
 
 // UpdateChannel represents TL type `updateChannel#635b4c09`.
@@ -21625,7 +21774,7 @@ func (u *UpdateSavedRingtones) DecodeBare(b *bin.Buffer) error {
 	return nil
 }
 
-// UpdateTranscribedAudio represents TL type `updateTranscribedAudio#84cd5a`.
+// UpdateTranscribedAudio represents TL type `updateTranscribedAudio#efbae50e`.
 // A pending voice message transcription »¹ initiated with messages.transcribeAudio²
 // was updated.
 //
@@ -21654,10 +21803,14 @@ type UpdateTranscribedAudio struct {
 	TranscriptionID int64
 	// Transcribed text
 	Text string
+	// Timestamps field of UpdateTranscribedAudio.
+	//
+	// Use SetTimestamps and GetTimestamps helpers.
+	Timestamps []TranscriptionTimestamp
 }
 
 // UpdateTranscribedAudioTypeID is TL type id of UpdateTranscribedAudio.
-const UpdateTranscribedAudioTypeID = 0x84cd5a
+const UpdateTranscribedAudioTypeID = 0xefbae50e
 
 // construct implements constructor of UpdateClass.
 func (u UpdateTranscribedAudio) construct() UpdateClass { return &u }
@@ -21694,6 +21847,9 @@ func (u *UpdateTranscribedAudio) Zero() bool {
 	if !(u.Text == "") {
 		return false
 	}
+	if !(u.Timestamps == nil) {
+		return false
+	}
 
 	return true
 }
@@ -21714,12 +21870,17 @@ func (u *UpdateTranscribedAudio) FillFrom(from interface {
 	GetMsgID() (value int)
 	GetTranscriptionID() (value int64)
 	GetText() (value string)
+	GetTimestamps() (value []TranscriptionTimestamp, ok bool)
 }) {
 	u.Pending = from.GetPending()
 	u.Peer = from.GetPeer()
 	u.MsgID = from.GetMsgID()
 	u.TranscriptionID = from.GetTranscriptionID()
 	u.Text = from.GetText()
+	if val, ok := from.GetTimestamps(); ok {
+		u.Timestamps = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -21766,6 +21927,11 @@ func (u *UpdateTranscribedAudio) TypeInfo() tdp.Type {
 			Name:       "Text",
 			SchemaName: "text",
 		},
+		{
+			Name:       "Timestamps",
+			SchemaName: "timestamps",
+			Null:       !u.Flags.Has(1),
+		},
 	}
 	return typ
 }
@@ -21775,12 +21941,15 @@ func (u *UpdateTranscribedAudio) SetFlags() {
 	if !(u.Pending == false) {
 		u.Flags.Set(0)
 	}
+	if !(u.Timestamps == nil) {
+		u.Flags.Set(1)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (u *UpdateTranscribedAudio) Encode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateTranscribedAudio#84cd5a as nil")
+		return fmt.Errorf("can't encode updateTranscribedAudio#efbae50e as nil")
 	}
 	b.PutID(UpdateTranscribedAudioTypeID)
 	return u.EncodeBare(b)
@@ -21789,31 +21958,39 @@ func (u *UpdateTranscribedAudio) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (u *UpdateTranscribedAudio) EncodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateTranscribedAudio#84cd5a as nil")
+		return fmt.Errorf("can't encode updateTranscribedAudio#efbae50e as nil")
 	}
 	u.SetFlags()
 	if err := u.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode updateTranscribedAudio#84cd5a: field flags: %w", err)
+		return fmt.Errorf("unable to encode updateTranscribedAudio#efbae50e: field flags: %w", err)
 	}
 	if u.Peer == nil {
-		return fmt.Errorf("unable to encode updateTranscribedAudio#84cd5a: field peer is nil")
+		return fmt.Errorf("unable to encode updateTranscribedAudio#efbae50e: field peer is nil")
 	}
 	if err := u.Peer.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode updateTranscribedAudio#84cd5a: field peer: %w", err)
+		return fmt.Errorf("unable to encode updateTranscribedAudio#efbae50e: field peer: %w", err)
 	}
 	b.PutInt(u.MsgID)
 	b.PutLong(u.TranscriptionID)
 	b.PutString(u.Text)
+	if u.Flags.Has(1) {
+		b.PutVectorHeader(len(u.Timestamps))
+		for idx, v := range u.Timestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode updateTranscribedAudio#efbae50e: field timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (u *UpdateTranscribedAudio) Decode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateTranscribedAudio#84cd5a to nil")
+		return fmt.Errorf("can't decode updateTranscribedAudio#efbae50e to nil")
 	}
 	if err := b.ConsumeID(UpdateTranscribedAudioTypeID); err != nil {
-		return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: %w", err)
+		return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: %w", err)
 	}
 	return u.DecodeBare(b)
 }
@@ -21821,41 +21998,58 @@ func (u *UpdateTranscribedAudio) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (u *UpdateTranscribedAudio) DecodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateTranscribedAudio#84cd5a to nil")
+		return fmt.Errorf("can't decode updateTranscribedAudio#efbae50e to nil")
 	}
 	{
 		if err := u.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: field flags: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field flags: %w", err)
 		}
 	}
 	u.Pending = u.Flags.Has(0)
 	{
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: field peer: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field peer: %w", err)
 		}
 		u.Peer = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: field msg_id: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field msg_id: %w", err)
 		}
 		u.MsgID = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: field transcription_id: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field transcription_id: %w", err)
 		}
 		u.TranscriptionID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudio#84cd5a: field text: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field text: %w", err)
 		}
 		u.Text = value
+	}
+	if u.Flags.Has(1) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			u.Timestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode updateTranscribedAudio#efbae50e: field timestamps: %w", err)
+			}
+			u.Timestamps = append(u.Timestamps, value)
+		}
 	}
 	return nil
 }
@@ -21909,6 +22103,24 @@ func (u *UpdateTranscribedAudio) GetText() (value string) {
 		return
 	}
 	return u.Text
+}
+
+// SetTimestamps sets value of Timestamps conditional field.
+func (u *UpdateTranscribedAudio) SetTimestamps(value []TranscriptionTimestamp) {
+	u.Flags.Set(1)
+	u.Timestamps = value
+}
+
+// GetTimestamps returns value of Timestamps conditional field and
+// boolean which is true if field was set.
+func (u *UpdateTranscribedAudio) GetTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.Timestamps, true
 }
 
 // UpdateReadFeaturedEmojiStickers represents TL type `updateReadFeaturedEmojiStickers#fb4c496c`.
@@ -37213,7 +37425,7 @@ func (u *UpdateMessageWidgetData) GetPtsCount() (value int) {
 	return u.PtsCount
 }
 
-// UpdateTranscribedAudioFile represents TL type `updateTranscribedAudioFile#734c2e7b`.
+// UpdateTranscribedAudioFile represents TL type `updateTranscribedAudioFile#c989bb31`.
 //
 // See https://core.telegram.org/constructor/updateTranscribedAudioFile for reference.
 type UpdateTranscribedAudioFile struct {
@@ -37225,10 +37437,14 @@ type UpdateTranscribedAudioFile struct {
 	TranscriptionID int64
 	// Text field of UpdateTranscribedAudioFile.
 	Text string
+	// Timestamps field of UpdateTranscribedAudioFile.
+	//
+	// Use SetTimestamps and GetTimestamps helpers.
+	Timestamps []TranscriptionTimestamp
 }
 
 // UpdateTranscribedAudioFileTypeID is TL type id of UpdateTranscribedAudioFile.
-const UpdateTranscribedAudioFileTypeID = 0x734c2e7b
+const UpdateTranscribedAudioFileTypeID = 0xc989bb31
 
 // construct implements constructor of UpdateClass.
 func (u UpdateTranscribedAudioFile) construct() UpdateClass { return &u }
@@ -37259,6 +37475,9 @@ func (u *UpdateTranscribedAudioFile) Zero() bool {
 	if !(u.Text == "") {
 		return false
 	}
+	if !(u.Timestamps == nil) {
+		return false
+	}
 
 	return true
 }
@@ -37277,10 +37496,15 @@ func (u *UpdateTranscribedAudioFile) FillFrom(from interface {
 	GetPending() (value bool)
 	GetTranscriptionID() (value int64)
 	GetText() (value string)
+	GetTimestamps() (value []TranscriptionTimestamp, ok bool)
 }) {
 	u.Pending = from.GetPending()
 	u.TranscriptionID = from.GetTranscriptionID()
 	u.Text = from.GetText()
+	if val, ok := from.GetTimestamps(); ok {
+		u.Timestamps = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -37319,6 +37543,11 @@ func (u *UpdateTranscribedAudioFile) TypeInfo() tdp.Type {
 			Name:       "Text",
 			SchemaName: "text",
 		},
+		{
+			Name:       "Timestamps",
+			SchemaName: "timestamps",
+			Null:       !u.Flags.Has(1),
+		},
 	}
 	return typ
 }
@@ -37328,12 +37557,15 @@ func (u *UpdateTranscribedAudioFile) SetFlags() {
 	if !(u.Pending == false) {
 		u.Flags.Set(0)
 	}
+	if !(u.Timestamps == nil) {
+		u.Flags.Set(1)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (u *UpdateTranscribedAudioFile) Encode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateTranscribedAudioFile#734c2e7b as nil")
+		return fmt.Errorf("can't encode updateTranscribedAudioFile#c989bb31 as nil")
 	}
 	b.PutID(UpdateTranscribedAudioFileTypeID)
 	return u.EncodeBare(b)
@@ -37342,24 +37574,32 @@ func (u *UpdateTranscribedAudioFile) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (u *UpdateTranscribedAudioFile) EncodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't encode updateTranscribedAudioFile#734c2e7b as nil")
+		return fmt.Errorf("can't encode updateTranscribedAudioFile#c989bb31 as nil")
 	}
 	u.SetFlags()
 	if err := u.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode updateTranscribedAudioFile#734c2e7b: field flags: %w", err)
+		return fmt.Errorf("unable to encode updateTranscribedAudioFile#c989bb31: field flags: %w", err)
 	}
 	b.PutLong(u.TranscriptionID)
 	b.PutString(u.Text)
+	if u.Flags.Has(1) {
+		b.PutVectorHeader(len(u.Timestamps))
+		for idx, v := range u.Timestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode updateTranscribedAudioFile#c989bb31: field timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (u *UpdateTranscribedAudioFile) Decode(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateTranscribedAudioFile#734c2e7b to nil")
+		return fmt.Errorf("can't decode updateTranscribedAudioFile#c989bb31 to nil")
 	}
 	if err := b.ConsumeID(UpdateTranscribedAudioFileTypeID); err != nil {
-		return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: %w", err)
+		return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: %w", err)
 	}
 	return u.DecodeBare(b)
 }
@@ -37367,27 +37607,44 @@ func (u *UpdateTranscribedAudioFile) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (u *UpdateTranscribedAudioFile) DecodeBare(b *bin.Buffer) error {
 	if u == nil {
-		return fmt.Errorf("can't decode updateTranscribedAudioFile#734c2e7b to nil")
+		return fmt.Errorf("can't decode updateTranscribedAudioFile#c989bb31 to nil")
 	}
 	{
 		if err := u.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field flags: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: field flags: %w", err)
 		}
 	}
 	u.Pending = u.Flags.Has(0)
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field transcription_id: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: field transcription_id: %w", err)
 		}
 		u.TranscriptionID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode updateTranscribedAudioFile#734c2e7b: field text: %w", err)
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: field text: %w", err)
 		}
 		u.Text = value
+	}
+	if u.Flags.Has(1) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: field timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			u.Timestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode updateTranscribedAudioFile#c989bb31: field timestamps: %w", err)
+			}
+			u.Timestamps = append(u.Timestamps, value)
+		}
 	}
 	return nil
 }
@@ -37425,6 +37682,24 @@ func (u *UpdateTranscribedAudioFile) GetText() (value string) {
 		return
 	}
 	return u.Text
+}
+
+// SetTimestamps sets value of Timestamps conditional field.
+func (u *UpdateTranscribedAudioFile) SetTimestamps(value []TranscriptionTimestamp) {
+	u.Flags.Set(1)
+	u.Timestamps = value
+}
+
+// GetTimestamps returns value of Timestamps conditional field and
+// boolean which is true if field was set.
+func (u *UpdateTranscribedAudioFile) GetTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(1) {
+		return value, false
+	}
+	return u.Timestamps, true
 }
 
 // UpdateBotProfileWidgetQuery represents TL type `updateBotProfileWidgetQuery#a9e0f526`.
@@ -38617,6 +38892,426 @@ func (u *UpdateForYouSettings) GetSettings() (value FeedSettings) {
 	return u.Settings
 }
 
+// UpdateDeleteMessagesUpTo represents TL type `updateDeleteMessagesUpTo#a1e909fc`.
+//
+// See https://core.telegram.org/constructor/updateDeleteMessagesUpTo for reference.
+type UpdateDeleteMessagesUpTo struct {
+	// Flags field of UpdateDeleteMessagesUpTo.
+	Flags bin.Fields
+	// Peer field of UpdateDeleteMessagesUpTo.
+	Peer PeerClass
+	// TopMsgID field of UpdateDeleteMessagesUpTo.
+	//
+	// Use SetTopMsgID and GetTopMsgID helpers.
+	TopMsgID int
+	// MaxID field of UpdateDeleteMessagesUpTo.
+	MaxID int
+	// Pts field of UpdateDeleteMessagesUpTo.
+	Pts int
+	// PtsCount field of UpdateDeleteMessagesUpTo.
+	PtsCount int
+}
+
+// UpdateDeleteMessagesUpToTypeID is TL type id of UpdateDeleteMessagesUpTo.
+const UpdateDeleteMessagesUpToTypeID = 0xa1e909fc
+
+// construct implements constructor of UpdateClass.
+func (u UpdateDeleteMessagesUpTo) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateDeleteMessagesUpTo.
+var (
+	_ bin.Encoder     = &UpdateDeleteMessagesUpTo{}
+	_ bin.Decoder     = &UpdateDeleteMessagesUpTo{}
+	_ bin.BareEncoder = &UpdateDeleteMessagesUpTo{}
+	_ bin.BareDecoder = &UpdateDeleteMessagesUpTo{}
+
+	_ UpdateClass = &UpdateDeleteMessagesUpTo{}
+)
+
+func (u *UpdateDeleteMessagesUpTo) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Flags.Zero()) {
+		return false
+	}
+	if !(u.Peer == nil) {
+		return false
+	}
+	if !(u.TopMsgID == 0) {
+		return false
+	}
+	if !(u.MaxID == 0) {
+		return false
+	}
+	if !(u.Pts == 0) {
+		return false
+	}
+	if !(u.PtsCount == 0) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateDeleteMessagesUpTo) String() string {
+	if u == nil {
+		return "UpdateDeleteMessagesUpTo(nil)"
+	}
+	type Alias UpdateDeleteMessagesUpTo
+	return fmt.Sprintf("UpdateDeleteMessagesUpTo%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateDeleteMessagesUpTo from given interface.
+func (u *UpdateDeleteMessagesUpTo) FillFrom(from interface {
+	GetPeer() (value PeerClass)
+	GetTopMsgID() (value int, ok bool)
+	GetMaxID() (value int)
+	GetPts() (value int)
+	GetPtsCount() (value int)
+}) {
+	u.Peer = from.GetPeer()
+	if val, ok := from.GetTopMsgID(); ok {
+		u.TopMsgID = val
+	}
+
+	u.MaxID = from.GetMaxID()
+	u.Pts = from.GetPts()
+	u.PtsCount = from.GetPtsCount()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateDeleteMessagesUpTo) TypeID() uint32 {
+	return UpdateDeleteMessagesUpToTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateDeleteMessagesUpTo) TypeName() string {
+	return "updateDeleteMessagesUpTo"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateDeleteMessagesUpTo) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateDeleteMessagesUpTo",
+		ID:   UpdateDeleteMessagesUpToTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Peer",
+			SchemaName: "peer",
+		},
+		{
+			Name:       "TopMsgID",
+			SchemaName: "top_msg_id",
+			Null:       !u.Flags.Has(0),
+		},
+		{
+			Name:       "MaxID",
+			SchemaName: "max_id",
+		},
+		{
+			Name:       "Pts",
+			SchemaName: "pts",
+		},
+		{
+			Name:       "PtsCount",
+			SchemaName: "pts_count",
+		},
+	}
+	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (u *UpdateDeleteMessagesUpTo) SetFlags() {
+	if !(u.TopMsgID == 0) {
+		u.Flags.Set(0)
+	}
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateDeleteMessagesUpTo) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateDeleteMessagesUpTo#a1e909fc as nil")
+	}
+	b.PutID(UpdateDeleteMessagesUpToTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateDeleteMessagesUpTo) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateDeleteMessagesUpTo#a1e909fc as nil")
+	}
+	u.SetFlags()
+	if err := u.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateDeleteMessagesUpTo#a1e909fc: field flags: %w", err)
+	}
+	if u.Peer == nil {
+		return fmt.Errorf("unable to encode updateDeleteMessagesUpTo#a1e909fc: field peer is nil")
+	}
+	if err := u.Peer.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateDeleteMessagesUpTo#a1e909fc: field peer: %w", err)
+	}
+	if u.Flags.Has(0) {
+		b.PutInt(u.TopMsgID)
+	}
+	b.PutInt(u.MaxID)
+	b.PutInt(u.Pts)
+	b.PutInt(u.PtsCount)
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateDeleteMessagesUpTo) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateDeleteMessagesUpTo#a1e909fc to nil")
+	}
+	if err := b.ConsumeID(UpdateDeleteMessagesUpToTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateDeleteMessagesUpTo) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateDeleteMessagesUpTo#a1e909fc to nil")
+	}
+	{
+		if err := u.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field flags: %w", err)
+		}
+	}
+	{
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field peer: %w", err)
+		}
+		u.Peer = value
+	}
+	if u.Flags.Has(0) {
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field top_msg_id: %w", err)
+		}
+		u.TopMsgID = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field max_id: %w", err)
+		}
+		u.MaxID = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field pts: %w", err)
+		}
+		u.Pts = value
+	}
+	{
+		value, err := b.Int()
+		if err != nil {
+			return fmt.Errorf("unable to decode updateDeleteMessagesUpTo#a1e909fc: field pts_count: %w", err)
+		}
+		u.PtsCount = value
+	}
+	return nil
+}
+
+// GetPeer returns value of Peer field.
+func (u *UpdateDeleteMessagesUpTo) GetPeer() (value PeerClass) {
+	if u == nil {
+		return
+	}
+	return u.Peer
+}
+
+// SetTopMsgID sets value of TopMsgID conditional field.
+func (u *UpdateDeleteMessagesUpTo) SetTopMsgID(value int) {
+	u.Flags.Set(0)
+	u.TopMsgID = value
+}
+
+// GetTopMsgID returns value of TopMsgID conditional field and
+// boolean which is true if field was set.
+func (u *UpdateDeleteMessagesUpTo) GetTopMsgID() (value int, ok bool) {
+	if u == nil {
+		return
+	}
+	if !u.Flags.Has(0) {
+		return value, false
+	}
+	return u.TopMsgID, true
+}
+
+// GetMaxID returns value of MaxID field.
+func (u *UpdateDeleteMessagesUpTo) GetMaxID() (value int) {
+	if u == nil {
+		return
+	}
+	return u.MaxID
+}
+
+// GetPts returns value of Pts field.
+func (u *UpdateDeleteMessagesUpTo) GetPts() (value int) {
+	if u == nil {
+		return
+	}
+	return u.Pts
+}
+
+// GetPtsCount returns value of PtsCount field.
+func (u *UpdateDeleteMessagesUpTo) GetPtsCount() (value int) {
+	if u == nil {
+		return
+	}
+	return u.PtsCount
+}
+
+// UpdateAgentSettings represents TL type `updateAgentSettings#ba97db77`.
+//
+// See https://core.telegram.org/constructor/updateAgentSettings for reference.
+type UpdateAgentSettings struct {
+	// Settings field of UpdateAgentSettings.
+	Settings AgentSettings
+}
+
+// UpdateAgentSettingsTypeID is TL type id of UpdateAgentSettings.
+const UpdateAgentSettingsTypeID = 0xba97db77
+
+// construct implements constructor of UpdateClass.
+func (u UpdateAgentSettings) construct() UpdateClass { return &u }
+
+// Ensuring interfaces in compile-time for UpdateAgentSettings.
+var (
+	_ bin.Encoder     = &UpdateAgentSettings{}
+	_ bin.Decoder     = &UpdateAgentSettings{}
+	_ bin.BareEncoder = &UpdateAgentSettings{}
+	_ bin.BareDecoder = &UpdateAgentSettings{}
+
+	_ UpdateClass = &UpdateAgentSettings{}
+)
+
+func (u *UpdateAgentSettings) Zero() bool {
+	if u == nil {
+		return true
+	}
+	if !(u.Settings.Zero()) {
+		return false
+	}
+
+	return true
+}
+
+// String implements fmt.Stringer.
+func (u *UpdateAgentSettings) String() string {
+	if u == nil {
+		return "UpdateAgentSettings(nil)"
+	}
+	type Alias UpdateAgentSettings
+	return fmt.Sprintf("UpdateAgentSettings%+v", Alias(*u))
+}
+
+// FillFrom fills UpdateAgentSettings from given interface.
+func (u *UpdateAgentSettings) FillFrom(from interface {
+	GetSettings() (value AgentSettings)
+}) {
+	u.Settings = from.GetSettings()
+}
+
+// TypeID returns type id in TL schema.
+//
+// See https://core.telegram.org/mtproto/TL-tl#remarks.
+func (*UpdateAgentSettings) TypeID() uint32 {
+	return UpdateAgentSettingsTypeID
+}
+
+// TypeName returns name of type in TL schema.
+func (*UpdateAgentSettings) TypeName() string {
+	return "updateAgentSettings"
+}
+
+// TypeInfo returns info about TL type.
+func (u *UpdateAgentSettings) TypeInfo() tdp.Type {
+	typ := tdp.Type{
+		Name: "updateAgentSettings",
+		ID:   UpdateAgentSettingsTypeID,
+	}
+	if u == nil {
+		typ.Null = true
+		return typ
+	}
+	typ.Fields = []tdp.Field{
+		{
+			Name:       "Settings",
+			SchemaName: "settings",
+		},
+	}
+	return typ
+}
+
+// Encode implements bin.Encoder.
+func (u *UpdateAgentSettings) Encode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateAgentSettings#ba97db77 as nil")
+	}
+	b.PutID(UpdateAgentSettingsTypeID)
+	return u.EncodeBare(b)
+}
+
+// EncodeBare implements bin.BareEncoder.
+func (u *UpdateAgentSettings) EncodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't encode updateAgentSettings#ba97db77 as nil")
+	}
+	if err := u.Settings.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode updateAgentSettings#ba97db77: field settings: %w", err)
+	}
+	return nil
+}
+
+// Decode implements bin.Decoder.
+func (u *UpdateAgentSettings) Decode(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateAgentSettings#ba97db77 to nil")
+	}
+	if err := b.ConsumeID(UpdateAgentSettingsTypeID); err != nil {
+		return fmt.Errorf("unable to decode updateAgentSettings#ba97db77: %w", err)
+	}
+	return u.DecodeBare(b)
+}
+
+// DecodeBare implements bin.BareDecoder.
+func (u *UpdateAgentSettings) DecodeBare(b *bin.Buffer) error {
+	if u == nil {
+		return fmt.Errorf("can't decode updateAgentSettings#ba97db77 to nil")
+	}
+	{
+		if err := u.Settings.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode updateAgentSettings#ba97db77: field settings: %w", err)
+		}
+	}
+	return nil
+}
+
+// GetSettings returns value of Settings field.
+func (u *UpdateAgentSettings) GetSettings() (value AgentSettings) {
+	if u == nil {
+		return
+	}
+	return u.Settings
+}
+
 // UpdateClassName is schema name of UpdateClass.
 const UpdateClassName = "Update"
 
@@ -38807,6 +39502,8 @@ const UpdateClassName = "Update"
 //   - [UpdateReadFeed]
 //   - [UpdateSimBindState]
 //   - [UpdateForYouSettings]
+//   - [UpdateDeleteMessagesUpTo]
+//   - [UpdateAgentSettings]
 //
 // Example:
 //
@@ -38839,7 +39536,7 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateReadHistoryOutbox: // updateReadHistoryOutbox#2f2f21bf
 //	case *tg.UpdateWebPage: // updateWebPage#7f891213
 //	case *tg.UpdateReadMessagesContents: // updateReadMessagesContents#f8227181
-//	case *tg.UpdateChannelTooLong: // updateChannelTooLong#f4e4e5a
+//	case *tg.UpdateChannelTooLong: // updateChannelTooLong#54dec275
 //	case *tg.UpdateChannel: // updateChannel#635b4c09
 //	case *tg.UpdateNewChannelMessage: // updateNewChannelMessage#62ba04d9
 //	case *tg.UpdateReadChannelInbox: // updateReadChannelInbox#922e6e10
@@ -38915,7 +39612,7 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateWebViewResultSent: // updateWebViewResultSent#1592b79d
 //	case *tg.UpdateBotMenuButton: // updateBotMenuButton#14b85813
 //	case *tg.UpdateSavedRingtones: // updateSavedRingtones#74d8be99
-//	case *tg.UpdateTranscribedAudio: // updateTranscribedAudio#84cd5a
+//	case *tg.UpdateTranscribedAudio: // updateTranscribedAudio#efbae50e
 //	case *tg.UpdateReadFeaturedEmojiStickers: // updateReadFeaturedEmojiStickers#fb4c496c
 //	case *tg.UpdateUserEmojiStatus: // updateUserEmojiStatus#28373599
 //	case *tg.UpdateRecentEmojiStatuses: // updateRecentEmojiStatuses#30f443db
@@ -38990,13 +39687,15 @@ const UpdateClassName = "Update"
 //	case *tg.UpdateInlineBotWidgetQuery: // updateInlineBotWidgetQuery#a5f07e08
 //	case *tg.UpdateBotWidgetCopyQuery: // updateBotWidgetCopyQuery#fa89bef7
 //	case *tg.UpdateMessageWidgetData: // updateMessageWidgetData#bbb078dd
-//	case *tg.UpdateTranscribedAudioFile: // updateTranscribedAudioFile#734c2e7b
+//	case *tg.UpdateTranscribedAudioFile: // updateTranscribedAudioFile#c989bb31
 //	case *tg.UpdateBotProfileWidgetQuery: // updateBotProfileWidgetQuery#a9e0f526
 //	case *tg.UpdateBotProfileWidgetData: // updateBotProfileWidgetData#e8c61aa8
 //	case *tg.UpdateBotProfileWidget: // updateBotProfileWidget#8ecbfbed
 //	case *tg.UpdateReadFeed: // updateReadFeed#74585fb1
 //	case *tg.UpdateSimBindState: // updateSimBindState#c5adbac5
 //	case *tg.UpdateForYouSettings: // updateForYouSettings#b61725ae
+//	case *tg.UpdateDeleteMessagesUpTo: // updateDeleteMessagesUpTo#a1e909fc
+//	case *tg.UpdateAgentSettings: // updateAgentSettings#ba97db77
 //	default: panic(v)
 //	}
 type UpdateClass interface {
@@ -39194,7 +39893,7 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 		}
 		return &v, nil
 	case UpdateChannelTooLongTypeID:
-		// Decoding updateChannelTooLong#f4e4e5a.
+		// Decoding updateChannelTooLong#54dec275.
 		v := UpdateChannelTooLong{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
@@ -39726,7 +40425,7 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 		}
 		return &v, nil
 	case UpdateTranscribedAudioTypeID:
-		// Decoding updateTranscribedAudio#84cd5a.
+		// Decoding updateTranscribedAudio#efbae50e.
 		v := UpdateTranscribedAudio{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
@@ -40251,7 +40950,7 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 		}
 		return &v, nil
 	case UpdateTranscribedAudioFileTypeID:
-		// Decoding updateTranscribedAudioFile#734c2e7b.
+		// Decoding updateTranscribedAudioFile#c989bb31.
 		v := UpdateTranscribedAudioFile{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
@@ -40295,6 +40994,20 @@ func DecodeUpdate(buf *bin.Buffer) (UpdateClass, error) {
 	case UpdateForYouSettingsTypeID:
 		// Decoding updateForYouSettings#b61725ae.
 		v := UpdateForYouSettings{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateDeleteMessagesUpToTypeID:
+		// Decoding updateDeleteMessagesUpTo#a1e909fc.
+		v := UpdateDeleteMessagesUpTo{}
+		if err := v.Decode(buf); err != nil {
+			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
+		}
+		return &v, nil
+	case UpdateAgentSettingsTypeID:
+		// Decoding updateAgentSettings#ba97db77.
+		v := UpdateAgentSettings{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode UpdateClass: %w", err)
 		}

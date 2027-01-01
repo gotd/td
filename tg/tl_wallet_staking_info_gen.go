@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// WalletStakingInfo represents TL type `walletStakingInfo#77f36bf3`.
+// WalletStakingInfo represents TL type `walletStakingInfo#d90a0d4a`.
 //
 // See https://core.telegram.org/constructor/walletStakingInfo for reference.
 type WalletStakingInfo struct {
@@ -51,10 +51,22 @@ type WalletStakingInfo struct {
 	PendingTon int64
 	// RoundClosesAt field of WalletStakingInfo.
 	RoundClosesAt int
+	// DailyProfit field of WalletStakingInfo.
+	//
+	// Use SetDailyProfit and GetDailyProfit helpers.
+	DailyProfit int64
+	// MonthlyProfit field of WalletStakingInfo.
+	//
+	// Use SetMonthlyProfit and GetMonthlyProfit helpers.
+	MonthlyProfit int64
+	// EarnedTotal field of WalletStakingInfo.
+	//
+	// Use SetEarnedTotal and GetEarnedTotal helpers.
+	EarnedTotal int64
 }
 
 // WalletStakingInfoTypeID is TL type id of WalletStakingInfo.
-const WalletStakingInfoTypeID = 0x77f36bf3
+const WalletStakingInfoTypeID = 0xd90a0d4a
 
 // Ensuring interfaces in compile-time for WalletStakingInfo.
 var (
@@ -92,6 +104,15 @@ func (w *WalletStakingInfo) Zero() bool {
 	if !(w.RoundClosesAt == 0) {
 		return false
 	}
+	if !(w.DailyProfit == 0) {
+		return false
+	}
+	if !(w.MonthlyProfit == 0) {
+		return false
+	}
+	if !(w.EarnedTotal == 0) {
+		return false
+	}
 
 	return true
 }
@@ -114,6 +135,9 @@ func (w *WalletStakingInfo) FillFrom(from interface {
 	GetAvailable() (value int64)
 	GetPendingTon() (value int64)
 	GetRoundClosesAt() (value int)
+	GetDailyProfit() (value int64, ok bool)
+	GetMonthlyProfit() (value int64, ok bool)
+	GetEarnedTotal() (value int64, ok bool)
 }) {
 	w.Halted = from.GetHalted()
 	w.DepositsClosed = from.GetDepositsClosed()
@@ -122,6 +146,18 @@ func (w *WalletStakingInfo) FillFrom(from interface {
 	w.Available = from.GetAvailable()
 	w.PendingTon = from.GetPendingTon()
 	w.RoundClosesAt = from.GetRoundClosesAt()
+	if val, ok := from.GetDailyProfit(); ok {
+		w.DailyProfit = val
+	}
+
+	if val, ok := from.GetMonthlyProfit(); ok {
+		w.MonthlyProfit = val
+	}
+
+	if val, ok := from.GetEarnedTotal(); ok {
+		w.EarnedTotal = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -177,6 +213,21 @@ func (w *WalletStakingInfo) TypeInfo() tdp.Type {
 			Name:       "RoundClosesAt",
 			SchemaName: "round_closes_at",
 		},
+		{
+			Name:       "DailyProfit",
+			SchemaName: "daily_profit",
+			Null:       !w.Flags.Has(2),
+		},
+		{
+			Name:       "MonthlyProfit",
+			SchemaName: "monthly_profit",
+			Null:       !w.Flags.Has(3),
+		},
+		{
+			Name:       "EarnedTotal",
+			SchemaName: "earned_total",
+			Null:       !w.Flags.Has(4),
+		},
 	}
 	return typ
 }
@@ -189,12 +240,21 @@ func (w *WalletStakingInfo) SetFlags() {
 	if !(w.DepositsClosed == false) {
 		w.Flags.Set(1)
 	}
+	if !(w.DailyProfit == 0) {
+		w.Flags.Set(2)
+	}
+	if !(w.MonthlyProfit == 0) {
+		w.Flags.Set(3)
+	}
+	if !(w.EarnedTotal == 0) {
+		w.Flags.Set(4)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (w *WalletStakingInfo) Encode(b *bin.Buffer) error {
 	if w == nil {
-		return fmt.Errorf("can't encode walletStakingInfo#77f36bf3 as nil")
+		return fmt.Errorf("can't encode walletStakingInfo#d90a0d4a as nil")
 	}
 	b.PutID(WalletStakingInfoTypeID)
 	return w.EncodeBare(b)
@@ -203,27 +263,36 @@ func (w *WalletStakingInfo) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (w *WalletStakingInfo) EncodeBare(b *bin.Buffer) error {
 	if w == nil {
-		return fmt.Errorf("can't encode walletStakingInfo#77f36bf3 as nil")
+		return fmt.Errorf("can't encode walletStakingInfo#d90a0d4a as nil")
 	}
 	w.SetFlags()
 	if err := w.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode walletStakingInfo#77f36bf3: field flags: %w", err)
+		return fmt.Errorf("unable to encode walletStakingInfo#d90a0d4a: field flags: %w", err)
 	}
 	b.PutDouble(w.Apr)
 	b.PutLong(w.Staked)
 	b.PutLong(w.Available)
 	b.PutLong(w.PendingTon)
 	b.PutInt(w.RoundClosesAt)
+	if w.Flags.Has(2) {
+		b.PutLong(w.DailyProfit)
+	}
+	if w.Flags.Has(3) {
+		b.PutLong(w.MonthlyProfit)
+	}
+	if w.Flags.Has(4) {
+		b.PutLong(w.EarnedTotal)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (w *WalletStakingInfo) Decode(b *bin.Buffer) error {
 	if w == nil {
-		return fmt.Errorf("can't decode walletStakingInfo#77f36bf3 to nil")
+		return fmt.Errorf("can't decode walletStakingInfo#d90a0d4a to nil")
 	}
 	if err := b.ConsumeID(WalletStakingInfoTypeID); err != nil {
-		return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: %w", err)
+		return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: %w", err)
 	}
 	return w.DecodeBare(b)
 }
@@ -231,11 +300,11 @@ func (w *WalletStakingInfo) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (w *WalletStakingInfo) DecodeBare(b *bin.Buffer) error {
 	if w == nil {
-		return fmt.Errorf("can't decode walletStakingInfo#77f36bf3 to nil")
+		return fmt.Errorf("can't decode walletStakingInfo#d90a0d4a to nil")
 	}
 	{
 		if err := w.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field flags: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field flags: %w", err)
 		}
 	}
 	w.Halted = w.Flags.Has(0)
@@ -243,37 +312,58 @@ func (w *WalletStakingInfo) DecodeBare(b *bin.Buffer) error {
 	{
 		value, err := b.Double()
 		if err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field apr: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field apr: %w", err)
 		}
 		w.Apr = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field staked: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field staked: %w", err)
 		}
 		w.Staked = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field available: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field available: %w", err)
 		}
 		w.Available = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field pending_ton: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field pending_ton: %w", err)
 		}
 		w.PendingTon = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode walletStakingInfo#77f36bf3: field round_closes_at: %w", err)
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field round_closes_at: %w", err)
 		}
 		w.RoundClosesAt = value
+	}
+	if w.Flags.Has(2) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field daily_profit: %w", err)
+		}
+		w.DailyProfit = value
+	}
+	if w.Flags.Has(3) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field monthly_profit: %w", err)
+		}
+		w.MonthlyProfit = value
+	}
+	if w.Flags.Has(4) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode walletStakingInfo#d90a0d4a: field earned_total: %w", err)
+		}
+		w.EarnedTotal = value
 	}
 	return nil
 }
@@ -354,4 +444,58 @@ func (w *WalletStakingInfo) GetRoundClosesAt() (value int) {
 		return
 	}
 	return w.RoundClosesAt
+}
+
+// SetDailyProfit sets value of DailyProfit conditional field.
+func (w *WalletStakingInfo) SetDailyProfit(value int64) {
+	w.Flags.Set(2)
+	w.DailyProfit = value
+}
+
+// GetDailyProfit returns value of DailyProfit conditional field and
+// boolean which is true if field was set.
+func (w *WalletStakingInfo) GetDailyProfit() (value int64, ok bool) {
+	if w == nil {
+		return
+	}
+	if !w.Flags.Has(2) {
+		return value, false
+	}
+	return w.DailyProfit, true
+}
+
+// SetMonthlyProfit sets value of MonthlyProfit conditional field.
+func (w *WalletStakingInfo) SetMonthlyProfit(value int64) {
+	w.Flags.Set(3)
+	w.MonthlyProfit = value
+}
+
+// GetMonthlyProfit returns value of MonthlyProfit conditional field and
+// boolean which is true if field was set.
+func (w *WalletStakingInfo) GetMonthlyProfit() (value int64, ok bool) {
+	if w == nil {
+		return
+	}
+	if !w.Flags.Has(3) {
+		return value, false
+	}
+	return w.MonthlyProfit, true
+}
+
+// SetEarnedTotal sets value of EarnedTotal conditional field.
+func (w *WalletStakingInfo) SetEarnedTotal(value int64) {
+	w.Flags.Set(4)
+	w.EarnedTotal = value
+}
+
+// GetEarnedTotal returns value of EarnedTotal conditional field and
+// boolean which is true if field was set.
+func (w *WalletStakingInfo) GetEarnedTotal() (value int64, ok bool) {
+	if w == nil {
+		return
+	}
+	if !w.Flags.Has(4) {
+		return value, false
+	}
+	return w.EarnedTotal, true
 }

@@ -2248,6 +2248,32 @@ func (s UpdateClassArray) AsUpdateForYouSettings() (to UpdateForYouSettingsArray
 	return to
 }
 
+// AsUpdateDeleteMessagesUpTo returns copy with only UpdateDeleteMessagesUpTo constructors.
+func (s UpdateClassArray) AsUpdateDeleteMessagesUpTo() (to UpdateDeleteMessagesUpToArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateDeleteMessagesUpTo)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
+// AsUpdateAgentSettings returns copy with only UpdateAgentSettings constructors.
+func (s UpdateClassArray) AsUpdateAgentSettings() (to UpdateAgentSettingsArray) {
+	for _, elem := range s {
+		value, ok := elem.(*UpdateAgentSettings)
+		if !ok {
+			continue
+		}
+		to = append(to, *value)
+	}
+
+	return to
+}
+
 // UpdateNewMessageArray is adapter for slice of UpdateNewMessage.
 type UpdateNewMessageArray []UpdateNewMessage
 
@@ -15950,6 +15976,170 @@ func (s *UpdateForYouSettingsArray) PopFirst() (v UpdateForYouSettings, ok bool)
 
 // Pop returns last element of slice (if exists) and deletes it.
 func (s *UpdateForYouSettingsArray) Pop() (v UpdateForYouSettings, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateDeleteMessagesUpToArray is adapter for slice of UpdateDeleteMessagesUpTo.
+type UpdateDeleteMessagesUpToArray []UpdateDeleteMessagesUpTo
+
+// Sort sorts slice of UpdateDeleteMessagesUpTo.
+func (s UpdateDeleteMessagesUpToArray) Sort(less func(a, b UpdateDeleteMessagesUpTo) bool) UpdateDeleteMessagesUpToArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateDeleteMessagesUpTo.
+func (s UpdateDeleteMessagesUpToArray) SortStable(less func(a, b UpdateDeleteMessagesUpTo) bool) UpdateDeleteMessagesUpToArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateDeleteMessagesUpTo.
+func (s UpdateDeleteMessagesUpToArray) Retain(keep func(x UpdateDeleteMessagesUpTo) bool) UpdateDeleteMessagesUpToArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateDeleteMessagesUpToArray) First() (v UpdateDeleteMessagesUpTo, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateDeleteMessagesUpToArray) Last() (v UpdateDeleteMessagesUpTo, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateDeleteMessagesUpToArray) PopFirst() (v UpdateDeleteMessagesUpTo, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateDeleteMessagesUpTo
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateDeleteMessagesUpToArray) Pop() (v UpdateDeleteMessagesUpTo, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[len(a)-1]
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// UpdateAgentSettingsArray is adapter for slice of UpdateAgentSettings.
+type UpdateAgentSettingsArray []UpdateAgentSettings
+
+// Sort sorts slice of UpdateAgentSettings.
+func (s UpdateAgentSettingsArray) Sort(less func(a, b UpdateAgentSettings) bool) UpdateAgentSettingsArray {
+	sort.Slice(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// SortStable sorts slice of UpdateAgentSettings.
+func (s UpdateAgentSettingsArray) SortStable(less func(a, b UpdateAgentSettings) bool) UpdateAgentSettingsArray {
+	sort.SliceStable(s, func(i, j int) bool {
+		return less(s[i], s[j])
+	})
+	return s
+}
+
+// Retain filters in-place slice of UpdateAgentSettings.
+func (s UpdateAgentSettingsArray) Retain(keep func(x UpdateAgentSettings) bool) UpdateAgentSettingsArray {
+	n := 0
+	for _, x := range s {
+		if keep(x) {
+			s[n] = x
+			n++
+		}
+	}
+	s = s[:n]
+
+	return s
+}
+
+// First returns first element of slice (if exists).
+func (s UpdateAgentSettingsArray) First() (v UpdateAgentSettings, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[0], true
+}
+
+// Last returns last element of slice (if exists).
+func (s UpdateAgentSettingsArray) Last() (v UpdateAgentSettings, ok bool) {
+	if len(s) < 1 {
+		return
+	}
+	return s[len(s)-1], true
+}
+
+// PopFirst returns first element of slice (if exists) and deletes it.
+func (s *UpdateAgentSettingsArray) PopFirst() (v UpdateAgentSettings, ok bool) {
+	if s == nil || len(*s) < 1 {
+		return
+	}
+
+	a := *s
+	v = a[0]
+
+	// Delete by index from SliceTricks.
+	copy(a[0:], a[1:])
+	var zero UpdateAgentSettings
+	a[len(a)-1] = zero
+	a = a[:len(a)-1]
+	*s = a
+
+	return v, true
+}
+
+// Pop returns last element of slice (if exists) and deletes it.
+func (s *UpdateAgentSettingsArray) Pop() (v UpdateAgentSettings, ok bool) {
 	if s == nil || len(*s) < 1 {
 		return
 	}

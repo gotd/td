@@ -240,7 +240,7 @@ func (m *MessageEmpty) GetPeerID() (value PeerClass, ok bool) {
 	return m.PeerID, true
 }
 
-// Message represents TL type `message#7600b9d3`.
+// Message represents TL type `message#f901a47e`.
 // A message
 //
 // See https://core.telegram.org/constructor/message for reference.
@@ -323,6 +323,8 @@ type Message struct {
 	// Links:
 	//  1) https://core.telegram.org/api/suggested-posts
 	PaidSuggestedPostTon bool
+	// Transcribed field of Message.
+	Transcribed bool
 	// ID of the message
 	ID int
 	// ID of the sender of the message
@@ -400,6 +402,10 @@ type Message struct {
 	Date int
 	// The message
 	Message string
+	// TranscriptionTimestamps field of Message.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Media attachment
 	//
 	// Use SetMedia and GetMedia helpers.
@@ -532,7 +538,7 @@ type Message struct {
 }
 
 // MessageTypeID is TL type id of Message.
-const MessageTypeID = 0x7600b9d3
+const MessageTypeID = 0xf901a47e
 
 // construct implements constructor of MessageClass.
 func (m Message) construct() MessageClass { return &m }
@@ -602,6 +608,9 @@ func (m *Message) Zero() bool {
 	if !(m.PaidSuggestedPostTon == false) {
 		return false
 	}
+	if !(m.Transcribed == false) {
+		return false
+	}
 	if !(m.ID == 0) {
 		return false
 	}
@@ -639,6 +648,9 @@ func (m *Message) Zero() bool {
 		return false
 	}
 	if !(m.Message == "") {
+		return false
+	}
+	if !(m.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(m.Media == nil) {
@@ -734,6 +746,7 @@ func (m *Message) FillFrom(from interface {
 	GetVideoProcessingPending() (value bool)
 	GetPaidSuggestedPostStars() (value bool)
 	GetPaidSuggestedPostTon() (value bool)
+	GetTranscribed() (value bool)
 	GetID() (value int)
 	GetFromID() (value PeerClass, ok bool)
 	GetFromBoostsApplied() (value int, ok bool)
@@ -747,6 +760,7 @@ func (m *Message) FillFrom(from interface {
 	GetReplyTo() (value MessageReplyHeaderClass, ok bool)
 	GetDate() (value int)
 	GetMessage() (value string)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetMedia() (value MessageMediaClass, ok bool)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
@@ -784,6 +798,7 @@ func (m *Message) FillFrom(from interface {
 	m.VideoProcessingPending = from.GetVideoProcessingPending()
 	m.PaidSuggestedPostStars = from.GetPaidSuggestedPostStars()
 	m.PaidSuggestedPostTon = from.GetPaidSuggestedPostTon()
+	m.Transcribed = from.GetTranscribed()
 	m.ID = from.GetID()
 	if val, ok := from.GetFromID(); ok {
 		m.FromID = val
@@ -824,6 +839,10 @@ func (m *Message) FillFrom(from interface {
 
 	m.Date = from.GetDate()
 	m.Message = from.GetMessage()
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		m.TranscriptionTimestamps = val
+	}
+
 	if val, ok := from.GetMedia(); ok {
 		m.Media = val
 	}
@@ -1009,6 +1028,11 @@ func (m *Message) TypeInfo() tdp.Type {
 			Null:       !m.Flags2.Has(9),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !m.Flags2.Has(14),
+		},
+		{
 			Name:       "ID",
 			SchemaName: "id",
 		},
@@ -1068,6 +1092,11 @@ func (m *Message) TypeInfo() tdp.Type {
 		{
 			Name:       "Message",
 			SchemaName: "message",
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !m.Flags2.Has(15),
 		},
 		{
 			Name:       "Media",
@@ -1225,6 +1254,9 @@ func (m *Message) SetFlags() {
 	if !(m.PaidSuggestedPostTon == false) {
 		m.Flags2.Set(9)
 	}
+	if !(m.Transcribed == false) {
+		m.Flags2.Set(14)
+	}
 	if !(m.FromID == nil) {
 		m.Flags.Set(8)
 	}
@@ -1251,6 +1283,9 @@ func (m *Message) SetFlags() {
 	}
 	if !(m.ReplyTo == nil) {
 		m.Flags.Set(3)
+	}
+	if !(m.TranscriptionTimestamps == nil) {
+		m.Flags2.Set(15)
 	}
 	if !(m.Media == nil) {
 		m.Flags.Set(9)
@@ -1320,7 +1355,7 @@ func (m *Message) SetFlags() {
 // Encode implements bin.Encoder.
 func (m *Message) Encode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode message#7600b9d3 as nil")
+		return fmt.Errorf("can't encode message#f901a47e as nil")
 	}
 	b.PutID(MessageTypeID)
 	return m.EncodeBare(b)
@@ -1329,22 +1364,22 @@ func (m *Message) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (m *Message) EncodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't encode message#7600b9d3 as nil")
+		return fmt.Errorf("can't encode message#f901a47e as nil")
 	}
 	m.SetFlags()
 	if err := m.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode message#7600b9d3: field flags: %w", err)
+		return fmt.Errorf("unable to encode message#f901a47e: field flags: %w", err)
 	}
 	if err := m.Flags2.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode message#7600b9d3: field flags2: %w", err)
+		return fmt.Errorf("unable to encode message#f901a47e: field flags2: %w", err)
 	}
 	b.PutInt(m.ID)
 	if m.Flags.Has(8) {
 		if m.FromID == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field from_id is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field from_id is nil")
 		}
 		if err := m.FromID.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field from_id: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field from_id: %w", err)
 		}
 	}
 	if m.Flags.Has(29) {
@@ -1354,22 +1389,22 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 		b.PutString(m.FromRank)
 	}
 	if m.PeerID == nil {
-		return fmt.Errorf("unable to encode message#7600b9d3: field peer_id is nil")
+		return fmt.Errorf("unable to encode message#f901a47e: field peer_id is nil")
 	}
 	if err := m.PeerID.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode message#7600b9d3: field peer_id: %w", err)
+		return fmt.Errorf("unable to encode message#f901a47e: field peer_id: %w", err)
 	}
 	if m.Flags.Has(28) {
 		if m.SavedPeerID == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field saved_peer_id is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field saved_peer_id is nil")
 		}
 		if err := m.SavedPeerID.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field saved_peer_id: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field saved_peer_id: %w", err)
 		}
 	}
 	if m.Flags.Has(2) {
 		if err := m.FwdFrom.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field fwd_from: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field fwd_from: %w", err)
 		}
 	}
 	if m.Flags.Has(11) {
@@ -1380,46 +1415,54 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags2.Has(19) {
 		if m.GuestchatViaFrom == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field guestchat_via_from is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field guestchat_via_from is nil")
 		}
 		if err := m.GuestchatViaFrom.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field guestchat_via_from: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field guestchat_via_from: %w", err)
 		}
 	}
 	if m.Flags.Has(3) {
 		if m.ReplyTo == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field reply_to is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field reply_to is nil")
 		}
 		if err := m.ReplyTo.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field reply_to: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field reply_to: %w", err)
 		}
 	}
 	b.PutInt(m.Date)
 	b.PutString(m.Message)
+	if m.Flags2.Has(15) {
+		b.PutVectorHeader(len(m.TranscriptionTimestamps))
+		for idx, v := range m.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode message#f901a47e: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if m.Flags.Has(9) {
 		if m.Media == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field media is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field media is nil")
 		}
 		if err := m.Media.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field media: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field media: %w", err)
 		}
 	}
 	if m.Flags.Has(6) {
 		if m.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field reply_markup is nil")
+			return fmt.Errorf("unable to encode message#f901a47e: field reply_markup is nil")
 		}
 		if err := m.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field reply_markup: %w", err)
 		}
 	}
 	if m.Flags.Has(7) {
 		b.PutVectorHeader(len(m.Entities))
 		for idx, v := range m.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode message#7600b9d3: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode message#f901a47e: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode message#7600b9d3: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode message#f901a47e: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -1431,7 +1474,7 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags.Has(23) {
 		if err := m.Replies.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field replies: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field replies: %w", err)
 		}
 	}
 	if m.Flags.Has(15) {
@@ -1445,14 +1488,14 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags.Has(20) {
 		if err := m.Reactions.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field reactions: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field reactions: %w", err)
 		}
 	}
 	if m.Flags.Has(22) {
 		b.PutVectorHeader(len(m.RestrictionReason))
 		for idx, v := range m.RestrictionReason {
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode message#7600b9d3: field restriction_reason element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode message#f901a47e: field restriction_reason element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -1467,7 +1510,7 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags2.Has(3) {
 		if err := m.Factcheck.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field factcheck: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field factcheck: %w", err)
 		}
 	}
 	if m.Flags2.Has(5) {
@@ -1478,7 +1521,7 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags2.Has(7) {
 		if err := m.SuggestedPost.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field suggested_post: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field suggested_post: %w", err)
 		}
 	}
 	if m.Flags2.Has(10) {
@@ -1489,7 +1532,7 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 	}
 	if m.Flags2.Has(13) {
 		if err := m.RichMessage.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode message#7600b9d3: field rich_message: %w", err)
+			return fmt.Errorf("unable to encode message#f901a47e: field rich_message: %w", err)
 		}
 	}
 	return nil
@@ -1498,10 +1541,10 @@ func (m *Message) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (m *Message) Decode(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode message#7600b9d3 to nil")
+		return fmt.Errorf("can't decode message#f901a47e to nil")
 	}
 	if err := b.ConsumeID(MessageTypeID); err != nil {
-		return fmt.Errorf("unable to decode message#7600b9d3: %w", err)
+		return fmt.Errorf("unable to decode message#f901a47e: %w", err)
 	}
 	return m.DecodeBare(b)
 }
@@ -1509,11 +1552,11 @@ func (m *Message) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (m *Message) DecodeBare(b *bin.Buffer) error {
 	if m == nil {
-		return fmt.Errorf("can't decode message#7600b9d3 to nil")
+		return fmt.Errorf("can't decode message#f901a47e to nil")
 	}
 	{
 		if err := m.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field flags: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field flags: %w", err)
 		}
 	}
 	m.Out = m.Flags.Has(1)
@@ -1529,120 +1572,138 @@ func (m *Message) DecodeBare(b *bin.Buffer) error {
 	m.InvertMedia = m.Flags.Has(27)
 	{
 		if err := m.Flags2.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field flags2: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field flags2: %w", err)
 		}
 	}
 	m.Offline = m.Flags2.Has(1)
 	m.VideoProcessingPending = m.Flags2.Has(4)
 	m.PaidSuggestedPostStars = m.Flags2.Has(8)
 	m.PaidSuggestedPostTon = m.Flags2.Has(9)
+	m.Transcribed = m.Flags2.Has(14)
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field id: %w", err)
 		}
 		m.ID = value
 	}
 	if m.Flags.Has(8) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field from_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field from_id: %w", err)
 		}
 		m.FromID = value
 	}
 	if m.Flags.Has(29) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field from_boosts_applied: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field from_boosts_applied: %w", err)
 		}
 		m.FromBoostsApplied = value
 	}
 	if m.Flags2.Has(12) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field from_rank: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field from_rank: %w", err)
 		}
 		m.FromRank = value
 	}
 	{
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field peer_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field peer_id: %w", err)
 		}
 		m.PeerID = value
 	}
 	if m.Flags.Has(28) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field saved_peer_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field saved_peer_id: %w", err)
 		}
 		m.SavedPeerID = value
 	}
 	if m.Flags.Has(2) {
 		if err := m.FwdFrom.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field fwd_from: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field fwd_from: %w", err)
 		}
 	}
 	if m.Flags.Has(11) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field via_bot_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field via_bot_id: %w", err)
 		}
 		m.ViaBotID = value
 	}
 	if m.Flags2.Has(0) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field via_business_bot_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field via_business_bot_id: %w", err)
 		}
 		m.ViaBusinessBotID = value
 	}
 	if m.Flags2.Has(19) {
 		value, err := DecodePeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field guestchat_via_from: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field guestchat_via_from: %w", err)
 		}
 		m.GuestchatViaFrom = value
 	}
 	if m.Flags.Has(3) {
 		value, err := DecodeMessageReplyHeader(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field reply_to: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field reply_to: %w", err)
 		}
 		m.ReplyTo = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field date: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field date: %w", err)
 		}
 		m.Date = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field message: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field message: %w", err)
 		}
 		m.Message = value
+	}
+	if m.Flags2.Has(15) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode message#f901a47e: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			m.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode message#f901a47e: field transcription_timestamps: %w", err)
+			}
+			m.TranscriptionTimestamps = append(m.TranscriptionTimestamps, value)
+		}
 	}
 	if m.Flags.Has(9) {
 		value, err := DecodeMessageMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field media: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field media: %w", err)
 		}
 		m.Media = value
 	}
 	if m.Flags.Has(6) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field reply_markup: %w", err)
 		}
 		m.ReplyMarkup = value
 	}
 	if m.Flags.Has(7) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field entities: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -1651,7 +1712,7 @@ func (m *Message) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode message#7600b9d3: field entities: %w", err)
+				return fmt.Errorf("unable to decode message#f901a47e: field entities: %w", err)
 			}
 			m.Entities = append(m.Entities, value)
 		}
@@ -1659,52 +1720,52 @@ func (m *Message) DecodeBare(b *bin.Buffer) error {
 	if m.Flags.Has(10) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field views: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field views: %w", err)
 		}
 		m.Views = value
 	}
 	if m.Flags.Has(10) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field forwards: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field forwards: %w", err)
 		}
 		m.Forwards = value
 	}
 	if m.Flags.Has(23) {
 		if err := m.Replies.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field replies: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field replies: %w", err)
 		}
 	}
 	if m.Flags.Has(15) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field edit_date: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field edit_date: %w", err)
 		}
 		m.EditDate = value
 	}
 	if m.Flags.Has(16) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field post_author: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field post_author: %w", err)
 		}
 		m.PostAuthor = value
 	}
 	if m.Flags.Has(17) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field grouped_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field grouped_id: %w", err)
 		}
 		m.GroupedID = value
 	}
 	if m.Flags.Has(20) {
 		if err := m.Reactions.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field reactions: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field reactions: %w", err)
 		}
 	}
 	if m.Flags.Has(22) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field restriction_reason: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field restriction_reason: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -1713,7 +1774,7 @@ func (m *Message) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			var value RestrictionReason
 			if err := value.Decode(b); err != nil {
-				return fmt.Errorf("unable to decode message#7600b9d3: field restriction_reason: %w", err)
+				return fmt.Errorf("unable to decode message#f901a47e: field restriction_reason: %w", err)
 			}
 			m.RestrictionReason = append(m.RestrictionReason, value)
 		}
@@ -1721,65 +1782,65 @@ func (m *Message) DecodeBare(b *bin.Buffer) error {
 	if m.Flags.Has(25) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field ttl_period: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field ttl_period: %w", err)
 		}
 		m.TTLPeriod = value
 	}
 	if m.Flags.Has(30) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field quick_reply_shortcut_id: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field quick_reply_shortcut_id: %w", err)
 		}
 		m.QuickReplyShortcutID = value
 	}
 	if m.Flags2.Has(2) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field effect: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field effect: %w", err)
 		}
 		m.Effect = value
 	}
 	if m.Flags2.Has(3) {
 		if err := m.Factcheck.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field factcheck: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field factcheck: %w", err)
 		}
 	}
 	if m.Flags2.Has(5) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field report_delivery_until_date: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field report_delivery_until_date: %w", err)
 		}
 		m.ReportDeliveryUntilDate = value
 	}
 	if m.Flags2.Has(6) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field paid_message_stars: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field paid_message_stars: %w", err)
 		}
 		m.PaidMessageStars = value
 	}
 	if m.Flags2.Has(7) {
 		if err := m.SuggestedPost.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field suggested_post: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field suggested_post: %w", err)
 		}
 	}
 	if m.Flags2.Has(10) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field schedule_repeat_period: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field schedule_repeat_period: %w", err)
 		}
 		m.ScheduleRepeatPeriod = value
 	}
 	if m.Flags2.Has(11) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field summary_from_language: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field summary_from_language: %w", err)
 		}
 		m.SummaryFromLanguage = value
 	}
 	if m.Flags2.Has(13) {
 		if err := m.RichMessage.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode message#7600b9d3: field rich_message: %w", err)
+			return fmt.Errorf("unable to decode message#f901a47e: field rich_message: %w", err)
 		}
 	}
 	return nil
@@ -2070,6 +2131,25 @@ func (m *Message) GetPaidSuggestedPostTon() (value bool) {
 	return m.Flags2.Has(9)
 }
 
+// SetTranscribed sets value of Transcribed conditional field.
+func (m *Message) SetTranscribed(value bool) {
+	if value {
+		m.Flags2.Set(14)
+		m.Transcribed = true
+	} else {
+		m.Flags2.Unset(14)
+		m.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (m *Message) GetTranscribed() (value bool) {
+	if m == nil {
+		return
+	}
+	return m.Flags2.Has(14)
+}
+
 // GetID returns value of ID field.
 func (m *Message) GetID() (value int) {
 	if m == nil {
@@ -2262,6 +2342,24 @@ func (m *Message) GetMessage() (value string) {
 		return
 	}
 	return m.Message
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (m *Message) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	m.Flags2.Set(15)
+	m.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (m *Message) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if m == nil {
+		return
+	}
+	if !m.Flags2.Has(15) {
+		return value, false
+	}
+	return m.TranscriptionTimestamps, true
 }
 
 // SetMedia sets value of Media conditional field.
@@ -3429,7 +3527,7 @@ const MessageClassName = "Message"
 //	}
 //	switch v := g.(type) {
 //	case *tg.MessageEmpty: // messageEmpty#90a6ca84
-//	case *tg.Message: // message#7600b9d3
+//	case *tg.Message: // message#f901a47e
 //	case *tg.MessageService: // messageService#7a800e0a
 //	default: panic(v)
 //	}
@@ -3600,7 +3698,7 @@ func DecodeMessage(buf *bin.Buffer) (MessageClass, error) {
 		}
 		return &v, nil
 	case MessageTypeID:
-		// Decoding message#7600b9d3.
+		// Decoding message#f901a47e.
 		v := Message{}
 		if err := v.Decode(buf); err != nil {
 			return nil, fmt.Errorf("unable to decode MessageClass: %w", err)

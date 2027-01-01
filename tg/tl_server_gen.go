@@ -3011,6 +3011,23 @@ func (s *ServerDispatcher) OnAccountDeleteWebBrowserSettingsExceptions(f func(ct
 	s.handlers[AccountDeleteWebBrowserSettingsExceptionsRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnAccountReportSimBindDiagnostics(f func(ctx context.Context, events []InputSimBindDiagnosticEvent) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountReportSimBindDiagnosticsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Events)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountReportSimBindDiagnosticsRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnAccountRequestSimBind(f func(ctx context.Context, settings CodeSettings) (AuthSentCodeClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request AccountRequestSimBindRequest
@@ -3096,6 +3113,57 @@ func (s *ServerDispatcher) OnAccountGetSimBindState(f func(ctx context.Context) 
 	s.handlers[AccountGetSimBindStateRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnAccountReportSimStatus(f func(ctx context.Context, status InputSimStatus) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountReportSimStatusRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Status)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountReportSimStatusRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountRequestSimBindNative(f func(ctx context.Context) (*AccountSimBindNonce, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountRequestSimBindNativeRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AccountRequestSimBindNativeRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAccountConfirmSimBindNative(f func(ctx context.Context, request *AccountConfirmSimBindNativeRequest) (UpdatesClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AccountConfirmSimBindNativeRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &UpdatesBox{Updates: response}, nil
+	}
+
+	s.handlers[AccountConfirmSimBindNativeRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnAccountReportSimState(f func(ctx context.Context, request *AccountReportSimStateRequest) (UpdatesClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request AccountReportSimStateRequest
@@ -3111,23 +3179,6 @@ func (s *ServerDispatcher) OnAccountReportSimState(f func(ctx context.Context, r
 	}
 
 	s.handlers[AccountReportSimStateRequestTypeID] = handler
-}
-
-func (s *ServerDispatcher) OnAccountReportSimBindDiagnostics(f func(ctx context.Context, events []InputSimBindDiagnosticEvent) (UpdatesClass, error)) {
-	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
-		var request AccountReportSimBindDiagnosticsRequest
-		if err := request.Decode(b); err != nil {
-			return nil, err
-		}
-
-		response, err := f(ctx, request.Events)
-		if err != nil {
-			return nil, err
-		}
-		return &UpdatesBox{Updates: response}, nil
-	}
-
-	s.handlers[AccountReportSimBindDiagnosticsRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnUsersGetUsers(f func(ctx context.Context, id []InputUserClass) ([]UserClass, error)) {
@@ -12879,6 +12930,23 @@ func (s *ServerDispatcher) OnPaymentsGetResaleStarGiftsMerged(f func(ctx context
 	s.handlers[PaymentsGetResaleStarGiftsMergedRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnPaymentsGetUnlistedStarGifts(f func(ctx context.Context, request *PaymentsGetUnlistedStarGiftsRequest) (*PaymentsUnlistedStarGifts, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request PaymentsGetUnlistedStarGiftsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[PaymentsGetUnlistedStarGiftsRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnStickersCreateStickerSet(f func(ctx context.Context, request *StickersCreateStickerSetRequest) (MessagesStickerSetClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request StickersCreateStickerSetRequest
@@ -15088,6 +15156,23 @@ func (s *ServerDispatcher) OnFragmentGetCollectibleInfo(f func(ctx context.Conte
 	s.handlers[FragmentGetCollectibleInfoRequestTypeID] = handler
 }
 
+func (s *ServerDispatcher) OnFragmentAssignUsername(f func(ctx context.Context, request *FragmentAssignUsernameRequest) (FragmentAssignUsernameResultClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request FragmentAssignUsernameRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return &FragmentAssignUsernameResultBox{AssignUsernameResult: response}, nil
+	}
+
+	s.handlers[FragmentAssignUsernameRequestTypeID] = handler
+}
+
 func (s *ServerDispatcher) OnAicomposeCreateTone(f func(ctx context.Context, request *AicomposeCreateToneRequest) (AiComposeToneClass, error)) {
 	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
 		var request AicomposeCreateToneRequest
@@ -16365,6 +16450,142 @@ func (s *ServerDispatcher) OnFeedSetChannelHidden(f func(ctx context.Context, re
 	}
 
 	s.handlers[FeedSetChannelHiddenRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentGetProviders(f func(ctx context.Context, hash int64) (AgentProvidersClass, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentGetProvidersRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Hash)
+		if err != nil {
+			return nil, err
+		}
+		return &AgentProvidersBox{Providers: response}, nil
+	}
+
+	s.handlers[AgentGetProvidersRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentGetSettings(f func(ctx context.Context) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentGetSettingsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentGetSettingsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentGetModels(f func(ctx context.Context, request *AgentGetModelsRequest) (*AgentModels, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentGetModelsRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentGetModelsRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentSetModel(f func(ctx context.Context, model string) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentSetModelRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Model)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentSetModelRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentSetEffort(f func(ctx context.Context, effort string) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentSetEffortRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Effort)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentSetEffortRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentConnect(f func(ctx context.Context, request *AgentConnectRequest) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentConnectRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, &request)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentConnectRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentDisconnect(f func(ctx context.Context, provider string) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentDisconnectRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Provider)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentDisconnectRequestTypeID] = handler
+}
+
+func (s *ServerDispatcher) OnAgentSetActiveProvider(f func(ctx context.Context, provider string) (*AgentSettings, error)) {
+	handler := func(ctx context.Context, b *bin.Buffer) (bin.Encoder, error) {
+		var request AgentSetActiveProviderRequest
+		if err := request.Decode(b); err != nil {
+			return nil, err
+		}
+
+		response, err := f(ctx, request.Provider)
+		if err != nil {
+			return nil, err
+		}
+		return response, nil
+	}
+
+	s.handlers[AgentSetActiveProviderRequestTypeID] = handler
 }
 
 func (s *ServerDispatcher) OnTestUseError(f func(ctx context.Context) (*Error, error)) {

@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesTranslateRichMessageRequest represents TL type `messages.translateRichMessage#1a542004`.
+// MessagesTranslateRichMessageRequest represents TL type `messages.translateRichMessage#fa72139`.
 //
 // See https://core.telegram.org/method/messages.translateRichMessage for reference.
 type MessagesTranslateRichMessageRequest struct {
@@ -55,10 +55,14 @@ type MessagesTranslateRichMessageRequest struct {
 	//
 	// Use SetTone and GetTone helpers.
 	Tone string
+	// Ref field of MessagesTranslateRichMessageRequest.
+	//
+	// Use SetRef and GetRef helpers.
+	Ref string
 }
 
 // MessagesTranslateRichMessageRequestTypeID is TL type id of MessagesTranslateRichMessageRequest.
-const MessagesTranslateRichMessageRequestTypeID = 0x1a542004
+const MessagesTranslateRichMessageRequestTypeID = 0xfa72139
 
 // Ensuring interfaces in compile-time for MessagesTranslateRichMessageRequest.
 var (
@@ -90,6 +94,9 @@ func (t *MessagesTranslateRichMessageRequest) Zero() bool {
 	if !(t.Tone == "") {
 		return false
 	}
+	if !(t.Ref == "") {
+		return false
+	}
 
 	return true
 }
@@ -110,6 +117,7 @@ func (t *MessagesTranslateRichMessageRequest) FillFrom(from interface {
 	GetText() (value []InputRichMessageClass, ok bool)
 	GetToLang() (value string)
 	GetTone() (value string, ok bool)
+	GetRef() (value string, ok bool)
 }) {
 	if val, ok := from.GetPeer(); ok {
 		t.Peer = val
@@ -126,6 +134,10 @@ func (t *MessagesTranslateRichMessageRequest) FillFrom(from interface {
 	t.ToLang = from.GetToLang()
 	if val, ok := from.GetTone(); ok {
 		t.Tone = val
+	}
+
+	if val, ok := from.GetRef(); ok {
+		t.Ref = val
 	}
 
 }
@@ -177,6 +189,11 @@ func (t *MessagesTranslateRichMessageRequest) TypeInfo() tdp.Type {
 			SchemaName: "tone",
 			Null:       !t.Flags.Has(2),
 		},
+		{
+			Name:       "Ref",
+			SchemaName: "ref",
+			Null:       !t.Flags.Has(3),
+		},
 	}
 	return typ
 }
@@ -195,12 +212,15 @@ func (t *MessagesTranslateRichMessageRequest) SetFlags() {
 	if !(t.Tone == "") {
 		t.Flags.Set(2)
 	}
+	if !(t.Ref == "") {
+		t.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (t *MessagesTranslateRichMessageRequest) Encode(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't encode messages.translateRichMessage#1a542004 as nil")
+		return fmt.Errorf("can't encode messages.translateRichMessage#fa72139 as nil")
 	}
 	b.PutID(MessagesTranslateRichMessageRequestTypeID)
 	return t.EncodeBare(b)
@@ -209,18 +229,18 @@ func (t *MessagesTranslateRichMessageRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (t *MessagesTranslateRichMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't encode messages.translateRichMessage#1a542004 as nil")
+		return fmt.Errorf("can't encode messages.translateRichMessage#fa72139 as nil")
 	}
 	t.SetFlags()
 	if err := t.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.translateRichMessage#1a542004: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.translateRichMessage#fa72139: field flags: %w", err)
 	}
 	if t.Flags.Has(0) {
 		if t.Peer == nil {
-			return fmt.Errorf("unable to encode messages.translateRichMessage#1a542004: field peer is nil")
+			return fmt.Errorf("unable to encode messages.translateRichMessage#fa72139: field peer is nil")
 		}
 		if err := t.Peer.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode messages.translateRichMessage#1a542004: field peer: %w", err)
+			return fmt.Errorf("unable to encode messages.translateRichMessage#fa72139: field peer: %w", err)
 		}
 	}
 	if t.Flags.Has(0) {
@@ -233,10 +253,10 @@ func (t *MessagesTranslateRichMessageRequest) EncodeBare(b *bin.Buffer) error {
 		b.PutVectorHeader(len(t.Text))
 		for idx, v := range t.Text {
 			if v == nil {
-				return fmt.Errorf("unable to encode messages.translateRichMessage#1a542004: field text element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode messages.translateRichMessage#fa72139: field text element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode messages.translateRichMessage#1a542004: field text element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode messages.translateRichMessage#fa72139: field text element with index %d: %w", idx, err)
 			}
 		}
 	}
@@ -244,16 +264,19 @@ func (t *MessagesTranslateRichMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if t.Flags.Has(2) {
 		b.PutString(t.Tone)
 	}
+	if t.Flags.Has(3) {
+		b.PutString(t.Ref)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (t *MessagesTranslateRichMessageRequest) Decode(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't decode messages.translateRichMessage#1a542004 to nil")
+		return fmt.Errorf("can't decode messages.translateRichMessage#fa72139 to nil")
 	}
 	if err := b.ConsumeID(MessagesTranslateRichMessageRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: %w", err)
+		return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: %w", err)
 	}
 	return t.DecodeBare(b)
 }
@@ -261,24 +284,24 @@ func (t *MessagesTranslateRichMessageRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (t *MessagesTranslateRichMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't decode messages.translateRichMessage#1a542004 to nil")
+		return fmt.Errorf("can't decode messages.translateRichMessage#fa72139 to nil")
 	}
 	{
 		if err := t.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field flags: %w", err)
 		}
 	}
 	if t.Flags.Has(0) {
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field peer: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field peer: %w", err)
 		}
 		t.Peer = value
 	}
 	if t.Flags.Has(0) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field id: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field id: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -287,7 +310,7 @@ func (t *MessagesTranslateRichMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := b.Int()
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field id: %w", err)
+				return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field id: %w", err)
 			}
 			t.ID = append(t.ID, value)
 		}
@@ -295,7 +318,7 @@ func (t *MessagesTranslateRichMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if t.Flags.Has(1) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field text: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field text: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -304,7 +327,7 @@ func (t *MessagesTranslateRichMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeInputRichMessage(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field text: %w", err)
+				return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field text: %w", err)
 			}
 			t.Text = append(t.Text, value)
 		}
@@ -312,16 +335,23 @@ func (t *MessagesTranslateRichMessageRequest) DecodeBare(b *bin.Buffer) error {
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field to_lang: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field to_lang: %w", err)
 		}
 		t.ToLang = value
 	}
 	if t.Flags.Has(2) {
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.translateRichMessage#1a542004: field tone: %w", err)
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field tone: %w", err)
 		}
 		t.Tone = value
+	}
+	if t.Flags.Has(3) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.translateRichMessage#fa72139: field ref: %w", err)
+		}
+		t.Ref = value
 	}
 	return nil
 }
@@ -406,6 +436,24 @@ func (t *MessagesTranslateRichMessageRequest) GetTone() (value string, ok bool) 
 	return t.Tone, true
 }
 
+// SetRef sets value of Ref conditional field.
+func (t *MessagesTranslateRichMessageRequest) SetRef(value string) {
+	t.Flags.Set(3)
+	t.Ref = value
+}
+
+// GetRef returns value of Ref conditional field and
+// boolean which is true if field was set.
+func (t *MessagesTranslateRichMessageRequest) GetRef() (value string, ok bool) {
+	if t == nil {
+		return
+	}
+	if !t.Flags.Has(3) {
+		return value, false
+	}
+	return t.Ref, true
+}
+
 // MapText returns field Text wrapped in InputRichMessageClassArray helper.
 func (t *MessagesTranslateRichMessageRequest) MapText() (value InputRichMessageClassArray, ok bool) {
 	if !t.Flags.Has(1) {
@@ -414,7 +462,7 @@ func (t *MessagesTranslateRichMessageRequest) MapText() (value InputRichMessageC
 	return InputRichMessageClassArray(t.Text), true
 }
 
-// MessagesTranslateRichMessage invokes method messages.translateRichMessage#1a542004 returning error if any.
+// MessagesTranslateRichMessage invokes method messages.translateRichMessage#fa72139 returning error if any.
 //
 // See https://core.telegram.org/method/messages.translateRichMessage for reference.
 func (c *Client) MessagesTranslateRichMessage(ctx context.Context, request *MessagesTranslateRichMessageRequest) (*MessagesTranslatedRichMessage, error) {

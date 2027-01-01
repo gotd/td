@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// EphemeralSendMessageRequest represents TL type `ephemeral.sendMessage#ba8d5f35`.
+// EphemeralSendMessageRequest represents TL type `ephemeral.sendMessage#f3d2c453`.
 //
 // See https://core.telegram.org/method/ephemeral.sendMessage for reference.
 type EphemeralSendMessageRequest struct {
@@ -45,6 +45,8 @@ type EphemeralSendMessageRequest struct {
 	Anchor bool
 	// Noforwards field of EphemeralSendMessageRequest.
 	Noforwards bool
+	// Transcribed field of EphemeralSendMessageRequest.
+	Transcribed bool
 	// Peer field of EphemeralSendMessageRequest.
 	//
 	// Use SetPeer and GetPeer helpers.
@@ -57,6 +59,10 @@ type EphemeralSendMessageRequest struct {
 	QueryID int64
 	// Message field of EphemeralSendMessageRequest.
 	Message string
+	// TranscriptionTimestamps field of EphemeralSendMessageRequest.
+	//
+	// Use SetTranscriptionTimestamps and GetTranscriptionTimestamps helpers.
+	TranscriptionTimestamps []TranscriptionTimestamp
 	// Entities field of EphemeralSendMessageRequest.
 	//
 	// Use SetEntities and GetEntities helpers.
@@ -82,7 +88,7 @@ type EphemeralSendMessageRequest struct {
 }
 
 // EphemeralSendMessageRequestTypeID is TL type id of EphemeralSendMessageRequest.
-const EphemeralSendMessageRequestTypeID = 0xba8d5f35
+const EphemeralSendMessageRequestTypeID = 0xf3d2c453
 
 // Ensuring interfaces in compile-time for EphemeralSendMessageRequest.
 var (
@@ -111,6 +117,9 @@ func (s *EphemeralSendMessageRequest) Zero() bool {
 	if !(s.Noforwards == false) {
 		return false
 	}
+	if !(s.Transcribed == false) {
+		return false
+	}
 	if !(s.Peer == nil) {
 		return false
 	}
@@ -121,6 +130,9 @@ func (s *EphemeralSendMessageRequest) Zero() bool {
 		return false
 	}
 	if !(s.Message == "") {
+		return false
+	}
+	if !(s.TranscriptionTimestamps == nil) {
 		return false
 	}
 	if !(s.Entities == nil) {
@@ -160,10 +172,12 @@ func (s *EphemeralSendMessageRequest) FillFrom(from interface {
 	GetWelcome() (value bool)
 	GetAnchor() (value bool)
 	GetNoforwards() (value bool)
+	GetTranscribed() (value bool)
 	GetPeer() (value InputPeerClass, ok bool)
 	GetReceiverID() (value InputUserClass)
 	GetQueryID() (value int64, ok bool)
 	GetMessage() (value string)
+	GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool)
 	GetEntities() (value []MessageEntityClass, ok bool)
 	GetMedia() (value InputMediaClass, ok bool)
 	GetReplyMarkup() (value ReplyMarkupClass, ok bool)
@@ -175,6 +189,7 @@ func (s *EphemeralSendMessageRequest) FillFrom(from interface {
 	s.Welcome = from.GetWelcome()
 	s.Anchor = from.GetAnchor()
 	s.Noforwards = from.GetNoforwards()
+	s.Transcribed = from.GetTranscribed()
 	if val, ok := from.GetPeer(); ok {
 		s.Peer = val
 	}
@@ -185,6 +200,10 @@ func (s *EphemeralSendMessageRequest) FillFrom(from interface {
 	}
 
 	s.Message = from.GetMessage()
+	if val, ok := from.GetTranscriptionTimestamps(); ok {
+		s.TranscriptionTimestamps = val
+	}
+
 	if val, ok := from.GetEntities(); ok {
 		s.Entities = val
 	}
@@ -252,6 +271,11 @@ func (s *EphemeralSendMessageRequest) TypeInfo() tdp.Type {
 			Null:       !s.Flags.Has(10),
 		},
 		{
+			Name:       "Transcribed",
+			SchemaName: "transcribed",
+			Null:       !s.Flags.Has(11),
+		},
+		{
 			Name:       "Peer",
 			SchemaName: "peer",
 			Null:       !s.Flags.Has(8),
@@ -268,6 +292,11 @@ func (s *EphemeralSendMessageRequest) TypeInfo() tdp.Type {
 		{
 			Name:       "Message",
 			SchemaName: "message",
+		},
+		{
+			Name:       "TranscriptionTimestamps",
+			SchemaName: "transcription_timestamps",
+			Null:       !s.Flags.Has(12),
 		},
 		{
 			Name:       "Entities",
@@ -316,11 +345,17 @@ func (s *EphemeralSendMessageRequest) SetFlags() {
 	if !(s.Noforwards == false) {
 		s.Flags.Set(10)
 	}
+	if !(s.Transcribed == false) {
+		s.Flags.Set(11)
+	}
 	if !(s.Peer == nil) {
 		s.Flags.Set(8)
 	}
 	if !(s.QueryID == 0) {
 		s.Flags.Set(0)
+	}
+	if !(s.TranscriptionTimestamps == nil) {
+		s.Flags.Set(12)
 	}
 	if !(s.Entities == nil) {
 		s.Flags.Set(1)
@@ -342,7 +377,7 @@ func (s *EphemeralSendMessageRequest) SetFlags() {
 // Encode implements bin.Encoder.
 func (s *EphemeralSendMessageRequest) Encode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode ephemeral.sendMessage#ba8d5f35 as nil")
+		return fmt.Errorf("can't encode ephemeral.sendMessage#f3d2c453 as nil")
 	}
 	b.PutID(EphemeralSendMessageRequestTypeID)
 	return s.EncodeBare(b)
@@ -351,72 +386,80 @@ func (s *EphemeralSendMessageRequest) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (s *EphemeralSendMessageRequest) EncodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't encode ephemeral.sendMessage#ba8d5f35 as nil")
+		return fmt.Errorf("can't encode ephemeral.sendMessage#f3d2c453 as nil")
 	}
 	s.SetFlags()
 	if err := s.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field flags: %w", err)
+		return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field flags: %w", err)
 	}
 	if s.Flags.Has(8) {
 		if s.Peer == nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field peer is nil")
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field peer is nil")
 		}
 		if err := s.Peer.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field peer: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field peer: %w", err)
 		}
 	}
 	if s.ReceiverID == nil {
-		return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field receiver_id is nil")
+		return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field receiver_id is nil")
 	}
 	if err := s.ReceiverID.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field receiver_id: %w", err)
+		return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field receiver_id: %w", err)
 	}
 	if s.Flags.Has(0) {
 		b.PutLong(s.QueryID)
 	}
 	b.PutString(s.Message)
+	if s.Flags.Has(12) {
+		b.PutVectorHeader(len(s.TranscriptionTimestamps))
+		for idx, v := range s.TranscriptionTimestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field transcription_timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	if s.Flags.Has(1) {
 		b.PutVectorHeader(len(s.Entities))
 		for idx, v := range s.Entities {
 			if v == nil {
-				return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field entities element with index %d is nil", idx)
+				return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field entities element with index %d is nil", idx)
 			}
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field entities element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field entities element with index %d: %w", idx, err)
 			}
 		}
 	}
 	if s.Flags.Has(2) {
 		if s.Media == nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field media is nil")
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field media is nil")
 		}
 		if err := s.Media.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field media: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field media: %w", err)
 		}
 	}
 	if s.Flags.Has(3) {
 		if s.ReplyMarkup == nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field reply_markup is nil")
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field reply_markup is nil")
 		}
 		if err := s.ReplyMarkup.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field reply_markup: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field reply_markup: %w", err)
 		}
 	}
 	if s.Flags.Has(4) {
 		if s.RichMessage == nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field rich_message is nil")
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field rich_message is nil")
 		}
 		if err := s.RichMessage.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field rich_message: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field rich_message: %w", err)
 		}
 	}
 	b.PutLong(s.RandomID)
 	if s.Flags.Has(5) {
 		if s.ReplyTo == nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field reply_to is nil")
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field reply_to is nil")
 		}
 		if err := s.ReplyTo.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode ephemeral.sendMessage#ba8d5f35: field reply_to: %w", err)
+			return fmt.Errorf("unable to encode ephemeral.sendMessage#f3d2c453: field reply_to: %w", err)
 		}
 	}
 	return nil
@@ -425,10 +468,10 @@ func (s *EphemeralSendMessageRequest) EncodeBare(b *bin.Buffer) error {
 // Decode implements bin.Decoder.
 func (s *EphemeralSendMessageRequest) Decode(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode ephemeral.sendMessage#ba8d5f35 to nil")
+		return fmt.Errorf("can't decode ephemeral.sendMessage#f3d2c453 to nil")
 	}
 	if err := b.ConsumeID(EphemeralSendMessageRequestTypeID); err != nil {
-		return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: %w", err)
+		return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: %w", err)
 	}
 	return s.DecodeBare(b)
 }
@@ -436,49 +479,67 @@ func (s *EphemeralSendMessageRequest) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (s *EphemeralSendMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if s == nil {
-		return fmt.Errorf("can't decode ephemeral.sendMessage#ba8d5f35 to nil")
+		return fmt.Errorf("can't decode ephemeral.sendMessage#f3d2c453 to nil")
 	}
 	{
 		if err := s.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field flags: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field flags: %w", err)
 		}
 	}
 	s.InvertMedia = s.Flags.Has(6)
 	s.Welcome = s.Flags.Has(7)
 	s.Anchor = s.Flags.Has(9)
 	s.Noforwards = s.Flags.Has(10)
+	s.Transcribed = s.Flags.Has(11)
 	if s.Flags.Has(8) {
 		value, err := DecodeInputPeer(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field peer: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field peer: %w", err)
 		}
 		s.Peer = value
 	}
 	{
 		value, err := DecodeInputUser(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field receiver_id: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field receiver_id: %w", err)
 		}
 		s.ReceiverID = value
 	}
 	if s.Flags.Has(0) {
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field query_id: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field query_id: %w", err)
 		}
 		s.QueryID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field message: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field message: %w", err)
 		}
 		s.Message = value
+	}
+	if s.Flags.Has(12) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field transcription_timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			s.TranscriptionTimestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field transcription_timestamps: %w", err)
+			}
+			s.TranscriptionTimestamps = append(s.TranscriptionTimestamps, value)
+		}
 	}
 	if s.Flags.Has(1) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field entities: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field entities: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -487,7 +548,7 @@ func (s *EphemeralSendMessageRequest) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			value, err := DecodeMessageEntity(b)
 			if err != nil {
-				return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field entities: %w", err)
+				return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field entities: %w", err)
 			}
 			s.Entities = append(s.Entities, value)
 		}
@@ -495,35 +556,35 @@ func (s *EphemeralSendMessageRequest) DecodeBare(b *bin.Buffer) error {
 	if s.Flags.Has(2) {
 		value, err := DecodeInputMedia(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field media: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field media: %w", err)
 		}
 		s.Media = value
 	}
 	if s.Flags.Has(3) {
 		value, err := DecodeReplyMarkup(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field reply_markup: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field reply_markup: %w", err)
 		}
 		s.ReplyMarkup = value
 	}
 	if s.Flags.Has(4) {
 		value, err := DecodeInputRichMessage(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field rich_message: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field rich_message: %w", err)
 		}
 		s.RichMessage = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field random_id: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field random_id: %w", err)
 		}
 		s.RandomID = value
 	}
 	if s.Flags.Has(5) {
 		value, err := DecodeInputReplyTo(b)
 		if err != nil {
-			return fmt.Errorf("unable to decode ephemeral.sendMessage#ba8d5f35: field reply_to: %w", err)
+			return fmt.Errorf("unable to decode ephemeral.sendMessage#f3d2c453: field reply_to: %w", err)
 		}
 		s.ReplyTo = value
 	}
@@ -606,6 +667,25 @@ func (s *EphemeralSendMessageRequest) GetNoforwards() (value bool) {
 	return s.Flags.Has(10)
 }
 
+// SetTranscribed sets value of Transcribed conditional field.
+func (s *EphemeralSendMessageRequest) SetTranscribed(value bool) {
+	if value {
+		s.Flags.Set(11)
+		s.Transcribed = true
+	} else {
+		s.Flags.Unset(11)
+		s.Transcribed = false
+	}
+}
+
+// GetTranscribed returns value of Transcribed conditional field.
+func (s *EphemeralSendMessageRequest) GetTranscribed() (value bool) {
+	if s == nil {
+		return
+	}
+	return s.Flags.Has(11)
+}
+
 // SetPeer sets value of Peer conditional field.
 func (s *EphemeralSendMessageRequest) SetPeer(value InputPeerClass) {
 	s.Flags.Set(8)
@@ -656,6 +736,24 @@ func (s *EphemeralSendMessageRequest) GetMessage() (value string) {
 		return
 	}
 	return s.Message
+}
+
+// SetTranscriptionTimestamps sets value of TranscriptionTimestamps conditional field.
+func (s *EphemeralSendMessageRequest) SetTranscriptionTimestamps(value []TranscriptionTimestamp) {
+	s.Flags.Set(12)
+	s.TranscriptionTimestamps = value
+}
+
+// GetTranscriptionTimestamps returns value of TranscriptionTimestamps conditional field and
+// boolean which is true if field was set.
+func (s *EphemeralSendMessageRequest) GetTranscriptionTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if s == nil {
+		return
+	}
+	if !s.Flags.Has(12) {
+		return value, false
+	}
+	return s.TranscriptionTimestamps, true
 }
 
 // SetEntities sets value of Entities conditional field.
@@ -764,7 +862,7 @@ func (s *EphemeralSendMessageRequest) MapEntities() (value MessageEntityClassArr
 	return MessageEntityClassArray(s.Entities), true
 }
 
-// EphemeralSendMessage invokes method ephemeral.sendMessage#ba8d5f35 returning error if any.
+// EphemeralSendMessage invokes method ephemeral.sendMessage#f3d2c453 returning error if any.
 //
 // See https://core.telegram.org/method/ephemeral.sendMessage for reference.
 func (c *Client) EphemeralSendMessage(ctx context.Context, request *EphemeralSendMessageRequest) (UpdatesClass, error) {

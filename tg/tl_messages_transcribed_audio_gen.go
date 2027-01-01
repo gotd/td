@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// MessagesTranscribedAudio represents TL type `messages.transcribedAudio#cfb9d957`.
+// MessagesTranscribedAudio represents TL type `messages.transcribedAudio#1f38da69`.
 // Transcribed text from a voice message »¹
 //
 // Links:
@@ -73,10 +73,14 @@ type MessagesTranscribedAudio struct {
 	//
 	// Use SetTrialRemainsUntilDate and GetTrialRemainsUntilDate helpers.
 	TrialRemainsUntilDate int
+	// Timestamps field of MessagesTranscribedAudio.
+	//
+	// Use SetTimestamps and GetTimestamps helpers.
+	Timestamps []TranscriptionTimestamp
 }
 
 // MessagesTranscribedAudioTypeID is TL type id of MessagesTranscribedAudio.
-const MessagesTranscribedAudioTypeID = 0xcfb9d957
+const MessagesTranscribedAudioTypeID = 0x1f38da69
 
 // Ensuring interfaces in compile-time for MessagesTranscribedAudio.
 var (
@@ -108,6 +112,9 @@ func (t *MessagesTranscribedAudio) Zero() bool {
 	if !(t.TrialRemainsUntilDate == 0) {
 		return false
 	}
+	if !(t.Timestamps == nil) {
+		return false
+	}
 
 	return true
 }
@@ -128,6 +135,7 @@ func (t *MessagesTranscribedAudio) FillFrom(from interface {
 	GetText() (value string)
 	GetTrialRemainsNum() (value int, ok bool)
 	GetTrialRemainsUntilDate() (value int, ok bool)
+	GetTimestamps() (value []TranscriptionTimestamp, ok bool)
 }) {
 	t.Pending = from.GetPending()
 	t.TranscriptionID = from.GetTranscriptionID()
@@ -138,6 +146,10 @@ func (t *MessagesTranscribedAudio) FillFrom(from interface {
 
 	if val, ok := from.GetTrialRemainsUntilDate(); ok {
 		t.TrialRemainsUntilDate = val
+	}
+
+	if val, ok := from.GetTimestamps(); ok {
+		t.Timestamps = val
 	}
 
 }
@@ -188,6 +200,11 @@ func (t *MessagesTranscribedAudio) TypeInfo() tdp.Type {
 			SchemaName: "trial_remains_until_date",
 			Null:       !t.Flags.Has(1),
 		},
+		{
+			Name:       "Timestamps",
+			SchemaName: "timestamps",
+			Null:       !t.Flags.Has(2),
+		},
 	}
 	return typ
 }
@@ -203,12 +220,15 @@ func (t *MessagesTranscribedAudio) SetFlags() {
 	if !(t.TrialRemainsUntilDate == 0) {
 		t.Flags.Set(1)
 	}
+	if !(t.Timestamps == nil) {
+		t.Flags.Set(2)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (t *MessagesTranscribedAudio) Encode(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't encode messages.transcribedAudio#cfb9d957 as nil")
+		return fmt.Errorf("can't encode messages.transcribedAudio#1f38da69 as nil")
 	}
 	b.PutID(MessagesTranscribedAudioTypeID)
 	return t.EncodeBare(b)
@@ -217,11 +237,11 @@ func (t *MessagesTranscribedAudio) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (t *MessagesTranscribedAudio) EncodeBare(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't encode messages.transcribedAudio#cfb9d957 as nil")
+		return fmt.Errorf("can't encode messages.transcribedAudio#1f38da69 as nil")
 	}
 	t.SetFlags()
 	if err := t.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode messages.transcribedAudio#cfb9d957: field flags: %w", err)
+		return fmt.Errorf("unable to encode messages.transcribedAudio#1f38da69: field flags: %w", err)
 	}
 	b.PutLong(t.TranscriptionID)
 	b.PutString(t.Text)
@@ -231,16 +251,24 @@ func (t *MessagesTranscribedAudio) EncodeBare(b *bin.Buffer) error {
 	if t.Flags.Has(1) {
 		b.PutInt(t.TrialRemainsUntilDate)
 	}
+	if t.Flags.Has(2) {
+		b.PutVectorHeader(len(t.Timestamps))
+		for idx, v := range t.Timestamps {
+			if err := v.Encode(b); err != nil {
+				return fmt.Errorf("unable to encode messages.transcribedAudio#1f38da69: field timestamps element with index %d: %w", idx, err)
+			}
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (t *MessagesTranscribedAudio) Decode(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't decode messages.transcribedAudio#cfb9d957 to nil")
+		return fmt.Errorf("can't decode messages.transcribedAudio#1f38da69 to nil")
 	}
 	if err := b.ConsumeID(MessagesTranscribedAudioTypeID); err != nil {
-		return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: %w", err)
+		return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: %w", err)
 	}
 	return t.DecodeBare(b)
 }
@@ -248,41 +276,58 @@ func (t *MessagesTranscribedAudio) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (t *MessagesTranscribedAudio) DecodeBare(b *bin.Buffer) error {
 	if t == nil {
-		return fmt.Errorf("can't decode messages.transcribedAudio#cfb9d957 to nil")
+		return fmt.Errorf("can't decode messages.transcribedAudio#1f38da69 to nil")
 	}
 	{
 		if err := t.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: field flags: %w", err)
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field flags: %w", err)
 		}
 	}
 	t.Pending = t.Flags.Has(0)
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: field transcription_id: %w", err)
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field transcription_id: %w", err)
 		}
 		t.TranscriptionID = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: field text: %w", err)
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field text: %w", err)
 		}
 		t.Text = value
 	}
 	if t.Flags.Has(1) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: field trial_remains_num: %w", err)
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field trial_remains_num: %w", err)
 		}
 		t.TrialRemainsNum = value
 	}
 	if t.Flags.Has(1) {
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode messages.transcribedAudio#cfb9d957: field trial_remains_until_date: %w", err)
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field trial_remains_until_date: %w", err)
 		}
 		t.TrialRemainsUntilDate = value
+	}
+	if t.Flags.Has(2) {
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field timestamps: %w", err)
+		}
+
+		if headerLen > 0 {
+			t.Timestamps = make([]TranscriptionTimestamp, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			var value TranscriptionTimestamp
+			if err := value.Decode(b); err != nil {
+				return fmt.Errorf("unable to decode messages.transcribedAudio#1f38da69: field timestamps: %w", err)
+			}
+			t.Timestamps = append(t.Timestamps, value)
+		}
 	}
 	return nil
 }
@@ -356,4 +401,22 @@ func (t *MessagesTranscribedAudio) GetTrialRemainsUntilDate() (value int, ok boo
 		return value, false
 	}
 	return t.TrialRemainsUntilDate, true
+}
+
+// SetTimestamps sets value of Timestamps conditional field.
+func (t *MessagesTranscribedAudio) SetTimestamps(value []TranscriptionTimestamp) {
+	t.Flags.Set(2)
+	t.Timestamps = value
+}
+
+// GetTimestamps returns value of Timestamps conditional field and
+// boolean which is true if field was set.
+func (t *MessagesTranscribedAudio) GetTimestamps() (value []TranscriptionTimestamp, ok bool) {
+	if t == nil {
+		return
+	}
+	if !t.Flags.Has(2) {
+		return value, false
+	}
+	return t.Timestamps, true
 }

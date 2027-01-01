@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// FragmentCollectibleInfo represents TL type `fragment.collectibleInfo#6ebdff91`.
+// FragmentCollectibleInfo represents TL type `fragment.collectibleInfo#6269af9f`.
 // Info about a fragment collectible¹.
 //
 // Links:
@@ -39,6 +39,24 @@ var (
 //
 // See https://core.telegram.org/constructor/fragment.collectibleInfo for reference.
 type FragmentCollectibleInfo struct {
+	// Flags field of FragmentCollectibleInfo.
+	Flags bin.Fields
+	// BotAllowed field of FragmentCollectibleInfo.
+	BotAllowed bool
+	// IsAssignedToMyWallet field of FragmentCollectibleInfo.
+	IsAssignedToMyWallet bool
+	// Backdrop field of FragmentCollectibleInfo.
+	//
+	// Use SetBackdrop and GetBackdrop helpers.
+	Backdrop ShareThemeBackdropOption
+	// AssignedTo field of FragmentCollectibleInfo.
+	//
+	// Use SetAssignedTo and GetAssignedTo helpers.
+	AssignedTo PeerClass
+	// OwnerAddress field of FragmentCollectibleInfo.
+	//
+	// Use SetOwnerAddress and GetOwnerAddress helpers.
+	OwnerAddress string
 	// Purchase date (unixtime)
 	PurchaseDate int
 	// Three-letter ISO 4217 currency¹ code for amount
@@ -63,10 +81,14 @@ type FragmentCollectibleInfo struct {
 	// Links:
 	//  1) https://fragment.com
 	URL string
+	// Chats field of FragmentCollectibleInfo.
+	Chats []ChatClass
+	// Users field of FragmentCollectibleInfo.
+	Users []UserClass
 }
 
 // FragmentCollectibleInfoTypeID is TL type id of FragmentCollectibleInfo.
-const FragmentCollectibleInfoTypeID = 0x6ebdff91
+const FragmentCollectibleInfoTypeID = 0x6269af9f
 
 // Ensuring interfaces in compile-time for FragmentCollectibleInfo.
 var (
@@ -79,6 +101,24 @@ var (
 func (c *FragmentCollectibleInfo) Zero() bool {
 	if c == nil {
 		return true
+	}
+	if !(c.Flags.Zero()) {
+		return false
+	}
+	if !(c.BotAllowed == false) {
+		return false
+	}
+	if !(c.IsAssignedToMyWallet == false) {
+		return false
+	}
+	if !(c.Backdrop.Zero()) {
+		return false
+	}
+	if !(c.AssignedTo == nil) {
+		return false
+	}
+	if !(c.OwnerAddress == "") {
+		return false
 	}
 	if !(c.PurchaseDate == 0) {
 		return false
@@ -98,6 +138,12 @@ func (c *FragmentCollectibleInfo) Zero() bool {
 	if !(c.URL == "") {
 		return false
 	}
+	if !(c.Chats == nil) {
+		return false
+	}
+	if !(c.Users == nil) {
+		return false
+	}
 
 	return true
 }
@@ -113,19 +159,42 @@ func (c *FragmentCollectibleInfo) String() string {
 
 // FillFrom fills FragmentCollectibleInfo from given interface.
 func (c *FragmentCollectibleInfo) FillFrom(from interface {
+	GetBotAllowed() (value bool)
+	GetIsAssignedToMyWallet() (value bool)
+	GetBackdrop() (value ShareThemeBackdropOption, ok bool)
+	GetAssignedTo() (value PeerClass, ok bool)
+	GetOwnerAddress() (value string, ok bool)
 	GetPurchaseDate() (value int)
 	GetCurrency() (value string)
 	GetAmount() (value int64)
 	GetCryptoCurrency() (value string)
 	GetCryptoAmount() (value int64)
 	GetURL() (value string)
+	GetChats() (value []ChatClass)
+	GetUsers() (value []UserClass)
 }) {
+	c.BotAllowed = from.GetBotAllowed()
+	c.IsAssignedToMyWallet = from.GetIsAssignedToMyWallet()
+	if val, ok := from.GetBackdrop(); ok {
+		c.Backdrop = val
+	}
+
+	if val, ok := from.GetAssignedTo(); ok {
+		c.AssignedTo = val
+	}
+
+	if val, ok := from.GetOwnerAddress(); ok {
+		c.OwnerAddress = val
+	}
+
 	c.PurchaseDate = from.GetPurchaseDate()
 	c.Currency = from.GetCurrency()
 	c.Amount = from.GetAmount()
 	c.CryptoCurrency = from.GetCryptoCurrency()
 	c.CryptoAmount = from.GetCryptoAmount()
 	c.URL = from.GetURL()
+	c.Chats = from.GetChats()
+	c.Users = from.GetUsers()
 }
 
 // TypeID returns type id in TL schema.
@@ -152,6 +221,31 @@ func (c *FragmentCollectibleInfo) TypeInfo() tdp.Type {
 	}
 	typ.Fields = []tdp.Field{
 		{
+			Name:       "BotAllowed",
+			SchemaName: "bot_allowed",
+			Null:       !c.Flags.Has(0),
+		},
+		{
+			Name:       "IsAssignedToMyWallet",
+			SchemaName: "is_assigned_to_my_wallet",
+			Null:       !c.Flags.Has(4),
+		},
+		{
+			Name:       "Backdrop",
+			SchemaName: "backdrop",
+			Null:       !c.Flags.Has(1),
+		},
+		{
+			Name:       "AssignedTo",
+			SchemaName: "assigned_to",
+			Null:       !c.Flags.Has(2),
+		},
+		{
+			Name:       "OwnerAddress",
+			SchemaName: "owner_address",
+			Null:       !c.Flags.Has(3),
+		},
+		{
 			Name:       "PurchaseDate",
 			SchemaName: "purchase_date",
 		},
@@ -175,14 +269,41 @@ func (c *FragmentCollectibleInfo) TypeInfo() tdp.Type {
 			Name:       "URL",
 			SchemaName: "url",
 		},
+		{
+			Name:       "Chats",
+			SchemaName: "chats",
+		},
+		{
+			Name:       "Users",
+			SchemaName: "users",
+		},
 	}
 	return typ
+}
+
+// SetFlags sets flags for non-zero fields.
+func (c *FragmentCollectibleInfo) SetFlags() {
+	if !(c.BotAllowed == false) {
+		c.Flags.Set(0)
+	}
+	if !(c.IsAssignedToMyWallet == false) {
+		c.Flags.Set(4)
+	}
+	if !(c.Backdrop.Zero()) {
+		c.Flags.Set(1)
+	}
+	if !(c.AssignedTo == nil) {
+		c.Flags.Set(2)
+	}
+	if !(c.OwnerAddress == "") {
+		c.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (c *FragmentCollectibleInfo) Encode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode fragment.collectibleInfo#6ebdff91 as nil")
+		return fmt.Errorf("can't encode fragment.collectibleInfo#6269af9f as nil")
 	}
 	b.PutID(FragmentCollectibleInfoTypeID)
 	return c.EncodeBare(b)
@@ -191,7 +312,27 @@ func (c *FragmentCollectibleInfo) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (c *FragmentCollectibleInfo) EncodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode fragment.collectibleInfo#6ebdff91 as nil")
+		return fmt.Errorf("can't encode fragment.collectibleInfo#6269af9f as nil")
+	}
+	c.SetFlags()
+	if err := c.Flags.Encode(b); err != nil {
+		return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field flags: %w", err)
+	}
+	if c.Flags.Has(1) {
+		if err := c.Backdrop.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field backdrop: %w", err)
+		}
+	}
+	if c.Flags.Has(2) {
+		if c.AssignedTo == nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field assigned_to is nil")
+		}
+		if err := c.AssignedTo.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field assigned_to: %w", err)
+		}
+	}
+	if c.Flags.Has(3) {
+		b.PutString(c.OwnerAddress)
 	}
 	b.PutInt(c.PurchaseDate)
 	b.PutString(c.Currency)
@@ -199,16 +340,34 @@ func (c *FragmentCollectibleInfo) EncodeBare(b *bin.Buffer) error {
 	b.PutString(c.CryptoCurrency)
 	b.PutLong(c.CryptoAmount)
 	b.PutString(c.URL)
+	b.PutVectorHeader(len(c.Chats))
+	for idx, v := range c.Chats {
+		if v == nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field chats element with index %d is nil", idx)
+		}
+		if err := v.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field chats element with index %d: %w", idx, err)
+		}
+	}
+	b.PutVectorHeader(len(c.Users))
+	for idx, v := range c.Users {
+		if v == nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field users element with index %d is nil", idx)
+		}
+		if err := v.Encode(b); err != nil {
+			return fmt.Errorf("unable to encode fragment.collectibleInfo#6269af9f: field users element with index %d: %w", idx, err)
+		}
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (c *FragmentCollectibleInfo) Decode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode fragment.collectibleInfo#6ebdff91 to nil")
+		return fmt.Errorf("can't decode fragment.collectibleInfo#6269af9f to nil")
 	}
 	if err := b.ConsumeID(FragmentCollectibleInfoTypeID); err != nil {
-		return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: %w", err)
+		return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: %w", err)
 	}
 	return c.DecodeBare(b)
 }
@@ -216,51 +375,203 @@ func (c *FragmentCollectibleInfo) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (c *FragmentCollectibleInfo) DecodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode fragment.collectibleInfo#6ebdff91 to nil")
+		return fmt.Errorf("can't decode fragment.collectibleInfo#6269af9f to nil")
+	}
+	{
+		if err := c.Flags.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field flags: %w", err)
+		}
+	}
+	c.BotAllowed = c.Flags.Has(0)
+	c.IsAssignedToMyWallet = c.Flags.Has(4)
+	if c.Flags.Has(1) {
+		if err := c.Backdrop.Decode(b); err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field backdrop: %w", err)
+		}
+	}
+	if c.Flags.Has(2) {
+		value, err := DecodePeer(b)
+		if err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field assigned_to: %w", err)
+		}
+		c.AssignedTo = value
+	}
+	if c.Flags.Has(3) {
+		value, err := b.String()
+		if err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field owner_address: %w", err)
+		}
+		c.OwnerAddress = value
 	}
 	{
 		value, err := b.Int()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field purchase_date: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field purchase_date: %w", err)
 		}
 		c.PurchaseDate = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field currency: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field currency: %w", err)
 		}
 		c.Currency = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field amount: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field amount: %w", err)
 		}
 		c.Amount = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field crypto_currency: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field crypto_currency: %w", err)
 		}
 		c.CryptoCurrency = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field crypto_amount: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field crypto_amount: %w", err)
 		}
 		c.CryptoAmount = value
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode fragment.collectibleInfo#6ebdff91: field url: %w", err)
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field url: %w", err)
 		}
 		c.URL = value
 	}
+	{
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field chats: %w", err)
+		}
+
+		if headerLen > 0 {
+			c.Chats = make([]ChatClass, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			value, err := DecodeChat(b)
+			if err != nil {
+				return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field chats: %w", err)
+			}
+			c.Chats = append(c.Chats, value)
+		}
+	}
+	{
+		headerLen, err := b.VectorHeader()
+		if err != nil {
+			return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field users: %w", err)
+		}
+
+		if headerLen > 0 {
+			c.Users = make([]UserClass, 0, headerLen%bin.PreallocateLimit)
+		}
+		for idx := 0; idx < headerLen; idx++ {
+			value, err := DecodeUser(b)
+			if err != nil {
+				return fmt.Errorf("unable to decode fragment.collectibleInfo#6269af9f: field users: %w", err)
+			}
+			c.Users = append(c.Users, value)
+		}
+	}
 	return nil
+}
+
+// SetBotAllowed sets value of BotAllowed conditional field.
+func (c *FragmentCollectibleInfo) SetBotAllowed(value bool) {
+	if value {
+		c.Flags.Set(0)
+		c.BotAllowed = true
+	} else {
+		c.Flags.Unset(0)
+		c.BotAllowed = false
+	}
+}
+
+// GetBotAllowed returns value of BotAllowed conditional field.
+func (c *FragmentCollectibleInfo) GetBotAllowed() (value bool) {
+	if c == nil {
+		return
+	}
+	return c.Flags.Has(0)
+}
+
+// SetIsAssignedToMyWallet sets value of IsAssignedToMyWallet conditional field.
+func (c *FragmentCollectibleInfo) SetIsAssignedToMyWallet(value bool) {
+	if value {
+		c.Flags.Set(4)
+		c.IsAssignedToMyWallet = true
+	} else {
+		c.Flags.Unset(4)
+		c.IsAssignedToMyWallet = false
+	}
+}
+
+// GetIsAssignedToMyWallet returns value of IsAssignedToMyWallet conditional field.
+func (c *FragmentCollectibleInfo) GetIsAssignedToMyWallet() (value bool) {
+	if c == nil {
+		return
+	}
+	return c.Flags.Has(4)
+}
+
+// SetBackdrop sets value of Backdrop conditional field.
+func (c *FragmentCollectibleInfo) SetBackdrop(value ShareThemeBackdropOption) {
+	c.Flags.Set(1)
+	c.Backdrop = value
+}
+
+// GetBackdrop returns value of Backdrop conditional field and
+// boolean which is true if field was set.
+func (c *FragmentCollectibleInfo) GetBackdrop() (value ShareThemeBackdropOption, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(1) {
+		return value, false
+	}
+	return c.Backdrop, true
+}
+
+// SetAssignedTo sets value of AssignedTo conditional field.
+func (c *FragmentCollectibleInfo) SetAssignedTo(value PeerClass) {
+	c.Flags.Set(2)
+	c.AssignedTo = value
+}
+
+// GetAssignedTo returns value of AssignedTo conditional field and
+// boolean which is true if field was set.
+func (c *FragmentCollectibleInfo) GetAssignedTo() (value PeerClass, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(2) {
+		return value, false
+	}
+	return c.AssignedTo, true
+}
+
+// SetOwnerAddress sets value of OwnerAddress conditional field.
+func (c *FragmentCollectibleInfo) SetOwnerAddress(value string) {
+	c.Flags.Set(3)
+	c.OwnerAddress = value
+}
+
+// GetOwnerAddress returns value of OwnerAddress conditional field and
+// boolean which is true if field was set.
+func (c *FragmentCollectibleInfo) GetOwnerAddress() (value string, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(3) {
+		return value, false
+	}
+	return c.OwnerAddress, true
 }
 
 // GetPurchaseDate returns value of PurchaseDate field.
@@ -309,4 +620,30 @@ func (c *FragmentCollectibleInfo) GetURL() (value string) {
 		return
 	}
 	return c.URL
+}
+
+// GetChats returns value of Chats field.
+func (c *FragmentCollectibleInfo) GetChats() (value []ChatClass) {
+	if c == nil {
+		return
+	}
+	return c.Chats
+}
+
+// GetUsers returns value of Users field.
+func (c *FragmentCollectibleInfo) GetUsers() (value []UserClass) {
+	if c == nil {
+		return
+	}
+	return c.Users
+}
+
+// MapChats returns field Chats wrapped in ChatClassArray helper.
+func (c *FragmentCollectibleInfo) MapChats() (value ChatClassArray) {
+	return ChatClassArray(c.Chats)
+}
+
+// MapUsers returns field Users wrapped in UserClassArray helper.
+func (c *FragmentCollectibleInfo) MapUsers() (value UserClassArray) {
+	return UserClassArray(c.Users)
 }

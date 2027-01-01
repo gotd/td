@@ -31,7 +31,7 @@ var (
 	_ = tdjson.Encoder{}
 )
 
-// WalletCard represents TL type `wallet.card#8ed043b1`.
+// WalletCard represents TL type `wallet.card#20876ce1`.
 //
 // See https://core.telegram.org/constructor/wallet.card for reference.
 type WalletCard struct {
@@ -49,10 +49,18 @@ type WalletCard struct {
 	Address string
 	// Balance field of WalletCard.
 	Balance int64
+	// StakedBalance field of WalletCard.
+	//
+	// Use SetStakedBalance and GetStakedBalance helpers.
+	StakedBalance int64
+	// MonthlyProfit field of WalletCard.
+	//
+	// Use SetMonthlyProfit and GetMonthlyProfit helpers.
+	MonthlyProfit int64
 }
 
 // WalletCardTypeID is TL type id of WalletCard.
-const WalletCardTypeID = 0x8ed043b1
+const WalletCardTypeID = 0x20876ce1
 
 // Ensuring interfaces in compile-time for WalletCard.
 var (
@@ -81,6 +89,12 @@ func (c *WalletCard) Zero() bool {
 	if !(c.Balance == 0) {
 		return false
 	}
+	if !(c.StakedBalance == 0) {
+		return false
+	}
+	if !(c.MonthlyProfit == 0) {
+		return false
+	}
 
 	return true
 }
@@ -100,6 +114,8 @@ func (c *WalletCard) FillFrom(from interface {
 	GetBgNftItem() (value WalletNftItem, ok bool)
 	GetAddress() (value string)
 	GetBalance() (value int64)
+	GetStakedBalance() (value int64, ok bool)
+	GetMonthlyProfit() (value int64, ok bool)
 }) {
 	if val, ok := from.GetStickers(); ok {
 		c.Stickers = val
@@ -111,6 +127,14 @@ func (c *WalletCard) FillFrom(from interface {
 
 	c.Address = from.GetAddress()
 	c.Balance = from.GetBalance()
+	if val, ok := from.GetStakedBalance(); ok {
+		c.StakedBalance = val
+	}
+
+	if val, ok := from.GetMonthlyProfit(); ok {
+		c.MonthlyProfit = val
+	}
+
 }
 
 // TypeID returns type id in TL schema.
@@ -154,6 +178,16 @@ func (c *WalletCard) TypeInfo() tdp.Type {
 			Name:       "Balance",
 			SchemaName: "balance",
 		},
+		{
+			Name:       "StakedBalance",
+			SchemaName: "staked_balance",
+			Null:       !c.Flags.Has(2),
+		},
+		{
+			Name:       "MonthlyProfit",
+			SchemaName: "monthly_profit",
+			Null:       !c.Flags.Has(3),
+		},
 	}
 	return typ
 }
@@ -166,12 +200,18 @@ func (c *WalletCard) SetFlags() {
 	if !(c.BgNftItem.Zero()) {
 		c.Flags.Set(1)
 	}
+	if !(c.StakedBalance == 0) {
+		c.Flags.Set(2)
+	}
+	if !(c.MonthlyProfit == 0) {
+		c.Flags.Set(3)
+	}
 }
 
 // Encode implements bin.Encoder.
 func (c *WalletCard) Encode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode wallet.card#8ed043b1 as nil")
+		return fmt.Errorf("can't encode wallet.card#20876ce1 as nil")
 	}
 	b.PutID(WalletCardTypeID)
 	return c.EncodeBare(b)
@@ -180,37 +220,43 @@ func (c *WalletCard) Encode(b *bin.Buffer) error {
 // EncodeBare implements bin.BareEncoder.
 func (c *WalletCard) EncodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't encode wallet.card#8ed043b1 as nil")
+		return fmt.Errorf("can't encode wallet.card#20876ce1 as nil")
 	}
 	c.SetFlags()
 	if err := c.Flags.Encode(b); err != nil {
-		return fmt.Errorf("unable to encode wallet.card#8ed043b1: field flags: %w", err)
+		return fmt.Errorf("unable to encode wallet.card#20876ce1: field flags: %w", err)
 	}
 	if c.Flags.Has(0) {
 		b.PutVectorHeader(len(c.Stickers))
 		for idx, v := range c.Stickers {
 			if err := v.Encode(b); err != nil {
-				return fmt.Errorf("unable to encode wallet.card#8ed043b1: field stickers element with index %d: %w", idx, err)
+				return fmt.Errorf("unable to encode wallet.card#20876ce1: field stickers element with index %d: %w", idx, err)
 			}
 		}
 	}
 	if c.Flags.Has(1) {
 		if err := c.BgNftItem.Encode(b); err != nil {
-			return fmt.Errorf("unable to encode wallet.card#8ed043b1: field bg_nft_item: %w", err)
+			return fmt.Errorf("unable to encode wallet.card#20876ce1: field bg_nft_item: %w", err)
 		}
 	}
 	b.PutString(c.Address)
 	b.PutLong(c.Balance)
+	if c.Flags.Has(2) {
+		b.PutLong(c.StakedBalance)
+	}
+	if c.Flags.Has(3) {
+		b.PutLong(c.MonthlyProfit)
+	}
 	return nil
 }
 
 // Decode implements bin.Decoder.
 func (c *WalletCard) Decode(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode wallet.card#8ed043b1 to nil")
+		return fmt.Errorf("can't decode wallet.card#20876ce1 to nil")
 	}
 	if err := b.ConsumeID(WalletCardTypeID); err != nil {
-		return fmt.Errorf("unable to decode wallet.card#8ed043b1: %w", err)
+		return fmt.Errorf("unable to decode wallet.card#20876ce1: %w", err)
 	}
 	return c.DecodeBare(b)
 }
@@ -218,17 +264,17 @@ func (c *WalletCard) Decode(b *bin.Buffer) error {
 // DecodeBare implements bin.BareDecoder.
 func (c *WalletCard) DecodeBare(b *bin.Buffer) error {
 	if c == nil {
-		return fmt.Errorf("can't decode wallet.card#8ed043b1 to nil")
+		return fmt.Errorf("can't decode wallet.card#20876ce1 to nil")
 	}
 	{
 		if err := c.Flags.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode wallet.card#8ed043b1: field flags: %w", err)
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field flags: %w", err)
 		}
 	}
 	if c.Flags.Has(0) {
 		headerLen, err := b.VectorHeader()
 		if err != nil {
-			return fmt.Errorf("unable to decode wallet.card#8ed043b1: field stickers: %w", err)
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field stickers: %w", err)
 		}
 
 		if headerLen > 0 {
@@ -237,29 +283,43 @@ func (c *WalletCard) DecodeBare(b *bin.Buffer) error {
 		for idx := 0; idx < headerLen; idx++ {
 			var value WalletCardSticker
 			if err := value.Decode(b); err != nil {
-				return fmt.Errorf("unable to decode wallet.card#8ed043b1: field stickers: %w", err)
+				return fmt.Errorf("unable to decode wallet.card#20876ce1: field stickers: %w", err)
 			}
 			c.Stickers = append(c.Stickers, value)
 		}
 	}
 	if c.Flags.Has(1) {
 		if err := c.BgNftItem.Decode(b); err != nil {
-			return fmt.Errorf("unable to decode wallet.card#8ed043b1: field bg_nft_item: %w", err)
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field bg_nft_item: %w", err)
 		}
 	}
 	{
 		value, err := b.String()
 		if err != nil {
-			return fmt.Errorf("unable to decode wallet.card#8ed043b1: field address: %w", err)
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field address: %w", err)
 		}
 		c.Address = value
 	}
 	{
 		value, err := b.Long()
 		if err != nil {
-			return fmt.Errorf("unable to decode wallet.card#8ed043b1: field balance: %w", err)
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field balance: %w", err)
 		}
 		c.Balance = value
+	}
+	if c.Flags.Has(2) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field staked_balance: %w", err)
+		}
+		c.StakedBalance = value
+	}
+	if c.Flags.Has(3) {
+		value, err := b.Long()
+		if err != nil {
+			return fmt.Errorf("unable to decode wallet.card#20876ce1: field monthly_profit: %w", err)
+		}
+		c.MonthlyProfit = value
 	}
 	return nil
 }
@@ -314,4 +374,40 @@ func (c *WalletCard) GetBalance() (value int64) {
 		return
 	}
 	return c.Balance
+}
+
+// SetStakedBalance sets value of StakedBalance conditional field.
+func (c *WalletCard) SetStakedBalance(value int64) {
+	c.Flags.Set(2)
+	c.StakedBalance = value
+}
+
+// GetStakedBalance returns value of StakedBalance conditional field and
+// boolean which is true if field was set.
+func (c *WalletCard) GetStakedBalance() (value int64, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(2) {
+		return value, false
+	}
+	return c.StakedBalance, true
+}
+
+// SetMonthlyProfit sets value of MonthlyProfit conditional field.
+func (c *WalletCard) SetMonthlyProfit(value int64) {
+	c.Flags.Set(3)
+	c.MonthlyProfit = value
+}
+
+// GetMonthlyProfit returns value of MonthlyProfit conditional field and
+// boolean which is true if field was set.
+func (c *WalletCard) GetMonthlyProfit() (value int64, ok bool) {
+	if c == nil {
+		return
+	}
+	if !c.Flags.Has(3) {
+		return value, false
+	}
+	return c.MonthlyProfit, true
 }
