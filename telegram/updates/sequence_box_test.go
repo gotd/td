@@ -213,3 +213,58 @@ func TestSequenceBoxApplyPendingReentrant(t *testing.T) {
 	require.Equal(t, []update{{Value: 2, State: 9, Count: 1}}, box.pending)
 	require.Equal(t, 6, box.State())
 }
+
+// An update with a pts but no pts_count, such as updateReadChannelInbox, takes
+// no place in the sequence. When it arrives ahead of the message it covers, it
+// waits on the gap; the difference then brings the message and sets the state
+// to exactly the update's pts. The update is still due, not delivered by the
+// difference, so it must be applied rather than dropped.
+func TestSequenceBoxResyncPendingAppliesZeroCountUpdateAtState(t *testing.T) {
+	ctx := context.Background()
+	var applied []update
+	box := newSequenceBox(sequenceConfig{
+		InitialState: 10,
+		Apply: func(ctx context.Context, s int, u []update) error {
+			applied = append(applied, u...)
+			return nil
+		},
+		Logger: logzap.New(zaptest.NewLogger(t)),
+	})
+
+	readMarker := update{Value: "read", State: 11, Count: 0}
+	require.NoError(t, box.Handle(ctx, readMarker))
+	require.Empty(t, applied)
+	require.Equal(t, []update{readMarker}, box.pending)
+
+	// The difference delivered the message at pts 11.
+	box.SetState(11, "difference")
+	require.NoError(t, box.resyncPending(ctx))
+
+	require.Equal(t, []update{readMarker}, applied)
+	require.Empty(t, box.pending)
+	require.Equal(t, 11, box.State())
+}
+
+// A zero-count update below the state set by a difference is outdated and is
+// dropped, like any update the difference already covers.
+func TestSequenceBoxResyncPendingDropsZeroCountUpdateBelowState(t *testing.T) {
+	ctx := context.Background()
+	var applied []update
+	box := newSequenceBox(sequenceConfig{
+		InitialState: 10,
+		Apply: func(ctx context.Context, s int, u []update) error {
+			applied = append(applied, u...)
+			return nil
+		},
+		Logger: logzap.New(zaptest.NewLogger(t)),
+	})
+
+	require.NoError(t, box.Handle(ctx, update{Value: "read", State: 11, Count: 0}))
+
+	box.SetState(12, "difference")
+	require.NoError(t, box.resyncPending(ctx))
+
+	require.Empty(t, applied)
+	require.Empty(t, box.pending)
+	require.Equal(t, 12, box.State())
+}
